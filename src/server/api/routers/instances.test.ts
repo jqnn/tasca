@@ -41,8 +41,8 @@ describe("instance.create", () => {
     expect(mock.$transaction).toHaveBeenCalledTimes(1);
     expect(mock.tx.instanceField!.createMany).toHaveBeenCalledWith({
       data: [
-        { fieldId: 10, instanceId: 99 },
-        { fieldId: 11, instanceId: 99 },
+        { fieldId: 10, instanceId: 99, value: "" },
+        { fieldId: 11, instanceId: 99, value: "" },
       ],
     });
     expect(mock.tx.instanceTask!.createMany).toHaveBeenCalledWith({

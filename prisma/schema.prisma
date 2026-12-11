@@ -44,7 +44,7 @@ model AuthMethod {
 model Template {
   id               Int                @id @default(autoincrement())
   name             String
-  description      String?
+  description      String?            @db.Text
   createdById      Int?
   createdBy        User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
   createdAt        DateTime           @default(now())
@@ -70,7 +70,7 @@ model TemplateField {
 model TemplateTask {
   id           Int            @id @default(autoincrement())
   task         String
-  description  String
+  description  String         @db.Text
   order        Int
   templateId   Int
   template     Template       @relation(fields: [templateId], references: [id], onDelete: Cascade)
@@ -97,7 +97,7 @@ model InstanceTemplate {
 
 model InstanceField {
   id         Int              @id @default(autoincrement())
-  value      String           @default("")
+  value      String           @db.Text
   updatedAt  DateTime         @updatedAt
   fieldId    Int
   field      TemplateField    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
@@ -129,7 +129,7 @@ model Signature {
 model Team {
   id               Int                @id @default(autoincrement())
   name             String
-  description      String?
+  description      String?            @db.Text
   createdAt        DateTime           @default(now())
   createdById      Int?
   createdBy        User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -167,7 +167,7 @@ model TeamInvite {
 model Project {
   id          Int            @id @default(autoincrement())
   name        String
-  description String?
+  description String?        @db.Text
   createdById Int?
   createdBy   User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
   teamId      Int
@@ -181,7 +181,7 @@ model Project {
 model ProjectTask {
   id          Int            @id @default(autoincrement())
   task        String
-  description String?
+  description String?        @db.Text
   editorId    Int?
   editor      User?          @relation(fields: [editorId], references: [id], onDelete: SetNull)
   status      InstanceStatus @default(OPEN)

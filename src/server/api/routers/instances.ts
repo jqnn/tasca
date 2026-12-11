@@ -137,6 +137,7 @@ export const instanceRouter = createTRPCRouter({
             data: template.TemplateField.map((field) => ({
               fieldId: field.id,
               instanceId: instance.id,
+              value: "",
             })),
           });
         }

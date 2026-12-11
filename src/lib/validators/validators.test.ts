@@ -17,7 +17,10 @@ import {
   signatureDataUrl,
   uidAttribute,
   userName,
+  DESCRIPTION_MAX,
+  FIELD_VALUE_MAX,
   SIGNATURE_MAX,
+  TEXT_MAX,
 } from "~/lib/validators";
 
 const ok = (
@@ -69,14 +72,19 @@ describe("text fields", () => {
     expect(ok(name, "a".repeat(100))).toBe(true);
     expect(ok(name, "a".repeat(101))).toBe(false);
   });
-  it("bounds descriptions to the VARCHAR column", () => {
+  it("bounds descriptions", () => {
     expect(ok(description, "")).toBe(true);
-    expect(ok(description, "a".repeat(191))).toBe(true);
-    expect(ok(description, "a".repeat(192))).toBe(false);
+    expect(ok(description, "a".repeat(DESCRIPTION_MAX))).toBe(true);
+    expect(ok(description, "a".repeat(DESCRIPTION_MAX + 1))).toBe(false);
   });
   it("bounds field values", () => {
     expect(ok(fieldValue, "")).toBe(true);
-    expect(ok(fieldValue, "a".repeat(192))).toBe(false);
+    expect(ok(fieldValue, "a".repeat(FIELD_VALUE_MAX))).toBe(true);
+    expect(ok(fieldValue, "a".repeat(FIELD_VALUE_MAX + 1))).toBe(false);
+  });
+  it("keeps TEXT column limits below the column size", () => {
+    expect(DESCRIPTION_MAX).toBeLessThanOrEqual(TEXT_MAX);
+    expect(FIELD_VALUE_MAX).toBeLessThanOrEqual(TEXT_MAX);
   });
   it("validates user names", () => {
     expect(ok(userName, "john.doe@corp")).toBe(true);
