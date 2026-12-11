@@ -14,6 +14,14 @@
     "deleted": {
       "title": "Gelöscht",
       "message": "Das Team wurde gelöscht."
+    },
+    "leave": {
+      "title": "Verlassen",
+      "message": "Das Team wird verlassen..."
+    },
+    "leaved": {
+      "title": "Verlassen",
+      "message": "Du hast das Team verlassen."
     }
   },
   "common": {
@@ -41,6 +49,16 @@
   "filter": {
     "process": "Prozesse finden",
     "project": "Projekte finden"
+  },
+  "process": {
+    "mark-as-done": {
+      "not-done": "Es wurden noch nicht alle Aufgaben und Felder dieses Prozesses erledigt."
+    }
+  },
+  "project": {
+    "mark-as-done": {
+      "not-done": "Es wurden noch nicht alle Aufgaben dieses Projekts erledigt."
+    }
   },
   "mark-as-done": {
     "process": {

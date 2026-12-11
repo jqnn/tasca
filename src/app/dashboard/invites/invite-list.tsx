@@ -9,17 +9,18 @@ import Spinner from "~/components/ui/spinner";
 import { useRouter } from "next/navigation";
 import { centeredColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
-import { useSession } from "next-auth/react";
+import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { showErrorToast, showToast } from "~/lib/utils";
 import { useTranslations } from "next-intl";
+
+type InviteRow = RouterOutputs["teamInvites"]["findUsers"][number];
 
 export default function TeamInvitesTable() {
   const t = useTranslations();
   const router = useRouter();
-  const { data: session } = useSession();
+  const utils = api.useUtils();
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
-  const acceptMutation = api.teamInvites.accept.useMutation({
+  const { mutate: acceptInvite } = api.teamInvites.accept.useMutation({
     onMutate: () => {
       showToast(t("user.invite.accept.title"), t("user.invite.accept.message"));
     },
@@ -41,45 +42,42 @@ export default function TeamInvitesTable() {
   });
   const deleteMutation = api.teamInvites.delete.useMutation();
 
-  if (!session) {
-    router.push("/");
-    return;
-  }
-
+  // the invitee is not a member yet, so the team comes with the invite
+  // (team.find is restricted to members)
   const { data, status } = api.teamInvites.findUsers.useQuery();
+
+  const columns = React.useMemo<ColumnDef<InviteRow>[]>(
+    () => [
+      centeredColumn("team", t("common.team"), (team) => team.name),
+      centeredColumn("sentAt", t("user.invite.receivedAt"), (value) =>
+        value.toLocaleString(),
+      ),
+      TableActions(
+        t("common.table.actions"),
+        (value) => acceptInvite({ id: value }),
+        (value) => setDeleteId(value),
+      ),
+    ],
+    [t, acceptInvite],
+  );
 
   if (status !== "success") {
     return <Spinner />;
   }
 
-  // the invitee is not a member yet, so the team comes with the invite
-  // (team.find is restricted to members)
-  const columns: ColumnDef<
-    RouterOutputs["teamInvites"]["findUsers"][number]
-  >[] = [
-    centeredColumn("team", t("common.team"), (team) => team.name),
-    centeredColumn("sentAt", t("user.invite.receivedAt"), (value) =>
-      value.toLocaleString(),
-    ),
-    TableActions(
-      t("common.table.actions"),
-      (value) => acceptMutation.mutate({ id: value }),
-      (value) => setDeleteId(value),
-    ),
-  ];
   return (
     <DataTable data={data} columns={columns}>
-      {deleteId && (
-        <DeleteDialog
+      {deleteId !== null && (
+        <ConfirmDeleteDialog
           open={true}
           setOpen={(value) => {
             if (value) return;
             setDeleteId(null);
           }}
-          data={{ id: deleteId ?? 0 }}
+          data={{ id: deleteId }}
           mutation={deleteMutation}
           onDelete={() => {
-            console.log("TODO");
+            void utils.teamInvites.findUsers.invalidate();
           }}
           mutationMessages={{
             loading: "user.invite.reject",

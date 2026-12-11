@@ -49,7 +49,7 @@ interface PageProps {
 
 export function TaskCardComponent({ task, filter }: PageProps) {
   const t = useTranslations();
-  const field = task.InstanceField.sort(
+  const field = [...task.InstanceField].sort(
     (a, b) => a.field.order - b.field.order,
   );
 
@@ -63,13 +63,14 @@ export function TaskCardComponent({ task, filter }: PageProps) {
     return;
   }
 
-  let progress =
+  let progress = Math.round(
     (task.InstanceTask.filter((task) => task.status == InstanceStatus.COMPLETED)
       .length /
       task.InstanceTask.length) *
-    100;
+      100,
+  );
 
-  if(!(progress)) progress = 0;
+  if (!progress) progress = 0;
 
   return (
     <Link
@@ -86,12 +87,13 @@ export function TaskCardComponent({ task, filter }: PageProps) {
                 ? (task.createdBy.displayName ?? task.createdBy.userName)
                 : t("common.unknown")}
             </p>
-            <p>{t("common.state")} - {beautifyInstanceStatus(t, task.status)}</p>
-            <p>{t("common.progress")} ({progress}/100)</p>
-            <Progress
-              className={"bg-secondary w-full"}
-              value={progress}
-            />
+            <p>
+              {t("common.state")} - {beautifyInstanceStatus(t, task.status)}
+            </p>
+            <p>
+              {t("common.progress")} ({progress}%)
+            </p>
+            <Progress className={"bg-secondary w-full"} value={progress} />
           </CardDescription>
         </CardHeader>
       </Card>

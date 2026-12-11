@@ -5,6 +5,7 @@ import {
   createTRPCRouter,
   getMemberRole,
   protectedProcedure,
+  publicUserSelect,
 } from "~/server/api/trpc";
 import { InstanceStatus } from "@prisma/client";
 import {
@@ -39,7 +40,11 @@ export const teamProjectsRouter = createTRPCRouter({
     return ctx.db.project.findUnique({
       where: { id: input.id },
       include: {
-        ProjectTask: true,
+        ProjectTask: {
+          include: {
+            editor: { select: publicUserSelect },
+          },
+        },
       },
     });
   }),

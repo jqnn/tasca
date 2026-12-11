@@ -15,7 +15,7 @@ export const teamInvitesRouter = createTRPCRouter({
     return ctx.db.teamInvite.findMany({
       where: { userId: ctx.user.id },
       include: {
-        team: true,
+        team: { select: { id: true, name: true } },
       },
     });
   }),

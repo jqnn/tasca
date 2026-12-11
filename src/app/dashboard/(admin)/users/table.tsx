@@ -3,11 +3,11 @@
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
-import { api } from "~/trpc/react";
-import { Role, type User } from "@prisma/client";
+import { api, type RouterOutputs } from "~/trpc/react";
+import { Role } from "@prisma/client";
 import { DataTable } from "~/components/table/data-table";
 import CreateUserDialog from "~/app/dashboard/(admin)/users/(dialogs)/create-user";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
+import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { centeredColumn, centeredDataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import { beautifyRole, showErrorToast, showToast } from "~/lib/utils";
@@ -21,21 +21,26 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 
+type UserRow = RouterOutputs["user"]["findAll"][number];
+
 export default function UsersTable() {
   const t = useTranslations();
+  const utils = api.useUtils();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
 
   const { data, status } = api.user.findAll.useQuery();
-  const [tableData, setTableData] = React.useState<Omit<User, "password">[]>(
-    [],
-  );
 
-  const updateMutation = api.user.updateRole.useMutation({
-    onMutate: () => {
+  const { mutate: updateRole } = api.user.updateRole.useMutation({
+    onMutate: (variables) => {
       showToast(
         t("user.update.role.loading.title"),
         t("user.update.role.loading.message"),
+      );
+      utils.user.findAll.setData(undefined, (old) =>
+        old?.map((user) =>
+          user.id === variables.id ? { ...user, role: variables.role } : user,
+        ),
       );
     },
     onSuccess: () => {
@@ -46,68 +51,67 @@ export default function UsersTable() {
     },
     onError: () => {
       showErrorToast(t);
+      void utils.user.findAll.invalidate();
     },
   });
   const deleteMutation = api.user.delete.useMutation();
 
-  React.useEffect(() => {
-    setTableData(data ?? []);
-  }, [data]);
+  const columns = React.useMemo<ColumnDef<UserRow>[]>(
+    () => [
+      centeredColumn("userName", t("user.userName")),
+      centeredColumn("displayName", t("user.displayName")),
+      centeredDataColumn(t("common.role"), (user) => {
+        if (user.userName == "admin") {
+          return beautifyRole(t, user.role);
+        }
+
+        return (
+          <div className={"flex flex-row justify-center gap-2"}>
+            <Select
+              value={user.role}
+              onValueChange={(value) => {
+                updateRole({
+                  id: user.id,
+                  role: value as Role,
+                });
+              }}
+            >
+              <SelectTrigger className="w-1/2">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.values(Role).map((role) => {
+                  return (
+                    <SelectItem key={role} value={role}>
+                      {beautifyRole(t, role)}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+        );
+      }),
+      centeredColumn("createdAt", t("common.createdAt"), (value) =>
+        value.toLocaleString(),
+      ),
+      TableActions(
+        t("common.table.actions"),
+        null,
+        (id) => setDeleteId(id),
+        (value) => value.userName == "admin",
+      ),
+    ],
+    [t, updateRole],
+  );
 
   if (status !== "success") {
     return <Spinner />;
   }
 
-  const columns: ColumnDef<Omit<User, "password">>[] = [
-    centeredColumn("userName", t("user.userName")),
-    centeredColumn("displayName", t("user.displayName")),
-    centeredDataColumn(t("common.role"), (user) => {
-      if (user.userName == "admin") {
-        return beautifyRole(t, user.role);
-      }
-
-      return (
-        <div className={"flex flex-row justify-center gap-2"}>
-          <Select
-            defaultValue={user.role}
-            onValueChange={(value) => {
-              updateMutation.mutate({
-                id: user.id,
-                role: value as Role,
-              });
-              user.role = value as Role;
-            }}
-          >
-            <SelectTrigger className="w-1/2">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.values(Role).map((role) => {
-                return (
-                  <SelectItem key={role} value={role}>
-                    {beautifyRole(t, role)}
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        </div>
-      );
-    }),
-    centeredColumn("createdAt", t("common.createdAt"), (value) =>
-      value.toLocaleString(),
-    ),
-    TableActions(
-      t("common.table.actions"),
-      null,
-      (id) => setDeleteId(id),
-      (value) => value.userName == "admin",
-    ),
-  ];
-
   return (
     <DataTable
-      data={tableData}
+      data={data}
       columns={columns}
       onButtonClick={() => setCreateOpen(true)}
     >
@@ -115,22 +119,24 @@ export default function UsersTable() {
         <CreateUserDialog
           open={createOpen}
           setOpen={setCreateOpen}
-          onCreate={(data) => {
-            setTableData((prev) => [...prev, data]);
+          onCreate={() => {
+            void utils.user.findAll.invalidate();
           }}
         />
       )}
 
       {deleteId !== null && (
-        <DeleteDialog
+        <ConfirmDeleteDialog
           open={true}
           setOpen={(value) => {
             if (!value) setDeleteId(null);
           }}
           mutation={deleteMutation}
-          data={{ id: deleteId ?? 0 }}
+          data={{ id: deleteId }}
           onDelete={() => {
-            setTableData((prev) => prev.filter((item) => item.id !== deleteId));
+            utils.user.findAll.setData(undefined, (old) =>
+              old?.filter((item) => item.id !== deleteId),
+            );
           }}
         />
       )}

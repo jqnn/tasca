@@ -69,8 +69,6 @@ export default function CreateTemplateDialog({
   const [description, setDescription] = React.useState<string | null>(null);
   const [signature, setSignature] = React.useState<boolean>(false);
   const { data: session } = useSession();
-  if (session == null) return;
-
   const createMutation = api.template.create.useMutation();
 
   if (!team) {

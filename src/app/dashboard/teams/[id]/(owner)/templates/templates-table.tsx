@@ -3,32 +3,52 @@
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
-import { api } from "~/trpc/react";
-import type { Template } from "@prisma/client";
+import { api, type RouterOutputs } from "~/trpc/react";
 import { DataTable } from "~/components/table/data-table";
 import CreateTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/create-template";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
-import { centeredColumn } from "~/components/table/table";
+import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
+import { centeredColumn, centeredDataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import Spinner from "~/components/ui/spinner";
 import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+type TemplateRow = RouterOutputs["template"]["findAll"][number];
+
 export default function TeamTemplatesTable() {
   const t = useTranslations();
   const team = useTeam();
+  const teamId = team.team.id;
+  const utils = api.useUtils();
   const { data, status } = api.template.findAll.useQuery({
-    teamId: team.team.id,
+    teamId: teamId,
   });
-  const [tableData, setTableData] = React.useState<Template[]>([]);
   const [showModal, setShowModal] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
   const deleteMutation = api.template.delete.useMutation();
 
-  React.useEffect(() => {
-    setTableData(data ?? []);
-  }, [data]);
+  const columns = React.useMemo<ColumnDef<TemplateRow>[]>(
+    () => [
+      centeredColumn(
+        "name",
+        t("common.name"),
+        null,
+        `/dashboard/teams/${teamId}/templates/:id`,
+      ),
+      centeredColumn("description", t("common.description")),
+      centeredDataColumn(t("common.creator"), (template) =>
+        template.createdBy
+          ? (template.createdBy.displayName ?? template.createdBy.userName)
+          : t("common.unknown"),
+      ),
+      centeredColumn("createdAt", t("common.createdAt"), (value) =>
+        value.toLocaleString(),
+      ),
+      TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
+    ],
+    [t, teamId],
+  );
 
   if (!team) {
     return notFound();
@@ -38,29 +58,9 @@ export default function TeamTemplatesTable() {
     return <Spinner />;
   }
 
-  const columns: ColumnDef<Template>[] = [
-    centeredColumn(
-      "name",
-      t("common.name"),
-      null,
-      `/dashboard/teams/${team.team.id}/templates/:id`,
-    ),
-    centeredColumn("description", t("common.description")),
-    centeredColumn("createdById", t("common.creator"), (value) => {
-      if (!value) return t("common.unknown");
-      const { data: user, isLoading } = api.user.find.useQuery({ id: value });
-      if (isLoading || !user) return t("common.unknown");
-      return user.displayName ?? user.userName;
-    }),
-    centeredColumn("createdAt", t("common.createdAt"), (value) =>
-      value.toLocaleString(),
-    ),
-    TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
-  ];
-
   return (
     <DataTable
-      data={tableData}
+      data={data}
       columns={columns}
       onButtonClick={() => setShowModal(true)}
     >
@@ -68,22 +68,24 @@ export default function TeamTemplatesTable() {
         <CreateTemplateDialog
           open={showModal}
           setOpen={setShowModal}
-          onCreate={(data) => {
-            setTableData([...tableData, data]);
+          onCreate={() => {
+            void utils.template.findAll.invalidate({ teamId: teamId });
           }}
         />
       )}
 
       {deleteId !== null && (
-        <DeleteDialog
+        <ConfirmDeleteDialog
           open={true}
           setOpen={(value) => {
             if (value) return;
             setDeleteId(null);
           }}
-          data={{ id: deleteId ?? 0 }}
+          data={{ id: deleteId }}
           onDelete={() => {
-            setTableData(tableData.filter((item) => item.id !== deleteId));
+            utils.template.findAll.setData({ teamId: teamId }, (old) =>
+              old?.filter((item) => item.id !== deleteId),
+            );
           }}
           mutation={deleteMutation}
         />

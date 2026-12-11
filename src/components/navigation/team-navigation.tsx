@@ -14,8 +14,10 @@ import { useSession } from "next-auth/react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import { IconLogout, IconTrash } from "@tabler/icons-react";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
-import { DeleteDialog as DeleteMemberDialog } from "~/components/dialogs/delete-team-member-dialog";
+import {
+  ConfirmDeleteDialog as DeleteDialog,
+  ConfirmDeleteDialog as DeleteMemberDialog,
+} from "~/components/dialogs/delete-dialog";
 import { useTranslations } from "next-intl";
 import { useTeam } from "~/context/TeamProvider";
 

@@ -3,6 +3,7 @@ import {
   assertTeamRole,
   createTRPCRouter,
   protectedProcedure,
+  publicUserSelect,
 } from "~/server/api/trpc";
 import {
   createTemplateInput,
@@ -18,6 +19,11 @@ export const templateRouter = createTRPCRouter({
       await assertTeamRole(ctx, input.teamId);
       return ctx.db.template.findMany({
         where: { teamId: input.teamId },
+        include: {
+          createdBy: {
+            select: publicUserSelect,
+          },
+        },
       });
     }),
 

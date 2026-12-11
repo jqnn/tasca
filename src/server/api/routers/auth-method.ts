@@ -8,7 +8,10 @@ import { withConflict } from "~/server/api/prisma-errors";
 
 export const authMethodRouter = createTRPCRouter({
   findAll: adminProcedure.query(async ({ ctx }) => {
-    return ctx.db.authMethod.findMany();
+    return ctx.db.authMethod.findMany({
+      omit: { password: true },
+      include: { _count: { select: { User: true } } },
+    });
   }),
 
   countUsers: adminProcedure.input(idInput).query(async ({ ctx, input }) => {

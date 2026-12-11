@@ -13,7 +13,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { showErrorToast } from "~/lib/utils";
 import { useSession } from "next-auth/react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useTeam } from "~/context/TeamProvider";
 import DialogInput from "~/components/dialogs/dialog-input";
 import { useTranslations } from "next-intl";
@@ -62,18 +62,12 @@ export default function CreateProjectDialog({
   };
 
   const team = useTeam();
-  const router = useRouter();
   const [name, setName] = React.useState<string>("");
   const [description, setDescription] = React.useState<string | undefined>(
     undefined,
   );
 
   const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
-
   const createMutation = api.teamProjects.create.useMutation();
   if (!team) {
     return notFound();

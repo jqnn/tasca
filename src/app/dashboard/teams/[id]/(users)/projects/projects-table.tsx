@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
@@ -22,11 +21,6 @@ export function TeamProjectsTable() {
   const [filter, setFilter] = React.useState("");
 
   const router = useRouter();
-  const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
 
   const { data: projects, status } = api.teamProjects.findAll.useQuery({
     teamId: team.team.id,

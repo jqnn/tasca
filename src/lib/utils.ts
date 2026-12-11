@@ -27,7 +27,7 @@ export function showToast(title: string, description: string | null = null) {
 export function showErrorToast(t: TranslationFunction, message?: string) {
   showToast(
     t("errors.unexpected.title"),
-    message ? t("errors.unexpected.message") : t("errors.unexpected.message"),
+    message ? t(message) : t("errors.unexpected.message"),
   );
 }
 

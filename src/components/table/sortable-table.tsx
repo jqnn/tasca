@@ -41,6 +41,55 @@ interface HasId {
   id?: string | number;
 }
 
+type SortableTableRowProps = {
+  id: string;
+  children: React.ReactNode;
+};
+
+const SortableTableRow = forwardRef<HTMLTableRowElement, SortableTableRowProps>(
+  ({ id, children }, ref) => {
+    const {
+      attributes,
+      listeners,
+      setNodeRef,
+      transform,
+      transition,
+      isDragging,
+    } = useSortable({ id });
+
+    const style: React.CSSProperties = {
+      transform: CSS.Transform.toString(transform),
+      transition,
+      opacity: isDragging ? 0.5 : 1,
+    };
+
+    return (
+      <TableRow
+        ref={(node) => {
+          setNodeRef(node);
+          if (typeof ref === "function") {
+            ref(node);
+          } else if (ref && typeof ref === "object") {
+            if (node) {
+              (ref as React.RefObject<HTMLTableRowElement>).current = node;
+            }
+          }
+        }}
+        style={style}
+        {...attributes}
+      >
+        <TableCell className="w-8 px-2">
+          <span {...listeners}>
+            <GripVertical className="text-muted-foreground" />
+          </span>
+        </TableCell>
+        {children}
+      </TableRow>
+    );
+  },
+);
+SortableTableRow.displayName = "SortableTableRow";
+
 interface DataTableProps<TData extends HasId> {
   data: TData[];
   columns: ColumnDef<TData>[];
@@ -98,56 +147,6 @@ export function SortableDataTable<TData extends HasId>({
       setUpdate(true);
     }
   }
-
-  type SortableTableRowProps = {
-    id: string;
-    children: React.ReactNode;
-  };
-
-  const SortableTableRow = forwardRef<
-    HTMLTableRowElement,
-    SortableTableRowProps
-  >(({ id, children }, ref) => {
-    const {
-      attributes,
-      listeners,
-      setNodeRef,
-      transform,
-      transition,
-      isDragging,
-    } = useSortable({ id });
-
-    const style: React.CSSProperties = {
-      transform: CSS.Transform.toString(transform),
-      transition,
-      opacity: isDragging ? 0.5 : 1,
-    };
-
-    return (
-      <TableRow
-        ref={(node) => {
-          setNodeRef(node);
-          if (typeof ref === "function") {
-            ref(node);
-          } else if (ref && typeof ref === "object") {
-            if (node) {
-              (ref as React.RefObject<HTMLTableRowElement>).current = node;
-            }
-          }
-        }}
-        style={style}
-        {...attributes}
-      >
-        <TableCell className="w-8 px-2">
-          <span {...listeners}>
-            <GripVertical className="text-muted-foreground" />
-          </span>
-        </TableCell>
-        {children}
-      </TableRow>
-    );
-  });
-  SortableTableRow.displayName = "SortableTableRow";
 
   return (
     <div className="w-full">

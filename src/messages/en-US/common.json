@@ -55,11 +55,11 @@
   "mutation": {
     "loading": {
       "title": "Loading...",
-      "description": "The item is being edited..."
+      "message": "The item is being edited..."
     },
     "success": {
       "title": "Success",
-      "description": "The item was successfully edited."
+      "message": "The item was successfully edited."
     }
   },
   "dialog": {

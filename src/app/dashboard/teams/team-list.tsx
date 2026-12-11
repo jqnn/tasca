@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
 import Spinner from "~/components/ui/spinner";
@@ -13,13 +12,7 @@ import { useTranslations } from "next-intl";
 export function TeamList() {
   const t = useTranslations();
   const [showCreating, setShowCreating] = React.useState(false);
-
   const router = useRouter();
-  const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
 
   const { data: role, status: roleStatus } = api.user.getRole.useQuery();
   const { data: teams, status } = api.team.findAll.useQuery();
