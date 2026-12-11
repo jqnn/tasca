@@ -63,6 +63,8 @@ docker compose up -d
 
 On every start the container applies pending migrations (`prisma migrate deploy`, never drops data), runs the seed and then starts `node server.js`. Set `SKIP_MIGRATIONS=true` or `SKIP_SEED=true` to skip one of these steps.
 
+> **Reverse proxy:** tasca limits failed logins per user name and client IP. The client IP is read from `X-Forwarded-For` / `X-Real-IP`, so run tasca behind a reverse proxy that overwrites these headers; otherwise clients can spoof them and bypass the limit. The limit is kept in memory per instance.
+
 #### ⬆️ Upgrading an existing installation
 
 Older tasca images created the schema with `prisma db push --accept-data-loss` on every start. The current image uses migrations instead:
@@ -175,6 +177,8 @@ docker compose up -d
 ```
 
 Bei jedem Start wendet der Container ausstehende Migrationen an (`prisma migrate deploy`, löscht nie Daten), führt den Seed aus und startet dann `node server.js`. Mit `SKIP_MIGRATIONS=true` bzw. `SKIP_SEED=true` lässt sich ein Schritt überspringen.
+
+> **Reverse Proxy:** tasca begrenzt fehlgeschlagene Logins pro Benutzername und Client-IP. Die IP wird aus `X-Forwarded-For` / `X-Real-IP` gelesen – tasca daher hinter einem Reverse Proxy betreiben, der diese Header überschreibt, sonst können Clients sie fälschen und das Limit umgehen. Das Limit wird pro Instanz im Speicher gehalten.
 
 #### ⬆️ Bestehende Installation aktualisieren
 
