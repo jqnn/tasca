@@ -8,59 +8,14 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import {
-  type FieldType,
-  InstanceStatus,
-  type InstanceTask,
-  type Role,
-} from "@prisma/client";
+import { InstanceStatus } from "@prisma/client";
 import { beautifyInstanceStatus } from "~/lib/utils";
 import { useTranslations } from "next-intl";
 import { Progress } from "~/components/ui/progress";
+import type { ProcessListItem } from "~/types/api";
 
 interface PageProps {
-  task: {
-    InstanceField: ({
-      field: {
-        fieldType: FieldType;
-        id: number;
-        label: string;
-        order: number;
-        placeHolder: string | null;
-        templateId: number;
-      };
-    } & {
-      fieldId: number;
-      id: number;
-      instanceId: number;
-      updatedAt: Date;
-      value: string;
-    })[];
-    InstanceTask: InstanceTask[];
-    createdBy: {
-      authMethodId: number;
-      createdAt: Date;
-      displayName: string | null;
-      id: number;
-      password: string | null;
-      role: Role;
-      userName: string;
-    } | null;
-    template: {
-      createdAt: Date;
-      createdById: number | null;
-      description: string | null;
-      id: number;
-      name: string;
-    };
-  } & {
-    createdAt: Date;
-    createdById: number | null;
-    id: number;
-    status: InstanceStatus;
-    templateId: number;
-    teamId: number;
-  };
+  task: ProcessListItem;
   filter: string;
 }
 

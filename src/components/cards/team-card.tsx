@@ -8,33 +8,10 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import type { Role, TeamRole } from "@prisma/client";
+import type { TeamListItem } from "~/types/api";
 
 interface PageProps {
-  team: {
-    TeamMember: {
-      joinedAt: Date;
-      role: TeamRole;
-      teamId: number;
-      userId: number;
-    }[];
-    createdBy: {
-      authMethodId: number;
-      createdAt: Date;
-      displayName: string | null;
-      id: number;
-      password: string | null;
-      role: Role;
-      userName: string;
-    } | null;
-  } & {
-    createdAt: Date;
-    createdById: number | null;
-    description: string | null;
-    id: number;
-    name: string;
-    personal: boolean;
-  };
+  team: TeamListItem;
 }
 
 export function TeamCardComponent({ team }: PageProps) {

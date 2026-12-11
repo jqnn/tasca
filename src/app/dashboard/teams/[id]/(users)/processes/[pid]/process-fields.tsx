@@ -4,23 +4,9 @@ import * as React from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import FieldInput from "~/components/instance/field-input";
-import type { FieldType } from "@prisma/client";
+import type { ProcessFieldItem } from "~/types/api";
 
-type InstanceType = {
-  field: {
-    id: number;
-    label: string;
-    placeHolder: string | null;
-    fieldType: FieldType;
-    order: number;
-    templateId: number;
-  };
-  id: number;
-  value: string;
-  updatedAt: Date;
-  fieldId: number;
-  instanceId: number;
-};
+type InstanceType = ProcessFieldItem;
 
 interface TaskFieldsProps {
   instances: InstanceType[];
