@@ -8,43 +8,31 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import {
-  type FieldType,
-  InstanceStatus,
-  type InstanceTask,
-} from "@prisma/client";
+import { InstanceStatus } from "@prisma/client";
 import { beautifyInstanceStatus } from "~/lib/utils";
 import { useTranslations } from "next-intl";
 import { Progress } from "~/components/ui/progress";
 
 interface PageProps {
   task: {
-    InstanceField: ({
+    InstanceField: {
+      id: number;
+      value: string;
       field: {
-        fieldType: FieldType;
-        id: number;
         label: string;
         order: number;
-        placeHolder: string | null;
-        templateId: number;
       };
-    } & {
-      fieldId: number;
+    }[];
+    InstanceTask: {
       id: number;
-      instanceId: number;
-      updatedAt: Date;
-      value: string;
-    })[];
-    InstanceTask: InstanceTask[];
+      status: InstanceStatus;
+    }[];
     createdBy: {
       displayName: string | null;
       id: number;
       userName: string;
     } | null;
     template: {
-      createdAt: Date;
-      createdById: number | null;
-      description: string | null;
       id: number;
       name: string;
     };

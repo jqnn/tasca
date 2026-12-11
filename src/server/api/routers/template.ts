@@ -4,11 +4,15 @@ import {
   createTRPCRouter,
   protectedProcedure,
 } from "~/server/api/trpc";
-import { z } from "zod";
+import {
+  createTemplateInput,
+  findTemplatesInput,
+  idInput,
+} from "~/lib/validators";
 
 export const templateRouter = createTRPCRouter({
   findAll: protectedProcedure
-    .input(z.object({ teamId: z.number() }))
+    .input(findTemplatesInput)
     .query(async ({ ctx, input }) => {
       // members need the template list to start processes
       await assertTeamRole(ctx, input.teamId);
@@ -17,28 +21,19 @@ export const templateRouter = createTRPCRouter({
       });
     }),
 
-  find: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
-      return ctx.db.template.findUnique({
-        where: { id: input.id },
-        include: {
-          TemplateTask: true,
-          TemplateField: true,
-        },
-      });
-    }),
+  find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
+    return ctx.db.template.findUnique({
+      where: { id: input.id },
+      include: {
+        TemplateTask: true,
+        TemplateField: true,
+      },
+    });
+  }),
 
   create: protectedProcedure
-    .input(
-      z.object({
-        teamId: z.number(),
-        name: z.string(),
-        description: z.string().nullable(),
-        signature: z.boolean(),
-      }),
-    )
+    .input(createTemplateInput)
     .mutation(async ({ ctx, input }) => {
       await assertTeamRole(ctx, input.teamId, "ADMINISTRATOR");
       return ctx.db.template.create({
@@ -52,10 +47,8 @@ export const templateRouter = createTRPCRouter({
       });
     }),
 
-  delete: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
-      return ctx.db.template.delete({ where: { id: input.id } });
-    }),
+  delete: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
+    return ctx.db.template.delete({ where: { id: input.id } });
+  }),
 });

@@ -4,6 +4,7 @@ import { notFound, useRouter } from "next/navigation";
 import React from "react";
 import { useSession } from "next-auth/react";
 import { api } from "~/trpc/react";
+import { parseRouteId } from "~/lib/validators/params";
 import Spinner from "~/components/ui/spinner";
 import { Button } from "~/components/ui/button";
 import { isTaskDone, showErrorToast, showToast } from "~/lib/utils";
@@ -42,8 +43,10 @@ export default function TaskPage({ params }: PageProps) {
       showToast(t("signature.updated.title"), t("signature.updated.message")),
     onError: () => showErrorToast(t),
   });
+  const pid = parseRouteId(actualParams.pid);
+  if (pid === null) notFound();
   const { data: instance, status } = api.instance.find.useQuery({
-    id: Number(actualParams.pid),
+    id: pid,
   });
 
   if (status !== "success") {

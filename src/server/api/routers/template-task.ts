@@ -1,11 +1,15 @@
+import { TRPCError } from "@trpc/server";
 import {
   adminProcedure,
   assertResourceRole,
   createTRPCRouter,
   protectedProcedure,
 } from "~/server/api/trpc";
-import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import {
+  createTemplateTaskInput,
+  idInput,
+  updateTemplateTaskOrderInput,
+} from "~/lib/validators";
 
 export const templateTaskRouter = createTRPCRouter({
   findAll: adminProcedure.query(async ({ ctx }) => {
@@ -13,17 +17,7 @@ export const templateTaskRouter = createTRPCRouter({
   }),
 
   updateOrder: protectedProcedure
-    .input(
-      z.object({
-        templateId: z.number(),
-        tasks: z.array(
-          z.object({
-            id: z.number(),
-            order: z.number(),
-          }),
-        ),
-      }),
-    )
+    .input(updateTemplateTaskOrderInput)
     .mutation(async ({ ctx, input }) => {
       await assertResourceRole(
         ctx,
@@ -32,35 +26,29 @@ export const templateTaskRouter = createTRPCRouter({
         "ADMINISTRATOR",
       );
       const ids = input.tasks.map((item) => item.id);
+
       const owned = await ctx.db.templateTask.count({
         where: { id: { in: ids }, templateId: input.templateId },
       });
-      if (owned !== new Set(ids).size) {
-        throw new TRPCError({ code: "FORBIDDEN" });
-      }
-
-      let order = 1;
-
-      for (const task of input.tasks) {
-        await ctx.db.templateTask.update({
-          where: { id: task.id },
-          data: {
-            order: order,
-          },
+      if (owned !== ids.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "All tasks must belong to the given template.",
         });
-        order++;
       }
+
+      await ctx.db.$transaction(
+        ids.map((id, index) =>
+          ctx.db.templateTask.update({
+            where: { id, templateId: input.templateId },
+            data: { order: index + 1 },
+          }),
+        ),
+      );
     }),
 
   create: protectedProcedure
-    .input(
-      z.object({
-        task: z.string(),
-        description: z.string(),
-        order: z.number(),
-        templateId: z.number(),
-      }),
-    )
+    .input(createTemplateTaskInput)
     .mutation(async ({ ctx, input }) => {
       await assertResourceRole(
         ctx,
@@ -78,10 +66,8 @@ export const templateTaskRouter = createTRPCRouter({
       });
     }),
 
-  delete: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      await assertResourceRole(ctx, "templateTask", input.id, "ADMINISTRATOR");
-      return ctx.db.templateTask.delete({ where: { id: input.id } });
-    }),
+  delete: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    await assertResourceRole(ctx, "templateTask", input.id, "ADMINISTRATOR");
+    return ctx.db.templateTask.delete({ where: { id: input.id } });
+  }),
 });

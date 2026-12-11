@@ -84,7 +84,7 @@ function createMockDb(state: MockState) {
       return teamId === undefined ? null : { [relation]: { teamId } };
     };
 
-  return {
+  const client = {
     user: {
       findUnique: vi.fn(async ({ where }: FindArgs) => {
         const role = state.users[where.id as number];
@@ -107,6 +107,7 @@ function createMockDb(state: MockState) {
       }),
       findMany: vi.fn(async () => []),
       create: vi.fn(async () => ({})),
+      upsert: vi.fn(async () => ({})),
       deleteMany: vi.fn(async () => ({ count: 1 })),
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
@@ -179,7 +180,18 @@ function createMockDb(state: MockState) {
       update: vi.fn(async () => ({})),
     },
   };
+
+  // interactive transactions run against the same mock client
+  return Object.assign(client, {
+    $transaction: vi.fn(async (arg: unknown) =>
+      typeof arg === "function"
+        ? (arg as (tx: typeof client) => Promise<unknown>)(client)
+        : Promise.all(arg as Promise<unknown>[]),
+    ),
+  });
 }
+
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
 let state: MockState;
 let db: ReturnType<typeof createMockDb>;
@@ -397,7 +409,7 @@ describe("team-scoped resources", () => {
       "FORBIDDEN",
     );
     await expectCode(
-      member.instance.updateSignature({ id: 202, value: "x" }),
+      member.instance.updateSignature({ id: 202, value: PNG }),
       "FORBIDDEN",
     );
     await expectCode(
@@ -484,7 +496,7 @@ describe("templates (team ADMINISTRATOR+)", () => {
           { id: 210, order: 2 },
         ],
       }),
-      "FORBIDDEN",
+      "BAD_REQUEST",
     );
     expect(db.templateField.update).not.toHaveBeenCalled();
   });
@@ -600,14 +612,16 @@ describe("team invites", () => {
       callerFor(OUTSIDER).teamInvites.accept({ id: 30 }),
       "FORBIDDEN",
     );
-    expect(db.teamMember.create).not.toHaveBeenCalled();
+    expect(db.teamMember.upsert).not.toHaveBeenCalled();
   });
 
   it("accepts the caller's own invite", async () => {
     await callerFor(MEMBER_A).teamInvites.accept({ id: 30 });
-    expect(db.teamMember.create).toHaveBeenCalledWith({
-      data: { userId: MEMBER_A, teamId: TEAM_B },
-    });
+    expect(db.teamMember.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: { userId: MEMBER_A, teamId: TEAM_B },
+      }),
+    );
   });
 
   it("lets only the invitee or the team owner delete an invite", async () => {

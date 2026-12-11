@@ -11,6 +11,7 @@ import {
 import { TeamNavigationComponent } from "~/components/navigation/team-navigation";
 import { notFound, redirect } from "next/navigation";
 import { api } from "~/trpc/server";
+import { parseRouteId } from "~/lib/validators/params";
 import { auth } from "~/server/auth";
 import { getTranslations } from "next-intl/server";
 
@@ -36,8 +37,8 @@ export default async function RootLayout({
   }
 
   const actualParams = await params;
-  const teamId = Number(actualParams.id);
-  if (!Number.isInteger(teamId)) {
+  const teamId = parseRouteId(actualParams.id);
+  if (teamId === null) {
     return notFound();
   }
 

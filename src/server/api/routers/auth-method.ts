@@ -1,23 +1,24 @@
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
-import { z } from "zod";
-import { $Enums, AuthMethodType } from "@prisma/client";
-import SecurityType = $Enums.SecurityType;
+import {
+  authMethodExistsInput,
+  createAuthMethodInput,
+  idInput,
+} from "~/lib/validators";
+import { withConflict } from "~/server/api/prisma-errors";
 
 export const authMethodRouter = createTRPCRouter({
   findAll: adminProcedure.query(async ({ ctx }) => {
     return ctx.db.authMethod.findMany();
   }),
 
-  countUsers: adminProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.user.count({
-        where: { authMethodId: input.id },
-      });
-    }),
+  countUsers: adminProcedure.input(idInput).query(async ({ ctx, input }) => {
+    return ctx.db.user.count({
+      where: { authMethodId: input.id },
+    });
+  }),
 
   exists: adminProcedure
-    .input(z.object({ description: z.string() }))
+    .input(authMethodExistsInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.authMethod
         .findFirst({ where: { description: input.description } })
@@ -27,42 +28,30 @@ export const authMethodRouter = createTRPCRouter({
     }),
 
   create: adminProcedure
-    .input(
-      z.object({
-        description: z.string(),
-        type: z.nativeEnum(AuthMethodType),
-        controllers: z.string(),
-        baseDN: z.string(),
-        usersDN: z.string(),
-        uidAttribute: z.string(),
-        accountSuffix: z.string(),
-        securityType: z.nativeEnum(SecurityType),
-        port: z.number(),
-        userName: z.string(),
-        password: z.string(),
-      }),
-    )
+    .input(createAuthMethodInput)
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.authMethod.create({
-        data: {
-          description: input.description,
-          type: input.type,
-          controllers: input.controllers,
-          baseDN: input.baseDN,
-          usersDN: input.usersDN,
-          uidAttribute: input.uidAttribute,
-          accountSuffix: input.accountSuffix,
-          securityType: input.securityType,
-          port: input.port,
-          userName: input.userName,
-          password: input.password,
-        },
-      });
+      return withConflict(
+        () =>
+          ctx.db.authMethod.create({
+            data: {
+              description: input.description,
+              type: input.type,
+              controllers: input.controllers,
+              baseDN: input.baseDN,
+              usersDN: input.usersDN,
+              uidAttribute: input.uidAttribute,
+              accountSuffix: input.accountSuffix,
+              securityType: input.securityType,
+              port: input.port,
+              userName: input.userName,
+              password: input.password,
+            },
+          }),
+        "An authentication method with this description already exists.",
+      );
     }),
 
-  delete: adminProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      return ctx.db.authMethod.deleteMany({ where: { id: input.id } });
-    }),
+  delete: adminProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    return ctx.db.authMethod.deleteMany({ where: { id: input.id } });
+  }),
 });

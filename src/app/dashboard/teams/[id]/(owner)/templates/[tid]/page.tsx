@@ -4,6 +4,7 @@ import { notFound, useRouter } from "next/navigation";
 import React from "react";
 import { useSession } from "next-auth/react";
 import { api } from "~/trpc/react";
+import { parseRouteId } from "~/lib/validators/params";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Button } from "~/components/ui/button";
 import { DeleteDialog } from "~/components/dialogs/delete-dialog";
@@ -29,8 +30,10 @@ export default function TemplatePage({ params }: PageProps) {
     return;
   }
 
+  const tid = parseRouteId(actualParams.tid);
+  if (tid === null) notFound();
   const { data: template, status } = api.template.find.useQuery({
-    id: Number(Number(actualParams.tid)),
+    id: tid,
   });
 
   const deleteMutation = api.template.delete.useMutation();
