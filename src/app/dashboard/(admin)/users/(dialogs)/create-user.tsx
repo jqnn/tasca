@@ -30,7 +30,7 @@ export default function CreateUserDialog({
 }: {
   open: boolean;
   setOpen: (open: boolean) => void;
-  onCreate?: (user: User) => void | null;
+  onCreate?: (user: Omit<User, "password">) => void | null;
 }) {
   const t = useTranslations();
 
@@ -91,7 +91,10 @@ export default function CreateUserDialog({
   const [password, setPassword] = React.useState<string | null>(null);
   const [displayName, setDisplayName] = React.useState<string>("");
   const [role, setRole] = React.useState<Role>("USER");
-  const [authMethod, setAuthMethod] = React.useState<AuthMethod | null>(null);
+  const [authMethod, setAuthMethod] = React.useState<Omit<
+    AuthMethod,
+    "password"
+  > | null>(null);
 
   const existsMutation = api.user.exists.useMutation();
   const createMutation = api.user.create.useMutation();

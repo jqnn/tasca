@@ -1,18 +1,26 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  assertResourceRole,
+  assertTeamRole,
+  createTRPCRouter,
+  protectedProcedure,
+} from "~/server/api/trpc";
 import { z } from "zod";
 
 export const templateRouter = createTRPCRouter({
-  findAll: publicProcedure
+  findAll: protectedProcedure
     .input(z.object({ teamId: z.number() }))
     .query(async ({ ctx, input }) => {
+      // members need the template list to start processes
+      await assertTeamRole(ctx, input.teamId);
       return ctx.db.template.findMany({
         where: { teamId: input.teamId },
       });
     }),
 
-  find: publicProcedure
+  find: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
       return ctx.db.template.findUnique({
         where: { id: input.id },
         include: {
@@ -22,31 +30,32 @@ export const templateRouter = createTRPCRouter({
       });
     }),
 
-  create: publicProcedure
+  create: protectedProcedure
     .input(
       z.object({
         teamId: z.number(),
         name: z.string(),
         description: z.string().nullable(),
-        userId: z.string(),
         signature: z.boolean(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId, "ADMINISTRATOR");
       return ctx.db.template.create({
         data: {
           teamId: input.teamId,
           name: input.name,
           description: input.description ?? null,
-          createdById: Number(input.userId),
+          createdById: ctx.user.id,
           needsSignature: input.signature,
         },
       });
     }),
 
-  delete: publicProcedure
+  delete: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
       return ctx.db.template.delete({ where: { id: input.id } });
     }),
 });

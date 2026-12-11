@@ -13,7 +13,7 @@ export default async function RootLayout({
     redirect("/");
   }
 
-  const role = await api.user.getRole({ id: Number(session.user.id) });
+  const role = await api.user.getRole().catch(() => null);
   if (role != "ADMINISTRATOR") {
     redirect("/");
   }

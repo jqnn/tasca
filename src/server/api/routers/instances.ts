@@ -1,9 +1,17 @@
 import { z } from "zod";
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  assertResourceRole,
+  assertTeamRole,
+  createTRPCRouter,
+  protectedProcedure,
+  publicUserSelect,
+  resolveTeamId,
+} from "~/server/api/trpc";
+import { TRPCError } from "@trpc/server";
 import { InstanceStatus } from "@prisma/client";
 
 export const instanceRouter = createTRPCRouter({
-  findAll: publicProcedure
+  findAll: protectedProcedure
     .input(
       z.object({
         teamId: z.number(),
@@ -14,6 +22,7 @@ export const instanceRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       const { teamId } = input;
+      await assertTeamRole(ctx, teamId);
 
       const where = input.completed
         ? { teamId }
@@ -27,7 +36,7 @@ export const instanceRouter = createTRPCRouter({
         orderBy: { id: "asc" },
         include: {
           template: true,
-          createdBy: true,
+          createdBy: { select: publicUserSelect },
           InstanceField: {
             include: {
               field: true,
@@ -48,9 +57,10 @@ export const instanceRouter = createTRPCRouter({
       };
     }),
 
-  find: publicProcedure
+  find: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "instance", input.id);
       return ctx.db.instanceTemplate.findUnique({
         where: { id: input.id },
         include: {
@@ -70,15 +80,22 @@ export const instanceRouter = createTRPCRouter({
       });
     }),
 
-  create: publicProcedure
+  create: protectedProcedure
     .input(
       z.object({
         teamId: z.number(),
         templateId: z.number(),
-        userId: z.string(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId);
+      if (
+        (await resolveTeamId(ctx.db, "template", input.templateId)) !==
+        input.teamId
+      ) {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+
       const template = await ctx.db.template.findUnique({
         where: { id: input.templateId },
         include: {
@@ -92,7 +109,7 @@ export const instanceRouter = createTRPCRouter({
         data: {
           teamId: input.teamId,
           templateId: input.templateId,
-          createdById: Number(input.userId),
+          createdById: ctx.user.id,
         },
       });
 
@@ -126,36 +143,40 @@ export const instanceRouter = createTRPCRouter({
       return instance;
     }),
 
-  updateInstanceState: publicProcedure
+  updateInstanceState: protectedProcedure
     .input(z.object({ id: z.number(), value: z.nativeEnum(InstanceStatus) }))
     .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "instance", input.id);
       return ctx.db.instanceTemplate.update({
         where: { id: input.id },
         data: { status: input.value, closedAt: new Date() },
       });
     }),
 
-  updateValue: publicProcedure
+  updateValue: protectedProcedure
     .input(z.object({ id: z.number(), value: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "instanceField", input.id);
       return ctx.db.instanceField.update({
         where: { id: input.id },
         data: { value: input.value },
       });
     }),
 
-  updateState: publicProcedure
+  updateState: protectedProcedure
     .input(z.object({ id: z.number(), value: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "instanceTask", input.id);
       return ctx.db.instanceTask.update({
         where: { id: input.id },
         data: { status: input.value ? "COMPLETED" : "OPEN" },
       });
     }),
 
-  updateSignature: publicProcedure
+  updateSignature: protectedProcedure
     .input(z.object({ id: z.number(), value: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "signature", input.id);
       return ctx.db.signature.update({
         where: { id: input.id },
         data: { signature: input.value },

@@ -1,30 +1,37 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  assertTeamRole,
+  createTRPCRouter,
+  getTeamRole,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 export const teamInvitesRouter = createTRPCRouter({
-  findUsers: publicProcedure
-    .input(z.object({ id: z.string() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.teamInvite.findMany({
-        where: { userId: Number(input.id) },
-        include: {
-          team: true,
-        },
-      });
-    }),
+  // invites of the calling user
+  findUsers: protectedProcedure.query(async ({ ctx }) => {
+    return ctx.db.teamInvite.findMany({
+      where: { userId: ctx.user.id },
+      include: {
+        team: true,
+      },
+    });
+  }),
 
-  findTeams: publicProcedure
+  findTeams: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.id, "OWNER");
       return ctx.db.teamInvite.findMany({
         where: { teamId: Number(input.id) },
         include: {
-          user: true,
+          user: { select: publicUserSelect },
         },
       });
     }),
 
-  create: publicProcedure
+  create: protectedProcedure
     .input(
       z.object({
         userId: z.number(),
@@ -32,6 +39,7 @@ export const teamInvitesRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId, "OWNER");
       return ctx.db.teamInvite.create({
         data: {
           userId: input.userId,
@@ -40,13 +48,16 @@ export const teamInvitesRouter = createTRPCRouter({
       });
     }),
 
-  accept: publicProcedure
+  accept: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const invite = await ctx.db.teamInvite.findUnique({
         where: { id: input.id },
       });
       if (!invite) return null;
+      if (invite.userId !== ctx.user.id) {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
 
       const team = await ctx.db.teamMember.create({
         data: {
@@ -61,9 +72,24 @@ export const teamInvitesRouter = createTRPCRouter({
       });
     }),
 
-  delete: publicProcedure
+  delete: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
+      // the invitee may decline, the team owner may revoke
+      const invite = await ctx.db.teamInvite.findUnique({
+        where: { id: input.id },
+        select: { userId: true, teamId: true },
+      });
+      if (!invite) {
+        throw new TRPCError({ code: "NOT_FOUND" });
+      }
+      if (
+        invite.userId !== ctx.user.id &&
+        (await getTeamRole(ctx, invite.teamId)) !== "OWNER"
+      ) {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+
       return ctx.db.teamInvite.deleteMany({
         where: { id: input.id },
       });

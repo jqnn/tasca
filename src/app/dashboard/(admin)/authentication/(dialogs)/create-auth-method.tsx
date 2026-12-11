@@ -31,7 +31,7 @@ export default function CreateAuthenticationMethodDialog({
 }: {
   open: boolean;
   setOpen: (open: boolean) => void;
-  onCreate?: (authMethod: AuthMethod) => void | null;
+  onCreate?: (authMethod: Omit<AuthMethod, "password">) => void | null;
 }) {
   const t = useTranslations();
 
