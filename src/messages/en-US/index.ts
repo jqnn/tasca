@@ -5,7 +5,7 @@ import loginLocale from "./login.json";
 import errorsLocale from "./errors.json";
 import signatureLocale from "./signature.json";
 
-export default {
+const messages = {
   common: commonLocale,
   user: userLocale,
   team: teamLocale,
@@ -13,3 +13,5 @@ export default {
   errors: errorsLocale,
   signature: signatureLocale,
 };
+
+export default messages;
