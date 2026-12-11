@@ -34,11 +34,16 @@ export function SiteTitle({ title }: { title: string }) {
   return <h1 className="text-base font-medium">{title}</h1>;
 }
 
-export function SiteDescription({ description }: { description: string }) {
+export function SiteDescription({
+  description,
+  className,
+}: {
+  description: string;
+  className?: string;
+}) {
   return (
-    <>
-      <br />
-      <h1 className={cn("text-muted-foreground text-sm")}>{description}</h1>
-    </>
+    <p className={cn("text-muted-foreground truncate text-sm", className)}>
+      {description}
+    </p>
   );
 }

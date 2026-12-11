@@ -23,6 +23,8 @@ import {
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 const data = {
   navMain: [
@@ -49,11 +51,12 @@ const data = {
       icon: IconLock,
     },
   ],
-};
+} as const;
 
 export function SidebarComponent({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
+  const t = useTranslations();
   const router = useRouter();
   const { data: session } = useSession();
   if (!session) {
@@ -75,10 +78,13 @@ export function SidebarComponent({
               asChild
               className="data-[slot=sidebar-menu-button]:!p-1.5"
             >
-              <a className="hover:cursor-pointer">
-                <IconPuzzle className="!size-5" />
+              <Link
+                href="/dashboard/teams"
+                aria-label={t("components.navigation.home")}
+              >
+                <IconPuzzle className="!size-5" aria-hidden="true" />
                 <span className="text-base font-semibold">tasca</span>
-              </a>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

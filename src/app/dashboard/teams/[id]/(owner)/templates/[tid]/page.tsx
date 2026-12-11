@@ -10,6 +10,7 @@ import { DeleteDialog } from "~/components/dialogs/delete-dialog";
 import Spinner from "~/components/ui/spinner";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
+import { useTranslations } from "next-intl";
 
 interface PageProps {
   params: Promise<{
@@ -18,6 +19,7 @@ interface PageProps {
 }
 
 export default function TemplatePage({ params }: PageProps) {
+  const t = useTranslations();
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
   const [tab, setTab] = React.useState<string>("fields");
 
@@ -48,17 +50,17 @@ export default function TemplatePage({ params }: PageProps) {
       <h1 className={"mr-auto mb-4 font-bold"}>{template.name}</h1>
       <div className="flex w-full pb-4">
         <Button variant="destructive" onClick={() => setDeleteId(template.id)}>
-          Löschen
+          {t("common.delete")}
         </Button>
       </div>
 
       <Tabs defaultValue={tab} className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="fields" onClick={() => setTab("fields")}>
-            Felder
+            {t("components.templates.fields")}
           </TabsTrigger>
           <TabsTrigger value="tasks" onClick={() => setTab("tasks")}>
-            Aufgaben
+            {t("components.templates.tasks")}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="fields">

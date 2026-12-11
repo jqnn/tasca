@@ -33,10 +33,16 @@ export default function TemplateTaskTable({
 
   const updateTaskOrder = api.templateTask.updateOrder.useMutation({
     onMutate: () => {
-      showToast("Lädt", "Die Reihenfolge wird aktualisiert...");
+      showToast(
+        t("common.table.save-order.loading.title"),
+        t("common.table.save-order.loading.message"),
+      );
     },
     onSuccess: () => {
-      showToast("Erledigt", "Die Reihenfolge wurde aktualisiert.");
+      showToast(
+        t("common.table.save-order.success.title"),
+        t("common.table.save-order.success.message"),
+      );
     },
     onError: () => {
       showErrorToast(t);
@@ -44,8 +50,8 @@ export default function TemplateTaskTable({
   });
 
   const columns: ColumnDef<TemplateTask>[] = [
-    centeredColumn("task", "Aufgabe"),
-    centeredColumn("description", "Beschreibung"),
+    centeredColumn("task", t("team.common.task")),
+    centeredColumn("description", t("common.description")),
     TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
   ];
 
