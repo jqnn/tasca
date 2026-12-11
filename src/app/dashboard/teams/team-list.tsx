@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
 import Spinner from "~/components/ui/spinner";
 import { Button } from "~/components/ui/button";
-import CreateTeamDialog from "~/app/dashboard/teams/(dialogs)/create-project";
+import CreateTeamDialog from "~/app/dashboard/teams/(dialogs)/create-team";
 import { TeamCardComponent } from "~/components/cards/team-card";
 import { useTranslations } from "next-intl";
 

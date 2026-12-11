@@ -1,6 +1,5 @@
 import { TRPCError } from "@trpc/server";
 import {
-  adminProcedure,
   assertResourceRole,
   createTRPCRouter,
   protectedProcedure,
@@ -12,10 +11,6 @@ import {
 } from "~/lib/validators";
 
 export const templateTaskRouter = createTRPCRouter({
-  findAll: adminProcedure.query(async ({ ctx }) => {
-    return ctx.db.templateTask.findMany();
-  }),
-
   updateOrder: protectedProcedure
     .input(updateTemplateTaskOrderInput)
     .mutation(async ({ ctx, input }) => {

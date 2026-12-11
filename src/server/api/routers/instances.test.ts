@@ -74,7 +74,7 @@ describe("instance.create", () => {
       createTestCaller(mock).instance.create({
         teamId: 1.5,
         templateId: -1,
-        }),
+      }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(mock.$transaction).not.toHaveBeenCalled();
   });

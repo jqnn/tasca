@@ -7,7 +7,7 @@ import signatureLocale from "./signature.json";
 import formsLocale from "./forms.json";
 import componentsLocale from "./components.json";
 
-export default {
+const messages = {
   common: commonLocale,
   user: userLocale,
   team: teamLocale,
@@ -17,3 +17,5 @@ export default {
   forms: formsLocale,
   components: componentsLocale,
 };
+
+export default messages;

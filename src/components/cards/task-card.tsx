@@ -12,38 +12,10 @@ import { InstanceStatus } from "@prisma/client";
 import { beautifyInstanceStatus } from "~/lib/utils";
 import { useTranslations } from "next-intl";
 import { Progress } from "~/components/ui/progress";
+import type { ProcessListItem } from "~/types/api";
 
 interface PageProps {
-  task: {
-    InstanceField: {
-      id: number;
-      value: string;
-      field: {
-        label: string;
-        order: number;
-      };
-    }[];
-    InstanceTask: {
-      id: number;
-      status: InstanceStatus;
-    }[];
-    createdBy: {
-      displayName: string | null;
-      id: number;
-      userName: string;
-    } | null;
-    template: {
-      id: number;
-      name: string;
-    };
-  } & {
-    createdAt: Date;
-    createdById: number | null;
-    id: number;
-    status: InstanceStatus;
-    templateId: number;
-    teamId: number;
-  };
+  task: ProcessListItem;
   filter: string;
 }
 

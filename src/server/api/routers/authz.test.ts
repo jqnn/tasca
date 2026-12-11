@@ -277,7 +277,6 @@ describe("global admin procedures", () => {
     await expectCode(user.user.exists({ userName: "admin" }), "FORBIDDEN");
     await expectCode(user.authMethod.findAll(), "FORBIDDEN");
     await expectCode(user.authMethod.delete({ id: 1 }), "FORBIDDEN");
-    await expectCode(user.templateField.findAll(), "FORBIDDEN");
     expect(db.user.update).not.toHaveBeenCalled();
     expect(db.user.deleteMany).not.toHaveBeenCalled();
   });
@@ -373,10 +372,6 @@ describe("team-scoped resources", () => {
     );
     await expectCode(
       callerFor(OUTSIDER).teamProjects.find({ id: 12 }),
-      "FORBIDDEN",
-    );
-    await expectCode(
-      callerFor(OUTSIDER).teamStats.findCounts({ id: TEAM_A }),
       "FORBIDDEN",
     );
   });

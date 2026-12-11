@@ -7,10 +7,7 @@ import type {
   Role,
   TeamRole,
 } from "@prisma/client";
-import type {
-  MessageKey,
-  Translator as TranslationFunction,
-} from "~/lib/i18n";
+import type { MessageKey, Translator as TranslationFunction } from "~/lib/i18n";
 import {
   isInstanceComplete,
   isProjectComplete,
@@ -27,10 +24,7 @@ export function showToast(title: string, description: string | null = null) {
   });
 }
 
-export function showErrorToast(
-  t: TranslationFunction,
-  message?: MessageKey,
-) {
+export function showErrorToast(t: TranslationFunction, message?: MessageKey) {
   showToast(
     t("errors.unexpected.title"),
     message ? t(message) : t("errors.unexpected.message"),

@@ -11,6 +11,7 @@ import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { centeredColumn, centeredDataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import { beautifyRole, showErrorToast, showToast } from "~/lib/utils";
+import { isEnumValue } from "~/lib/enum";
 import Spinner from "~/components/ui/spinner";
 import { useTranslations } from "next-intl";
 import {
@@ -70,9 +71,10 @@ export default function UsersTable() {
             <Select
               value={user.role}
               onValueChange={(value) => {
+                if (!isEnumValue(Role, value)) return;
                 updateRole({
                   id: user.id,
-                  role: value as Role,
+                  role: value,
                 });
               }}
             >

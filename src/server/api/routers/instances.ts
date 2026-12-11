@@ -69,7 +69,7 @@ export const instanceRouter = createTRPCRouter({
 
       let nextCursor: typeof input.cursor | null = null;
       if (instances.length > input.limit) {
-        nextCursor = instances.pop()!.id;
+        nextCursor = instances.pop()?.id ?? null;
       }
 
       return {

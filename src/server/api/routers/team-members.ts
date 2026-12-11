@@ -74,22 +74,6 @@ export const teamMemberRouter = createTRPCRouter({
       });
     }),
 
-  isMember: protectedProcedure
-    .input(teamMemberKeyInput)
-    .query(async ({ ctx, input }) => {
-      await assertTeamRole(ctx, input.teamId);
-      return (
-        (await ctx.db.teamMember.findUnique({
-          where: {
-            userId_teamId: {
-              userId: input.userId,
-              teamId: input.teamId,
-            },
-          },
-        })) != null
-      );
-    }),
-
   isMemberMutation: protectedProcedure
     .input(teamMemberKeyInput)
     .mutation(async ({ ctx, input }) => {

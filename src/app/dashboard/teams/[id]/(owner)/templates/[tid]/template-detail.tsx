@@ -42,8 +42,12 @@ export default function TemplateDetail({
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList className="w-full">
-          <TabsTrigger value="fields">{t("components.templates.fields")}</TabsTrigger>
-          <TabsTrigger value="tasks">{t("components.templates.tasks")}</TabsTrigger>
+          <TabsTrigger value="fields">
+            {t("components.templates.fields")}
+          </TabsTrigger>
+          <TabsTrigger value="tasks">
+            {t("components.templates.tasks")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="fields">
           <TemplateFieldsTable

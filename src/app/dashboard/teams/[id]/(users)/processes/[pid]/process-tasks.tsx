@@ -3,7 +3,7 @@
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
-import type { InstanceStatus } from "@prisma/client";
+import type { ProcessTaskItem } from "~/types/api";
 import { DataTable } from "~/components/table/data-table";
 import { centeredColumn } from "~/components/table/table";
 import {
@@ -14,21 +14,7 @@ import {
 import { TaskCheck } from "~/components/instance/task-check";
 import { useTranslations } from "next-intl";
 
-type InstanceType = {
-  task: {
-    id: number;
-    description: string;
-    templateId: number;
-    task: string;
-    order: number;
-  };
-} & {
-  id: number;
-  status: InstanceStatus;
-  updatedAt: Date;
-  instanceId: number;
-  taskId: number;
-};
+type InstanceType = ProcessTaskItem;
 
 interface TasksTableProps {
   instances: InstanceType[];
