@@ -1,7 +1,4 @@
-import "~/styles/globals.css";
-
-import { type Metadata } from "next";
-import React, { type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { TeamProvider } from "~/context/TeamProvider";
 import {
   SiteDescription,
@@ -10,18 +7,11 @@ import {
 } from "~/components/ui/site-header";
 import { TeamNavigationComponent } from "~/components/navigation/team-navigation";
 import { notFound, redirect } from "next/navigation";
-import { api } from "~/trpc/server";
-import { parseRouteId } from "~/lib/validators/params";
 import { auth } from "~/server/auth";
 import { getTranslations } from "next-intl/server";
+import { getTeamAccess, parseRouteId } from "./team-data";
 
-export const metadata: Metadata = {
-  title: "tasca | Dashboard",
-  description: "Task-Management",
-  icons: [{ rel: "icon", url: "/favicon.ico" }],
-};
-
-export default async function RootLayout({
+export default async function TeamLayout({
   children,
   params,
 }: {
@@ -30,28 +20,26 @@ export default async function RootLayout({
     id: string;
   }>;
 }) {
-  const t = await getTranslations();
-  const session = await auth();
+  const [t, session, { id }] = await Promise.all([
+    getTranslations(),
+    auth(),
+    params,
+  ]);
   if (!session) {
     redirect("/");
   }
 
-  const actualParams = await params;
-  const teamId = parseRouteId(actualParams.id);
+  const teamId = parseRouteId(id);
   if (teamId === null) {
-    return notFound();
+    notFound();
   }
 
-  // check membership first: team.find is only allowed for members
-  const role = await api.teamMember.getRole({ teamId });
-  if (!role) {
-    return notFound();
+  const access = await getTeamAccess(teamId);
+  if (!access) {
+    notFound();
   }
 
-  const team = await api.team.find({ id: teamId });
-  if (!team) {
-    return notFound();
-  }
+  const { team, role } = access;
 
   const title = team.personal
     ? team.createdBy

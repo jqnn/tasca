@@ -1,29 +1,32 @@
-"use client";
-
-import React from "react";
-import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
-import TeamTemplatesTable from "~/app/dashboard/teams/[id]/(owner)/templates/templates-table";
+import { getTranslations } from "next-intl/server";
+import { api, HydrateClient } from "~/trpc/server";
+import { parseRouteId } from "~/app/dashboard/teams/[id]/team-data";
 import { ChildrenHeader, SiteTitle } from "~/components/ui/site-header";
-import { useTranslations } from "next-intl";
+import TeamTemplatesTable from "~/app/dashboard/teams/[id]/(owner)/templates/templates-table";
 
-export default function TeamTemplatesPage() {
-  const t = useTranslations();
-  const team = useTeam();
-  if (!team) {
-    return notFound();
+export default async function TeamTemplatesPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const [t, { id }] = await Promise.all([getTranslations(), params]);
+  const teamId = parseRouteId(id);
+  if (teamId === null) {
+    notFound();
   }
 
-  if (team.userRole == "MEMBER") {
-    return notFound();
-  }
+  void api.template.findAll.prefetch({ teamId });
+
   return (
     <>
       <ChildrenHeader>
         <SiteTitle title={t("team.navigation.templates")} />
       </ChildrenHeader>
 
-      <TeamTemplatesTable />
+      <HydrateClient>
+        <TeamTemplatesTable />
+      </HydrateClient>
     </>
   );
 }

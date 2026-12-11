@@ -8,10 +8,11 @@ export const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
-        // With SSR, we usually want to set some default staleTime
-        // above 0 to avoid refetching immediately on the client
-        staleTime: 1000,
-        refetchOnMount: "always",
+        // With SSR, we want a staleTime above 0 so data prefetched on the
+        // server and hydrated via <HydrateClient> is not refetched right away
+        // on mount. Mutations invalidate the queries they affect, so cached
+        // data can stay fresh a little longer.
+        staleTime: 30 * 1000,
         refetchOnWindowFocus: false,
       },
       dehydrate: {

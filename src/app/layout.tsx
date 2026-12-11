@@ -5,7 +5,6 @@ import { type Metadata } from "next";
 import { TRPCReactProvider } from "~/trpc/react";
 import type { ReactNode } from "react";
 import { Toaster } from "~/components/ui/sonner";
-import { HydrateClient } from "~/trpc/server";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { getLocale } from "next-intl/server";
 import { NextIntlClientProvider } from "next-intl";
@@ -67,9 +66,7 @@ export default async function RootLayout({
         <ThemeProvider attribute={"class"} defaultTheme={"system"} enableSystem>
           <NextIntlClientProvider>
             <TRPCReactProvider>
-              <TooltipProvider>
-                <HydrateClient>{children}</HydrateClient>
-              </TooltipProvider>
+              <TooltipProvider>{children}</TooltipProvider>
             </TRPCReactProvider>
             <Toaster />
           </NextIntlClientProvider>

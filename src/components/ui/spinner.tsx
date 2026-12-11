@@ -1,7 +1,26 @@
-export default function Spinner() {
+import { useTranslations } from "next-intl";
+import { cn } from "~/lib/utils";
+
+type SpinnerProps = {
+  /** Accessible label announced to screen readers; defaults to "Loading…". */
+  label?: string;
+  className?: string;
+};
+
+/** Inline loading indicator that fills the available width. */
+export default function Spinner({ label, className }: SpinnerProps) {
+  const t = useTranslations("common");
+
   return (
-    <div className="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center">
-      <div className="border-primary h-16 w-16 animate-spin rounded-full border-8 border-solid border-t-transparent" />
+    <div
+      role="status"
+      className={cn("flex w-full items-center justify-center py-8", className)}
+    >
+      <div
+        aria-hidden="true"
+        className="border-primary size-10 animate-spin rounded-full border-4 border-solid border-t-transparent"
+      />
+      <span className="sr-only">{label ?? t("loading")}</span>
     </div>
   );
 }

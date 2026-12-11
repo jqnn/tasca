@@ -1,5 +1,3 @@
-import "~/styles/globals.css";
-
 import { type Metadata } from "next";
 import { SessionProvider } from "next-auth/react";
 import { type ReactNode } from "react";
@@ -13,7 +11,7 @@ export const metadata: Metadata = {
   title: "tasca | Dashboard",
 };
 
-export default async function RootLayout({
+export default async function DashboardLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const session = await auth();

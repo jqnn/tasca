@@ -1,10 +1,11 @@
 {
   "404": {
     "message": "Hoppla! Die gesuchte Seite konnte nicht gefunden werden.",
-    "message-redirect": "Sie werden in Kürze weitergeleitet..."
+    "home": "Zurück zur Startseite"
   },
   "unexpected": {
     "title": "Unerwarteter Fehler",
-    "message": "Bitte versuche es später erneut oder kontaktiere einen Administrator."
+    "message": "Bitte versuche es später erneut oder kontaktiere einen Administrator.",
+    "retry": "Erneut versuchen"
   }
 }

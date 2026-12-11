@@ -1,15 +1,13 @@
 import { SiteHeader, SiteTitle } from "~/components/ui/site-header";
-import { auth } from "~/server/auth";
-import { redirect } from "next/navigation";
 import UsersTable from "~/app/dashboard/(admin)/users/table";
 import { getTranslations } from "next-intl/server";
+import { api, HydrateClient } from "~/trpc/server";
 
-export default async function Users() {
+// Access is restricted to ADMINISTRATORs by the (admin) layout.
+export default async function UsersPage() {
   const t = await getTranslations();
-  const session = await auth();
-  if (!session) {
-    redirect("/");
-  }
+
+  void api.user.findAll.prefetch();
 
   return (
     <>
@@ -19,7 +17,9 @@ export default async function Users() {
 
       <main className="flex shrink-0 items-center gap-2 transition-[width,height] ease-linear">
         <div className={"flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6"}>
-          <UsersTable />
+          <HydrateClient>
+            <UsersTable />
+          </HydrateClient>
         </div>
       </main>
     </>

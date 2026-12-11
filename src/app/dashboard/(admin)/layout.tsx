@@ -1,11 +1,9 @@
-import "~/styles/globals.css";
-
 import { type ReactNode } from "react";
 import { auth } from "~/server/auth";
 import { redirect } from "next/navigation";
 import { api } from "~/trpc/server";
 
-export default async function RootLayout({
+export default async function AdminLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const session = await auth();
