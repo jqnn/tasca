@@ -1,27 +1,28 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { Button } from "~/components/ui/button";
 import { useTheme } from "next-themes";
-import type { TranslationFunction } from "~/types/translation-types";
+import { useTranslations } from "next-intl";
 
 type PageProps = {
   defaultValue?: string | null;
   action?: (value: string | undefined) => void;
-  t: TranslationFunction;
   disabled: boolean;
 };
 
 export default function SignaturePad({
   defaultValue,
   action,
-  t,
   disabled,
 }: PageProps) {
-  const theme = useTheme();
+  const t = useTranslations();
+  const { resolvedTheme } = useTheme();
+  const headingId = useId();
+  const descriptionId = useId();
   const sigCanvasRef = useRef<SignatureCanvas>(null);
-  const penColor = theme.systemTheme == "dark" ? "white" : "black";
+  const penColor = resolvedTheme === "dark" ? "white" : "black";
 
   useEffect(() => {
     if (defaultValue && sigCanvasRef.current) {
@@ -50,13 +51,22 @@ export default function SignaturePad({
 
   return (
     <div className={"mt-8 flex w-full flex-col"}>
-      <h1 className={"font-semibold"}>{t("signature.text")}</h1>
+      <h2 id={headingId} className={"font-semibold"}>
+        {t("signature.text")}
+      </h2>
+      <p id={descriptionId} className="sr-only">
+        {t("components.signature.canvas")}
+      </p>
       <SignatureCanvas
         ref={sigCanvasRef}
         penColor={penColor}
         canvasProps={{
           height: 400,
           className: "w-full border rounded-md",
+          role: "img",
+          "aria-labelledby": headingId,
+          "aria-describedby": descriptionId,
+          "aria-disabled": disabled || undefined,
         }}
       />
       {!disabled && (

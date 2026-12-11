@@ -13,6 +13,7 @@ import {
 } from "~/components/ui/alert-dialog";
 import { showErrorToast, showToast } from "~/lib/utils";
 import { useTranslations } from "next-intl";
+import { messageKey } from "~/lib/i18n";
 import {
   defaultMutationMessages,
   type MutationMessages,
@@ -57,8 +58,8 @@ export function DeleteDialog({
     }
 
     showToast(
-      t(`${mutationMessages.loading}.title`),
-      t(`${mutationMessages.loading}.description`),
+      t(messageKey(`${mutationMessages.loading}.title`)),
+      t(messageKey(`${mutationMessages.loading}.description`)),
     );
     mutation.mutate(data, {
       onSuccess: () => {
@@ -70,8 +71,8 @@ export function DeleteDialog({
         onDelete();
         setOpen(false);
         showToast(
-          t(`${mutationMessages.success}.title`),
-          t(`${mutationMessages.success}.description`),
+          t(messageKey(`${mutationMessages.success}.title`)),
+          t(messageKey(`${mutationMessages.success}.description`)),
         );
       },
       onError: () => {
@@ -84,9 +85,11 @@ export function DeleteDialog({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t(`${dialogMessages}.title`)}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t(messageKey(`${dialogMessages}.title`))}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {t(`${dialogMessages}.description`)}
+            {t(messageKey(`${dialogMessages}.description`))}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

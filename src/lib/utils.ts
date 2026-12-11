@@ -9,7 +9,7 @@ import type {
   Role,
   TeamRole,
 } from "@prisma/client";
-import type { TranslationFunction } from "~/types/translation-types";
+import type { Translator as TranslationFunction } from "~/lib/i18n";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -46,15 +46,17 @@ export function beautifyInstanceStatus(
   t: TranslationFunction,
   status: InstanceStatus,
 ) {
-  return t(`common.statuses.${status.trim().toLowerCase()}`);
+  return t(
+    `common.statuses.${status.toLowerCase() as Lowercase<InstanceStatus>}`,
+  );
 }
 
 export function beautifyRole(t: TranslationFunction, role: Role) {
-  return t(`common.roles.${role.trim().toLowerCase()}`);
+  return t(`common.roles.${role.toLowerCase() as Lowercase<Role>}`);
 }
 
 export function beautifyTeamRole(t: TranslationFunction, role: TeamRole) {
-  return t(`common.roles.${role.trim().toLowerCase()}`);
+  return t(`common.roles.${role.toLowerCase() as Lowercase<TeamRole>}`);
 }
 
 export function isProjectDone(projectTasks: ProjectTask[]) {

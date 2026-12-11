@@ -1,0 +1,98 @@
+{
+  "submitting": "Saving...",
+  "required": "required",
+  "select": {
+    "placeholder": "Select an option",
+    "loading": "Loading..."
+  },
+  "yes": "Yes",
+  "no": "No",
+  "validation": {
+    "required": "This field is required.",
+    "tooShort": "Must be at least {min} characters.",
+    "tooLong": "Must be at most {max} characters.",
+    "tooSmall": "Must be at least {min}.",
+    "tooBig": "Must be at most {max}.",
+    "notANumber": "Please enter a number.",
+    "notAnInteger": "Please enter a whole number.",
+    "invalidFormat": "The format is invalid.",
+    "invalidOption": "Please select a valid option.",
+    "invalid": "The value is invalid."
+  },
+  "team": {
+    "title": "Create team",
+    "description": "Create a new team.",
+    "name": "Team name"
+  },
+  "user": {
+    "title": "Create user",
+    "description": "Create a new user.",
+    "userName": "Username",
+    "userNameHint": "3–64 characters: letters, digits, \".\", \"_\", \"@\" and \"-\".",
+    "displayName": "Display name",
+    "role": "Role",
+    "rolePlaceholder": "Select a role",
+    "authMethod": "Method",
+    "authMethodPlaceholder": "Select a method",
+    "password": "Password",
+    "passwordHint": "8–256 characters.",
+    "exists": "A user with this username already exists."
+  },
+  "authMethod": {
+    "title": "Create authentication method",
+    "description": "Create a new authentication method.",
+    "type": "Type",
+    "typePlaceholder": "Select a type",
+    "name": "Description",
+    "controller": "Controller",
+    "baseDN": "Base DN",
+    "suffix": "Suffix",
+    "userDN": "User DN",
+    "uidAttribute": "UID attribute",
+    "securityType": "Security type",
+    "securityTypePlaceholder": "Select a security type",
+    "port": "Port",
+    "userName": "Username",
+    "userNamePlaceholder": "Domain username",
+    "password": "Password",
+    "passwordPlaceholder": "Domain password",
+    "exists": "An authentication method with this description already exists."
+  },
+  "project": {
+    "title": "Create project",
+    "description": "Create a new project."
+  },
+  "projectTask": {
+    "title": "Create task",
+    "description": "Create a new task for this project.",
+    "task": "Task"
+  },
+  "process": {
+    "title": "Create process",
+    "description": "Create a process from a template.",
+    "template": "Template",
+    "templatePlaceholder": "Select a template"
+  },
+  "template": {
+    "title": "Create template",
+    "description": "Create a new template.",
+    "signature": "Signature",
+    "signaturePlaceholder": "Is a signature required?"
+  },
+  "templateField": {
+    "title": "Add field",
+    "description": "Add a new field.",
+    "fieldType": "Type",
+    "fieldTypePlaceholder": "Select a field type"
+  },
+  "templateTask": {
+    "title": "Add task",
+    "description": "Add a new task.",
+    "task": "Task"
+  },
+  "invite": {
+    "title": "Invitation",
+    "description": "Invite a user to this team.",
+    "user": "User"
+  }
+}
