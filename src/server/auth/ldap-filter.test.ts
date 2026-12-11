@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { escapeLDAPSearchFilter } from "~/lib/utils";
+import { escapeLDAPSearchFilter } from "~/server/auth/directory";
 
 describe("escapeLDAPSearchFilter", () => {
   it("leaves safe values untouched", () => {

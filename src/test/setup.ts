@@ -10,6 +10,9 @@ import { vi } from "vitest";
 import { mockDeep } from "vitest-mock-extended";
 import type { PrismaClient } from "@prisma/client";
 
+// `server-only` throws outside the react-server condition; tests run plain Node.
+vi.mock("server-only", () => ({}));
+
 // `~/env` validates process.env on import; there is no real environment in tests.
 process.env.SKIP_ENV_VALIDATION ??= "1";
 
