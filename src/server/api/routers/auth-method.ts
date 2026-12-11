@@ -5,7 +5,10 @@ import SecurityType = $Enums.SecurityType;
 
 export const authMethodRouter = createTRPCRouter({
   findAll: publicProcedure.query(async ({ ctx }) => {
-    return ctx.db.authMethod.findMany();
+    return ctx.db.authMethod.findMany({
+      omit: { password: true },
+      include: { _count: { select: { User: true } } },
+    });
   }),
 
   countUsers: publicProcedure

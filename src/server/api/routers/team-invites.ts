@@ -8,7 +8,7 @@ export const teamInvitesRouter = createTRPCRouter({
       return ctx.db.teamInvite.findMany({
         where: { userId: Number(input.id) },
         include: {
-          team: true,
+          team: { select: { id: true, name: true } },
         },
       });
     }),
@@ -19,7 +19,7 @@ export const teamInvitesRouter = createTRPCRouter({
       return ctx.db.teamInvite.findMany({
         where: { teamId: Number(input.id) },
         include: {
-          user: true,
+          user: { select: { id: true, userName: true, displayName: true } },
         },
       });
     }),

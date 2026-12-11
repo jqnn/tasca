@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useEffect } from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
 import type { TemplateTask } from "@prisma/client";
@@ -9,7 +8,7 @@ import { SortableDataTable } from "~/components/table/sortable-table";
 import { api } from "~/trpc/react";
 import { showErrorToast, showToast } from "~/lib/utils";
 import { centeredColumn } from "~/components/table/table";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
+import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TableActions from "~/components/table/table-actions";
 import CreateTemplateTaskDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-task";
 import { useTranslations } from "next-intl";
@@ -24,12 +23,12 @@ export default function TemplateTaskTable({
   const t = useTranslations();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
-  const [tableData, setTableData] = React.useState<TemplateTask[]>([]);
+  const utils = api.useUtils();
+  const tableData = React.useMemo(
+    () => [...tasks].sort((a, b) => a.order - b.order),
+    [tasks],
+  );
   const deleteMutation = api.templateTask.delete.useMutation();
-
-  useEffect(() => {
-    setTableData(tasks.sort((a, b) => a.order - b.order));
-  }, [tasks]);
 
   const updateTaskOrder = api.templateTask.updateOrder.useMutation({
     onMutate: () => {
@@ -43,11 +42,14 @@ export default function TemplateTaskTable({
     },
   });
 
-  const columns: ColumnDef<TemplateTask>[] = [
-    centeredColumn("task", "Aufgabe"),
-    centeredColumn("description", "Beschreibung"),
-    TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
-  ];
+  const columns = React.useMemo<ColumnDef<TemplateTask>[]>(
+    () => [
+      centeredColumn("task", "Aufgabe"),
+      centeredColumn("description", "Beschreibung"),
+      TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
+    ],
+    [t],
+  );
 
   return (
     <div className="mt-8 w-full">
@@ -68,23 +70,23 @@ export default function TemplateTaskTable({
             order={tableData.length + 1}
             open={createOpen}
             setOpen={setCreateOpen}
-            onCreate={(data) => {
-              setTableData([...tableData, data]);
+            onCreate={() => {
+              void utils.template.find.invalidate({ id: templateId });
             }}
           />
         )}
 
         {deleteId !== null && (
-          <DeleteDialog
+          <ConfirmDeleteDialog
             open={true}
             setOpen={(value) => {
               if (value) return;
               setDeleteId(null);
             }}
             mutation={deleteMutation}
-            data={{ id: deleteId ?? 0 }}
+            data={{ id: deleteId }}
             onDelete={() => {
-              setTableData(tableData.filter((item) => item.id !== deleteId));
+              void utils.template.find.invalidate({ id: templateId });
             }}
           />
         )}

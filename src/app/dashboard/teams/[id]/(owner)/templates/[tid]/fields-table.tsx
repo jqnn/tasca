@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useEffect } from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
 import type { TemplateField } from "@prisma/client";
@@ -9,7 +8,7 @@ import { SortableDataTable } from "~/components/table/sortable-table";
 import { api } from "~/trpc/react";
 import { centeredColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
+import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { showErrorToast, showToast } from "~/lib/utils";
 import CreateTemplateFieldDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-field";
 import { useTranslations } from "next-intl";
@@ -24,13 +23,17 @@ export default function TemplateFieldsTable({
   const t = useTranslations();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
-  const [tableData, setTableData] = React.useState<TemplateField[]>([]);
+  const utils = api.useUtils();
+  const tableData = React.useMemo(
+    () => [...fields].sort((a, b) => a.order - b.order),
+    [fields],
+  );
 
   const deleteMutation = api.templateField.delete.useMutation();
   const updateOrderMutation = api.templateField.updateOrder.useMutation({
     onMutate: () => {
       showToast(
-        t("common.table.save-ordFFer.loading.title"),
+        t("common.table.save-order.loading.title"),
         t("common.table.save-order.loading.message"),
       );
     },
@@ -45,16 +48,15 @@ export default function TemplateFieldsTable({
     },
   });
 
-  useEffect(() => {
-    setTableData(fields.sort((a, b) => a.order - b.order));
-  }, [fields]);
-
-  const columns: ColumnDef<TemplateField>[] = [
-    centeredColumn("label", t("team.field.label")),
-    centeredColumn("placeHolder", t("team.field.placeHolder")),
-    centeredColumn("fieldType", "common.type"),
-    TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
-  ];
+  const columns = React.useMemo<ColumnDef<TemplateField>[]>(
+    () => [
+      centeredColumn("label", t("team.field.label")),
+      centeredColumn("placeHolder", t("team.field.placeHolder")),
+      centeredColumn("fieldType", t("common.type")),
+      TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
+    ],
+    [t],
+  );
 
   return (
     <div className="mt-8 w-full">
@@ -75,23 +77,23 @@ export default function TemplateFieldsTable({
             order={tableData.length + 1}
             open={createOpen}
             setOpen={setCreateOpen}
-            onCreate={(data) => {
-              setTableData([...tableData, data]);
+            onCreate={() => {
+              void utils.template.find.invalidate({ id: templateId });
             }}
           />
         )}
 
         {deleteId !== null && (
-          <DeleteDialog
+          <ConfirmDeleteDialog
             open={true}
             setOpen={(value) => {
               if (value) return;
               setDeleteId(null);
             }}
             mutation={deleteMutation}
-            data={{ id: deleteId ?? 0 }}
+            data={{ id: deleteId }}
             onDelete={() => {
-              setTableData(tableData.filter((item) => item.id !== deleteId));
+              void utils.template.find.invalidate({ id: templateId });
             }}
           />
         )}

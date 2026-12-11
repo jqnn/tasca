@@ -23,7 +23,13 @@ export const teamProjectsRouter = createTRPCRouter({
       return ctx.db.project.findUnique({
         where: { id: Number(input.id) },
         include: {
-          ProjectTask: true,
+          ProjectTask: {
+            include: {
+              editor: {
+                select: { id: true, userName: true, displayName: true },
+              },
+            },
+          },
         },
       });
     }),

@@ -2,11 +2,10 @@
 
 import { notFound, useRouter } from "next/navigation";
 import React from "react";
-import { useSession } from "next-auth/react";
 import { api } from "~/trpc/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Button } from "~/components/ui/button";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
+import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import Spinner from "~/components/ui/spinner";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
@@ -23,11 +22,6 @@ export default function TemplatePage({ params }: PageProps) {
 
   const router = useRouter();
   const actualParams = React.use(params);
-  const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
 
   const { data: template, status } = api.template.find.useQuery({
     id: Number(Number(actualParams.tid)),
@@ -76,14 +70,16 @@ export default function TemplatePage({ params }: PageProps) {
       </Tabs>
 
       {deleteId !== null && (
-        <DeleteDialog
+        <ConfirmDeleteDialog
           open={true}
           setOpen={(value) => {
             if (value) return;
             setDeleteId(null);
           }}
           data={{ id: deleteId ?? 0 }}
-          onDelete={() => router.push("/dashboard/templates")}
+          onDelete={() =>
+            router.push(`/dashboard/teams/${template.teamId}/templates`)
+          }
           mutation={deleteMutation}
         />
       )}

@@ -16,17 +16,16 @@ export function TeamList() {
 
   const router = useRouter();
   const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
+  const userId = session?.user?.id;
 
-  const { data: role, status: roleStatus } = api.user.getRole.useQuery({
-    id: Number(session.user.id),
-  });
-  const { data: teams, status } = api.team.findAll.useQuery({
-    id: session.user.id,
-  });
+  const { data: role, status: roleStatus } = api.user.getRole.useQuery(
+    { id: Number(userId) },
+    { enabled: !!userId },
+  );
+  const { data: teams, status } = api.team.findAll.useQuery(
+    { id: userId ?? "" },
+    { enabled: !!userId },
+  );
 
   if (status !== "success" || roleStatus !== "success") {
     return <Spinner />;

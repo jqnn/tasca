@@ -2,7 +2,6 @@
 
 import { notFound, useRouter } from "next/navigation";
 import React from "react";
-import { useSession } from "next-auth/react";
 import { api } from "~/trpc/react";
 import Spinner from "~/components/ui/spinner";
 import { useTeam } from "~/context/TeamProvider";
@@ -28,20 +27,14 @@ export default function TaskPage({ params }: PageProps) {
   const router = useRouter();
   const actualParams = React.use(params);
 
-  const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
-
-  if (!team) {
-    return notFound();
-  }
-
   const updateMutation = api.teamProjects.updateProjectState.useMutation();
   const { data: project, status } = api.teamProjects.find.useQuery({
     id: Number(actualParams.pid),
   });
+
+  if (!team) {
+    return notFound();
+  }
 
   if (status !== "success") {
     return <Spinner />;

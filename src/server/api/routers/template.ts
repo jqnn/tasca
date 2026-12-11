@@ -7,6 +7,11 @@ export const templateRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       return ctx.db.template.findMany({
         where: { teamId: input.teamId },
+        include: {
+          createdBy: {
+            select: { id: true, userName: true, displayName: true },
+          },
+        },
       });
     }),
 

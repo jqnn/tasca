@@ -21,7 +21,7 @@ import { Label } from "~/components/ui/label";
 import { Button } from "~/components/ui/button";
 import { showErrorToast } from "~/lib/utils";
 import { useSession } from "next-auth/react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useTeam } from "~/context/TeamProvider";
 import Spinner from "~/components/ui/spinner";
 import { useTranslations } from "next-intl";
@@ -74,15 +74,9 @@ export default function CreateTaskByTemplateDialog({
   };
 
   const team = useTeam();
-  const router = useRouter();
   const [template, setTemplate] = React.useState<Template | null>(null);
 
   const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
-
   const createMutation = api.instance.create.useMutation();
   const { data, status } = api.template.findAll.useQuery({
     teamId: team.team.id,

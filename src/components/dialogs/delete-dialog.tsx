@@ -17,15 +17,16 @@ import {
   defaultMutationMessages,
   type MutationMessages,
 } from "~/types/dialog-types";
+import { api } from "~/trpc/react";
 
-type MutationInput = {
-  id: number;
-};
-type MutationOutput = unknown;
-type MutationError = unknown;
-type MutationContext = unknown;
-
-export function DeleteDialog({
+/**
+ * Generic confirmation dialog for destructive mutations.
+ *
+ * `mutationMessages.loading` / `mutationMessages.success` are message key
+ * prefixes; each must provide a `.title` and a `.message` entry.
+ * If `onDelete` is omitted, all tRPC queries are invalidated after success.
+ */
+export function ConfirmDeleteDialog<TInput>({
   open,
   setOpen,
   mutation,
@@ -36,18 +37,14 @@ export function DeleteDialog({
 }: {
   open: boolean;
   setOpen: (open: boolean) => void;
-  mutation: UseTRPCMutationResult<
-    MutationOutput,
-    MutationError,
-    MutationInput,
-    MutationContext
-  >;
-  data: MutationInput;
-  onDelete?: () => void | null;
+  mutation: UseTRPCMutationResult<unknown, unknown, TInput, unknown>;
+  data: TInput;
+  onDelete?: (() => void) | null;
   mutationMessages?: MutationMessages;
   dialogMessages?: string;
 }) {
   const t = useTranslations();
+  const utils = api.useUtils();
 
   const handleConfirm = () => {
     if (!data) {
@@ -58,20 +55,20 @@ export function DeleteDialog({
 
     showToast(
       t(`${mutationMessages.loading}.title`),
-      t(`${mutationMessages.loading}.description`),
+      t(`${mutationMessages.loading}.message`),
     );
     mutation.mutate(data, {
       onSuccess: () => {
-        if (!onDelete) {
-          window.location.reload();
-          return;
+        if (onDelete) {
+          onDelete();
+        } else {
+          void utils.invalidate();
         }
 
-        onDelete();
         setOpen(false);
         showToast(
           t(`${mutationMessages.success}.title`),
-          t(`${mutationMessages.success}.description`),
+          t(`${mutationMessages.success}.message`),
         );
       },
       onError: () => {

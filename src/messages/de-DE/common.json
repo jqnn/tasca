@@ -55,11 +55,11 @@
   "mutation": {
     "loading": {
       "title": "Lädt...",
-      "description": "Das Element wird bearbeitet..."
+      "message": "Das Element wird bearbeitet..."
     },
     "success": {
       "title": "Erfolgreich",
-      "description": "Das Element wurde erfolgreich bearbeitet."
+      "message": "Das Element wurde erfolgreich bearbeitet."
     }
   },
   "dialog": {

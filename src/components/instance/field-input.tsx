@@ -22,10 +22,12 @@ export default function FieldInput({
   const t = useTranslations();
   const [value, setValue] = React.useState<string>(instance.value);
 
+  const utils = api.useUtils();
+
   const updateMutation = api.instance.updateValue.useMutation({
     onError: () => showErrorToast(t),
     onSuccess: () => {
-      instance.value = value;
+      void utils.instance.find.invalidate({ id: instance.instanceId });
     },
   });
 

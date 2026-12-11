@@ -10,7 +10,6 @@ import {
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import DialogInput from "~/components/dialogs/dialog-input";
 import { api } from "~/trpc/react";
 import { showErrorToast } from "~/lib/utils";
@@ -62,13 +61,7 @@ export default function CreateTeamDialog({
   const [name, setName] = React.useState<string>("");
   const [description, setDescription] = React.useState<string | null>(null);
 
-  const router = useRouter();
   const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
-
   const createMutation = api.team.create.useMutation();
 
   return (

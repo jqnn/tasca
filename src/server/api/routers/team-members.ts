@@ -9,7 +9,7 @@ export const teamMemberRouter = createTRPCRouter({
       return ctx.db.teamMember.findMany({
         where: { teamId: Number(input.id) },
         include: {
-          user: true,
+          user: { select: { id: true, userName: true, displayName: true } },
         },
       });
     }),
