@@ -50,16 +50,6 @@
     "process": "Find processes",
     "project": "Find projects"
   },
-  "process": {
-    "mark-as-done": {
-      "not-done": "Not all tasks and fields of this process have been completed."
-    }
-  },
-  "project": {
-    "mark-as-done": {
-      "not-done": "Not all tasks of this project have been completed."
-    }
-  },
   "mark-as-done": {
     "process": {
       "loading": {
@@ -70,7 +60,7 @@
         "title": "Completed",
         "message": "The process has been marked as completed."
       },
-      "not-done": "The process must be completed before it can be marked as done."
+      "not-done": "Not all tasks and fields of this process have been completed."
     },
     "project": {
       "loading": {
@@ -81,7 +71,7 @@
         "title": "Completed",
         "message": "The project has been marked as completed."
       },
-      "not-done": "The project must be completed before it can be marked as done."
+      "not-done": "Not all tasks of this project have been completed."
     }
   },
   "update-editor": {

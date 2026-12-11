@@ -47,7 +47,7 @@ export default function ProcessDetail({
 
   const handleDone = () => {
     if (!isTaskDone(instance)) {
-      showToast(t("common.error"), t("team.process.mark-as-done.not-done"));
+      showToast(t("common.error"), t("team.mark-as-done.process.not-done"));
       return;
     }
 
@@ -89,7 +89,6 @@ export default function ProcessDetail({
 
       {instance.template.needsSignature && (
         <SignaturePad
-          t={t}
           defaultValue={
             instance.Signature ? instance.Signature.signature : null
           }

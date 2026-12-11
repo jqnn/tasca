@@ -40,6 +40,11 @@ export function TeamNavigationComponent({ teamId }: PageProps) {
   const deleteMutation = api.team.delete.useMutation();
   const removeMutation = api.teamMember.remove.useMutation();
 
+  const leaveOrDeleteLabel =
+    role !== "OWNER"
+      ? t("components.navigation.leaveTeam")
+      : t("components.navigation.deleteTeam");
+
   return (
     <NavigationMenu className={"ml-auto"}>
       <NavigationMenuList>
@@ -84,8 +89,17 @@ export function TeamNavigationComponent({ teamId }: PageProps) {
         )}
 
         <NavigationMenuItem>
-          <Button variant={"destructive"} onClick={() => setShowModal(true)}>
-            {role !== "OWNER" ? <IconLogout /> : <IconTrash />}
+          <Button
+            variant={"destructive"}
+            onClick={() => setShowModal(true)}
+            aria-label={leaveOrDeleteLabel}
+            title={leaveOrDeleteLabel}
+          >
+            {role !== "OWNER" ? (
+              <IconLogout aria-hidden="true" />
+            ) : (
+              <IconTrash aria-hidden="true" />
+            )}
           </Button>
         </NavigationMenuItem>
       </NavigationMenuList>

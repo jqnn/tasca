@@ -33,7 +33,7 @@ export default function ProjectDetail({
 
   const handleDone = () => {
     if (!isProjectDone(project.ProjectTask)) {
-      showToast(t("common.error"), t("team.project.mark-as-done.not-done"));
+      showToast(t("common.error"), t("team.mark-as-done.project.not-done"));
       return;
     }
 

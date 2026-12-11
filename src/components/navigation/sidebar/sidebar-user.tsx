@@ -46,12 +46,12 @@ export function SidebarUser({ session }: { session: Session | null }) {
             align="end"
             sideOffset={4}
           >
-            <Link href={"/logout"}>
-              <DropdownMenuItem>
-                <IconLogout />
+            <DropdownMenuItem asChild>
+              <Link href={"/logout"}>
+                <IconLogout aria-hidden="true" />
                 {t("common.sidebar.logout")}
-              </DropdownMenuItem>
-            </Link>
+              </Link>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

@@ -50,16 +50,6 @@
     "process": "Prozesse finden",
     "project": "Projekte finden"
   },
-  "process": {
-    "mark-as-done": {
-      "not-done": "Es wurden noch nicht alle Aufgaben und Felder dieses Prozesses erledigt."
-    }
-  },
-  "project": {
-    "mark-as-done": {
-      "not-done": "Es wurden noch nicht alle Aufgaben dieses Projekts erledigt."
-    }
-  },
   "mark-as-done": {
     "process": {
       "loading": {
@@ -70,7 +60,7 @@
         "title": "Beendet",
         "message": "Der Prozess wurde als Beendet markiert."
       },
-      "not-done": "Der Prozess muss erst beendet werden, bevor sie als Fertig markiert werden kann."
+      "not-done": "Es wurden noch nicht alle Aufgaben und Felder dieses Prozesses erledigt."
     },
     "project": {
       "loading": {
@@ -81,7 +71,7 @@
         "title": "Beendet",
         "message": "Das Projekt wurde als Beendet markiert."
       },
-      "not-done": "Das Projekt muss erst beendet werden, bevor sie als Fertig markiert werden kann."
+      "not-done": "Es wurden noch nicht alle Aufgaben dieses Projekts erledigt."
     }
   },
   "update-editor": {

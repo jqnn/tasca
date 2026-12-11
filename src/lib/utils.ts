@@ -7,7 +7,10 @@ import type {
   Role,
   TeamRole,
 } from "@prisma/client";
-import type { TranslationFunction } from "~/types/translation-types";
+import type {
+  MessageKey,
+  Translator as TranslationFunction,
+} from "~/lib/i18n";
 import {
   isInstanceComplete,
   isProjectComplete,
@@ -24,7 +27,10 @@ export function showToast(title: string, description: string | null = null) {
   });
 }
 
-export function showErrorToast(t: TranslationFunction, message?: string) {
+export function showErrorToast(
+  t: TranslationFunction,
+  message?: MessageKey,
+) {
   showToast(
     t("errors.unexpected.title"),
     message ? t(message) : t("errors.unexpected.message"),
@@ -35,15 +41,17 @@ export function beautifyInstanceStatus(
   t: TranslationFunction,
   status: InstanceStatus,
 ) {
-  return t(`common.statuses.${status.trim().toLowerCase()}`);
+  return t(
+    `common.statuses.${status.toLowerCase() as Lowercase<InstanceStatus>}`,
+  );
 }
 
 export function beautifyRole(t: TranslationFunction, role: Role) {
-  return t(`common.roles.${role.trim().toLowerCase()}`);
+  return t(`common.roles.${role.toLowerCase() as Lowercase<Role>}`);
 }
 
 export function beautifyTeamRole(t: TranslationFunction, role: TeamRole) {
-  return t(`common.roles.${role.trim().toLowerCase()}`);
+  return t(`common.roles.${role.toLowerCase() as Lowercase<TeamRole>}`);
 }
 
 export function isProjectDone(projectTasks: Pick<ProjectTask, "status">[]) {

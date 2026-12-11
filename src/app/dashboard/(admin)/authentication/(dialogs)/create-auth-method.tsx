@@ -1,28 +1,16 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
-import { Label } from "~/components/ui/label";
-import { Button } from "~/components/ui/button";
-import type { FormEvent } from "react";
 import * as React from "react";
-import { $Enums, type AuthMethod, AuthMethodType } from "@prisma/client";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { api } from "~/trpc/react";
-import { showErrorToast } from "~/lib/utils";
-import DialogInput from "~/components/dialogs/dialog-input";
 import { useTranslations } from "next-intl";
-import SecurityType = $Enums.SecurityType;
+import { type AuthMethod, AuthMethodType, SecurityType } from "@prisma/client";
+import { api } from "~/trpc/react";
+import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
+import { TextField } from "~/components/forms/text-field";
+import { PasswordField } from "~/components/forms/password-field";
+import { NumberField } from "~/components/forms/number-field";
+import { SelectField } from "~/components/forms/select-field";
+import {
+  creatableAuthMethodTypes,
+  createAuthMethodFormSchema,
+} from "~/components/forms/schemas";
 
 export default function CreateAuthenticationMethodDialog({
   open,
@@ -34,224 +22,152 @@ export default function CreateAuthenticationMethodDialog({
   onCreate?: (authMethod: Omit<AuthMethod, "password">) => void | null;
 }) {
   const t = useTranslations();
-
-  const handleConfirm = (e: FormEvent) => {
-    e.preventDefault();
-    existsMutation.mutate(
-      { description: description },
-      {
-        onSuccess: (data) => {
-          if (data) return;
-
-          createMutation.mutate(
-            {
-              description: description,
-              type: type,
-              controllers: controller,
-              baseDN: baseDN,
-              usersDN: userDN,
-              uidAttribute: uid,
-              accountSuffix: suffix,
-              securityType: securityType,
-              port: port,
-              userName: userName,
-              password: password,
-            },
-            {
-              onSuccess: (data) => {
-                if (!onCreate) {
-                  window.location.reload();
-                  return;
-                }
-
-                onCreate(data);
-                setOpen(false);
-              },
-              onError: () => {
-                showErrorToast(t);
-              },
-            },
-          );
-        },
-      },
-    );
-  };
-
-  const [description, setDescription] = React.useState<string>("");
-  const [type, setType] = React.useState<AuthMethodType>(AuthMethodType.LOCAL);
-  const [controller, setController] = React.useState<string>("");
-  const [baseDN, setBaseDN] = React.useState<string>("");
-  const [userDN, setUserDN] = React.useState<string>("");
-  const [uid, setUID] = React.useState<string>("");
-  const [suffix, setSuffix] = React.useState<string>("");
-  const [securityType, setSecurityType] = React.useState<SecurityType>(
-    SecurityType.TLS,
-  );
-  const [port, setPort] = React.useState<number>(0);
-  const [userName, setUserName] = React.useState<string>("");
-  const [password, setPassword] = React.useState<string>("");
-
   const existsMutation = api.authMethod.exists.useMutation();
   const createMutation = api.authMethod.create.useMutation();
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Hinzufügen</DialogTitle>
-          <DialogDescription>
-            Erstelle eine neue Authentifizierungsmethode.
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open={open}
+      setOpen={setOpen}
+      title={t("forms.authMethod.title")}
+      description={t("forms.authMethod.description")}
+      submitLabel={t("common.create")}
+      schema={createAuthMethodFormSchema}
+      defaultValues={{
+        type: AuthMethodType.AD,
+        description: "",
+        controllers: "",
+        baseDN: "",
+        accountSuffix: "",
+        usersDN: "",
+        uidAttribute: "",
+        securityType: SecurityType.TLS,
+        userName: "",
+        password: "",
+      }}
+      onSubmit={async (values, form) => {
+        const exists = await existsMutation.mutateAsync({
+          description: values.description,
+        });
+        if (exists) {
+          form.setError("description", {
+            message: t("forms.authMethod.exists"),
+          });
+          return;
+        }
 
-        <form onSubmit={handleConfirm}>
-          <div className="grid w-full gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="type" className="text-right">
-                Typ
-              </Label>
-              <div className={"col-span-3"}>
-                <Select
-                  required={true}
-                  onValueChange={(value) => setType(value as AuthMethodType)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Wähle einen Typ" />
-                  </SelectTrigger>
-                  <SelectContent id={"type"}>
-                    {Object.values(AuthMethodType)
-                      .filter((value) => value != "LOCAL")
-                      .map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {type}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <DialogInput
-              id={"description"}
-              label={"Beschreibung"}
-              required={true}
-              setValue={setDescription}
+        const authMethod = await createMutation.mutateAsync(values);
+        completeCreate(authMethod, setOpen, onCreate);
+      }}
+    >
+      {({ control, watch }) => {
+        const type = watch("type");
+        return (
+          <>
+            <SelectField
+              control={control}
+              name="type"
+              label={t("forms.authMethod.type")}
+              placeholder={t("forms.authMethod.typePlaceholder")}
+              required
+              options={creatableAuthMethodTypes.map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
+            <TextField
+              control={control}
+              name="description"
+              label={t("forms.authMethod.name")}
+              required
+              maxLength={1000}
+            />
+            <TextField
+              control={control}
+              name="controllers"
+              label={t("forms.authMethod.controller")}
+              required
+              maxLength={1000}
+            />
+            <TextField
+              control={control}
+              name="baseDN"
+              label={t("forms.authMethod.baseDN")}
+              placeholder={"CN=Users,CN=Firma,DC=domain,DC=local"}
+              required
+              maxLength={1000}
             />
 
-            <div />
-
-            <DialogInput
-              id={"controller"}
-              label={"Controller"}
-              required={true}
-              setValue={setController}
-            />
-
-            <DialogInput
-              id={"baseDN"}
-              label={"Basis-DN"}
-              placeHolder={"CN=Users,CN=Firma,DC=domain,DC=local"}
-              required={true}
-              setValue={setBaseDN}
-            />
-
-            {type == AuthMethodType.AD && (
-              <DialogInput
-                id={"suffix"}
-                label={"Suffix"}
-                placeHolder={"@domain.local"}
-                required={true}
-                setValue={setSuffix}
+            {type === AuthMethodType.AD && (
+              <TextField
+                control={control}
+                name="accountSuffix"
+                label={t("forms.authMethod.suffix")}
+                placeholder={"@domain.local"}
+                required
+                maxLength={1000}
               />
             )}
 
-            {type == AuthMethodType.LDAP && (
+            {type === AuthMethodType.LDAP && (
               <>
-                <DialogInput
-                  id={"userDN"}
-                  label={"Benutzer-DN"}
-                  required={true}
-                  setValue={setUserDN}
+                <TextField
+                  control={control}
+                  name="usersDN"
+                  label={t("forms.authMethod.userDN")}
+                  required
+                  maxLength={1000}
                 />
-                <DialogInput
-                  id={"uidAttribute"}
-                  label={"UID-Attribut"}
-                  placeHolder={"uid"}
-                  required={true}
-                  setValue={setUID}
+                <TextField
+                  control={control}
+                  name="uidAttribute"
+                  label={t("forms.authMethod.uidAttribute")}
+                  placeholder={"uid"}
+                  required
                 />
               </>
             )}
 
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label
-                htmlFor="securityType"
-                className="text-right text-[0.842rem]"
-              >
-                Sicherheitstyp
-              </Label>
-              <div className={"col-span-3"}>
-                <Select
-                  required={true}
-                  onValueChange={(value) =>
-                    setSecurityType(value as SecurityType)
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Wähle einen Sicherheitstyp" />
-                  </SelectTrigger>
-                  <SelectContent id={"securityType"}>
-                    {Object.values(SecurityType).map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {type}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <DialogInput
-              id={"port"}
-              label={"Port"}
-              placeHolder={"389"}
-              required={true}
-              setValue={(value) => setPort(Number(value))}
-              type={"number"}
+            <SelectField
+              control={control}
+              name="securityType"
+              label={t("forms.authMethod.securityType")}
+              placeholder={t("forms.authMethod.securityTypePlaceholder")}
+              required
+              options={Object.values(SecurityType).map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
+            <NumberField
+              control={control}
+              name="port"
+              label={t("forms.authMethod.port")}
+              placeholder={"389"}
+              required
               min={1}
               max={65535}
             />
-
-            <div />
-
-            <DialogInput
-              id={"userName"}
-              label={"Benutzername"}
-              placeHolder={"Domänen-Benutzername"}
-              required={true}
-              setValue={setUserName}
+            <TextField
+              control={control}
+              name="userName"
+              label={t("forms.authMethod.userName")}
+              placeholder={t("forms.authMethod.userNamePlaceholder")}
+              required
+              autoComplete="off"
+              maxLength={256}
             />
-
-            <DialogInput
-              id={"password"}
-              label={"Passwort"}
-              placeHolder={"Domänen-Passwort"}
-              required={true}
-              setValue={setPassword}
-              type={"password"}
+            <PasswordField
+              control={control}
+              name="password"
+              label={t("forms.authMethod.password")}
+              placeholder={t("forms.authMethod.passwordPlaceholder")}
+              required
+              maxLength={256}
             />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="submit"
-              disabled={existsMutation.isPending || createMutation.isPending}
-            >
-              Erstellen
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </>
+        );
+      }}
+    </FormDialog>
   );
 }

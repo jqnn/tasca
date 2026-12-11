@@ -1,20 +1,10 @@
-import type { FormEvent } from "react";
 import * as React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
-import { Button } from "~/components/ui/button";
-import { useSession } from "next-auth/react";
-import DialogInput from "~/components/dialogs/dialog-input";
-import { api } from "~/trpc/react";
-import { showErrorToast } from "~/lib/utils";
-import type { Team } from "@prisma/client";
 import { useTranslations } from "next-intl";
+import type { Team } from "@prisma/client";
+import { api } from "~/trpc/react";
+import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
+import { TextField } from "~/components/forms/text-field";
+import { createTeamFormSchema } from "~/components/forms/schemas";
 
 export default function CreateTeamDialog({
   open,
@@ -26,73 +16,42 @@ export default function CreateTeamDialog({
   onCreate?: (team: Team) => void | null;
 }) {
   const t = useTranslations();
-
-  const handleConfirm = (e: FormEvent) => {
-    e.preventDefault();
-    createMutation.mutate(
-      {
-        name: name,
-        description: description,
-      },
-      {
-        onSuccess: (data) => {
-          if (!data) {
-            showErrorToast(t);
-            return;
-          }
-
-          if (!onCreate) {
-            window.location.reload();
-            return;
-          }
-
-          onCreate(data);
-          setOpen(false);
-        },
-
-        onError: () => {
-          showErrorToast(t);
-        },
-      },
-    );
-  };
-
-  const [name, setName] = React.useState<string>("");
-  const [description, setDescription] = React.useState<string | null>(null);
-
-  const { data: session } = useSession();
   const createMutation = api.team.create.useMutation();
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Hinzufügen</DialogTitle>
-          <DialogDescription>Erstelle ein neues Team.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleConfirm}>
-          <div className="grid w-full gap-4 py-4">
-            <DialogInput
-              id={"name"}
-              label={"Teamname"}
-              setValue={setName}
-              required={true}
-            />
-
-            <DialogInput
-              id={"description"}
-              label={"Beschreibung"}
-              setValue={setDescription}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button type="submit" disabled={createMutation.isPending}>
-              Erstellen
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      setOpen={setOpen}
+      title={t("forms.team.title")}
+      description={t("forms.team.description")}
+      submitLabel={t("common.create")}
+      schema={createTeamFormSchema}
+      defaultValues={{ name: "", description: "" }}
+      onSubmit={async (values) => {
+        const team = await createMutation.mutateAsync({
+          ...values,
+        });
+        if (!team) throw new Error("Team could not be created");
+        completeCreate(team, setOpen, onCreate);
+      }}
+    >
+      {({ control }) => (
+        <>
+          <TextField
+            control={control}
+            name="name"
+            label={t("forms.team.name")}
+            required
+            maxLength={100}
+          />
+          <TextField
+            control={control}
+            name="description"
+            label={t("common.description")}
+            maxLength={1000}
+          />
+        </>
+      )}
+    </FormDialog>
   );
 }

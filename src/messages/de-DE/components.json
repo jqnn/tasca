@@ -1,0 +1,28 @@
+{
+  "search": {
+    "placeholder": "Suche...",
+    "results": "{count, plural, =0 {Keine Ergebnisse} one {# Ergebnis} other {# Ergebnisse}} verfügbar."
+  },
+  "tableActions": {
+    "edit": "Bearbeiten",
+    "delete": "Löschen"
+  },
+  "teamCard": {
+    "tasks": "Aufgaben - {count}",
+    "description": "Beschreibung - {description}",
+    "members": "Mitglieder - {count}",
+    "owner": "Besitzer - {owner}"
+  },
+  "navigation": {
+    "home": "tasca – zu den Teams",
+    "deleteTeam": "Team löschen",
+    "leaveTeam": "Team verlassen"
+  },
+  "templates": {
+    "fields": "Felder",
+    "tasks": "Aufgaben"
+  },
+  "signature": {
+    "canvas": "Unterschriftenfeld. Unterschreibe mit der Maus, einem Stift oder dem Finger."
+  }
+}
