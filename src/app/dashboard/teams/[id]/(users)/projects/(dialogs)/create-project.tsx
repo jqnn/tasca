@@ -97,7 +97,7 @@ export default function CreateProjectDialog({
             />
 
             <DialogInput
-              id={"descriptiion"}
+              id={"description"}
               label={"Beschreibung"}
               setValue={setDescription}
               required={false}

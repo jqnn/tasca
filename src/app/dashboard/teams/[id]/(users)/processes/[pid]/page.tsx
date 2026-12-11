@@ -19,7 +19,7 @@ interface PageProps {
   }>;
 }
 
-export default function TaskPage({ params }: PageProps) {
+export default function ProcessPage({ params }: PageProps) {
   const t = useTranslations();
   const team = useTeam();
   const router = useRouter();

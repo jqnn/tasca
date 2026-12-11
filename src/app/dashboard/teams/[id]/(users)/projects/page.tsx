@@ -7,7 +7,7 @@ import { TeamProjectsTable } from "~/app/dashboard/teams/[id]/(users)/projects/p
 import { ChildrenHeader, SiteTitle } from "~/components/ui/site-header";
 import { useTranslations } from "next-intl";
 
-export default function TeamProcessesPage() {
+export default function TeamProjectsPage() {
   const t = useTranslations();
   const team = useTeam();
   if (!team) {
