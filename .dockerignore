@@ -1,10 +1,31 @@
+# VCS / CI
+.git/
+.github/
+
+# Dependencies and build output (rebuilt inside the image)
+node_modules/
+.next/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+
+# Local environment / secrets
 .env
+.env*.local
+
+# Logs
+npm-debug.log*
+
+# Docs, tests and editor files
+README.md
+*.md
+tests/
+.idea/
+.vscode/
+.DS_Store
+
+# Docker files themselves
 Dockerfile
 .dockerignore
-node_modules/
-npm-debug.log
-README.md
-.next/
-.git/
-tests/
-*.md
+docker-compose*.yml
