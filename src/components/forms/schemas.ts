@@ -1,0 +1,173 @@
+import { z } from "zod";
+import { AuthMethodType, FieldType, Role, SecurityType } from "@prisma/client";
+
+/*
+ * Client-side form schemas for the create dialogs.
+ *
+ * The limits mirror the server-side input validators (`src/lib/validators`).
+ * Error messages are intentionally omitted: they are produced (and translated)
+ * by the zod error map in `./error-map.ts`, so these schemas stay locale-free
+ * and can later be replaced by the shared validators.
+ */
+
+// ---------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------
+
+export const nameSchema = z.string().trim().min(1).max(100);
+export const descriptionSchema = z.string().trim().max(1000);
+export const requiredDescriptionSchema = descriptionSchema.pipe(
+  z.string().min(1),
+);
+export const userNameSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(64)
+  .regex(/^[A-Za-z0-9._@-]+$/);
+export const passwordSchema = z.string().min(8).max(256);
+export const labelSchema = z.string().trim().min(1).max(200);
+export const placeHolderSchema = z.string().trim().max(200);
+export const taskSchema = z.string().trim().min(1).max(200);
+export const portSchema = z.number().int().min(1).max(65535);
+export const uidAttributeSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z][A-Za-z0-9-]*$/);
+
+/** Empty input → `null` (for nullable columns). */
+const emptyToNull = (value: string) => (value === "" ? null : value);
+/** Empty input → `undefined` (for optional columns). */
+const emptyToUndefined = (value: string) => (value === "" ? undefined : value);
+
+/**
+ * Re-reports the issues of a nested parse on `path`. The nested message is
+ * dropped so the (translated) error map formats it like every other issue.
+ */
+function forwardIssues(
+  issues: z.ZodIssue[],
+  ctx: z.RefinementCtx,
+  path: string,
+) {
+  for (const issue of issues) {
+    ctx.addIssue({ ...issue, message: undefined, path: [path] });
+  }
+}
+
+/** A `<Select>` value that must be chosen (Radix uses `""` for "nothing"). */
+const requiredSelect = z.string().min(1);
+
+// ---------------------------------------------------------------------------
+// Dialog schemas
+// ---------------------------------------------------------------------------
+
+export const createTeamFormSchema = z.object({
+  name: nameSchema,
+  description: descriptionSchema.transform(emptyToNull),
+});
+
+export const createProjectFormSchema = z.object({
+  name: nameSchema,
+  description: descriptionSchema.transform(emptyToUndefined),
+});
+
+export const createProjectTaskFormSchema = z.object({
+  task: taskSchema,
+  description: requiredDescriptionSchema,
+});
+
+export const createTemplateFormSchema = z.object({
+  name: nameSchema,
+  description: descriptionSchema.transform(emptyToNull),
+  signature: z.enum(["true", "false"]).transform((value) => value === "true"),
+});
+
+export const createTemplateTaskFormSchema = z.object({
+  task: taskSchema,
+  description: requiredDescriptionSchema,
+});
+
+export const createTemplateFieldFormSchema = z.object({
+  label: labelSchema,
+  placeHolder: placeHolderSchema.transform(emptyToNull),
+  fieldType: z.nativeEnum(FieldType),
+});
+
+export const createProcessFormSchema = z.object({
+  templateId: requiredSelect.transform(Number),
+});
+
+export const inviteTeamMemberFormSchema = z.object({
+  userId: z.number().int().positive(),
+});
+
+/**
+ * @param isLocalMethod tells whether the selected authentication method stores
+ *   the password locally; only then is a password required.
+ */
+export function createUserFormSchema(isLocalMethod: (id: number) => boolean) {
+  return z
+    .object({
+      userName: userNameSchema,
+      displayName: nameSchema,
+      role: z.nativeEnum(Role),
+      authMethod: requiredSelect.transform(Number),
+      password: z.string().max(256),
+    })
+    .superRefine((value, ctx) => {
+      if (!isLocalMethod(value.authMethod)) return;
+      const result = passwordSchema.safeParse(value.password);
+      if (!result.success) forwardIssues(result.error.issues, ctx, "password");
+    })
+    .transform(({ password, ...rest }) => ({
+      ...rest,
+      password: isLocalMethod(rest.authMethod) ? password : null,
+    }));
+}
+
+/** Authentication method types that can be created (LOCAL is built-in). */
+export const creatableAuthMethodTypes = [
+  AuthMethodType.AD,
+  AuthMethodType.LDAP,
+] as const;
+
+const directoryString = z.string().trim().max(1000);
+
+export const createAuthMethodFormSchema = z
+  .object({
+    type: z.enum(creatableAuthMethodTypes),
+    description: z.string().trim().min(1).max(1000),
+    controllers: directoryString.pipe(z.string().min(1)),
+    baseDN: directoryString.pipe(z.string().min(1)),
+    accountSuffix: directoryString,
+    usersDN: directoryString,
+    uidAttribute: z.string().trim(),
+    securityType: z.nativeEnum(SecurityType),
+    port: portSchema,
+    userName: z.string().trim().min(1).max(256),
+    password: z.string().min(1).max(256),
+  })
+  .superRefine((value, ctx) => {
+    const require = (path: "accountSuffix" | "usersDN" | "uidAttribute") => {
+      if (value[path] !== "") return;
+      ctx.addIssue({
+        code: z.ZodIssueCode.too_small,
+        minimum: 1,
+        inclusive: true,
+        type: "string",
+        path: [path],
+      });
+    };
+
+    if (value.type === AuthMethodType.AD) {
+      require("accountSuffix");
+      return;
+    }
+
+    require("usersDN");
+    require("uidAttribute");
+    const uid = uidAttributeSchema.safeParse(value.uidAttribute);
+    if (value.uidAttribute !== "" && !uid.success) {
+      forwardIssues(uid.error.issues, ctx, "uidAttribute");
+    }
+  });
