@@ -13,7 +13,7 @@
  * await caller.template.findAll({ teamId: 1 });
  * expect(db.template.findMany).toHaveBeenCalledWith({ where: { teamId: 1 } });
  */
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient, Role, TeamRole } from "@prisma/client";
 import type { Session } from "next-auth";
 import { mockDeep, type DeepMockProxy } from "vitest-mock-extended";
 
@@ -71,4 +71,26 @@ export function createTestCaller({
 }: CreateTestCallerOptions = {}) {
   const caller = createCaller({ db, session, headers });
   return { caller, db, session };
+}
+
+/**
+ * Stubs the user lookup done by `protectedProcedure`, so the session user
+ * exists in the (mocked) database with the given global role.
+ */
+export function stubUser(
+  db: MockDb,
+  { id = 1, role = "USER" }: { id?: number; role?: Role } = {},
+) {
+  db.user.findUnique.mockResolvedValue({ id, role } as Awaited<
+    ReturnType<typeof db.user.findUnique>
+  >);
+}
+
+/** Stubs the caller's team membership used by the team-scoped checks. */
+export function stubTeamRole(db: MockDb, role: TeamRole | null) {
+  db.teamMember.findUnique.mockResolvedValue(
+    (role ? { role } : null) as Awaited<
+      ReturnType<typeof db.teamMember.findUnique>
+    >,
+  );
 }

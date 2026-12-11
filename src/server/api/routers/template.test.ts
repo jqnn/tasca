@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { createTestCaller, makeSession } from "~/test/trpc";
+import {
+  createTestCaller,
+  makeSession,
+  stubTeamRole,
+  stubUser,
+} from "~/test/trpc";
 
 describe("template router", () => {
   it("findAll queries templates of the given team", async () => {
     const { caller, db } = createTestCaller({ session: makeSession() });
+    stubUser(db);
+    stubTeamRole(db, "MEMBER");
     const templates = [{ id: 1, teamId: 7, name: "Onboarding" }];
     db.template.findMany.mockResolvedValue(
       templates as Awaited<ReturnType<typeof db.template.findMany>>,
@@ -21,8 +28,20 @@ describe("template router", () => {
     });
   });
 
+  it("rejects non-members of the team", async () => {
+    const { caller, db } = createTestCaller({ session: makeSession() });
+    stubUser(db);
+    stubTeamRole(db, null);
+
+    await expect(caller.template.findAll({ teamId: 7 })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    expect(db.template.findMany.mock.calls).toHaveLength(0);
+  });
+
   it("rejects invalid input before touching the database", async () => {
     const { caller, db } = createTestCaller({ session: makeSession() });
+    stubUser(db);
 
     await expect(
       // @ts-expect-error -- teamId must be a number
