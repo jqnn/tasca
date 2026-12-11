@@ -2,10 +2,6 @@ import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { z } from "zod";
 
 export const templateTaskRouter = createTRPCRouter({
-  findAll: publicProcedure.query(async ({ ctx }) => {
-    return ctx.db.templateTask.findMany();
-  }),
-
   updateOrder: publicProcedure
     .input(
       z.object({

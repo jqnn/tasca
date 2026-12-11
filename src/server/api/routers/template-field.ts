@@ -3,10 +3,6 @@ import { z } from "zod";
 import { FieldType } from "@prisma/client";
 
 export const templateFieldRouter = createTRPCRouter({
-  findAll: publicProcedure.query(async ({ ctx }) => {
-    return ctx.db.templateField.findMany();
-  }),
-
   updateOrder: publicProcedure
     .input(
       z.object({
