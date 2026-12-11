@@ -1,10 +1,15 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  assertTeamRole,
+  createTRPCRouter,
+  protectedProcedure,
+} from "~/server/api/trpc";
 import { z } from "zod";
 
 export const teamStatsRouter = createTRPCRouter({
-  findOpen: publicProcedure
+  findOpen: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.id);
       const today = new Date();
       const fromDate = new Date(today);
       fromDate.setDate(today.getDate() - 30);
@@ -18,9 +23,10 @@ export const teamStatsRouter = createTRPCRouter({
       });
     }),
 
-  findClosed: publicProcedure
+  findClosed: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.id);
       const today = new Date();
       const fromDate = new Date(today);
       fromDate.setDate(today.getDate() - 30);
@@ -37,9 +43,10 @@ export const teamStatsRouter = createTRPCRouter({
       });
     }),
 
-  findCounts: publicProcedure
+  findCounts: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.id);
       const members = await ctx.db.teamMember.count({
         where: { teamId: input.id },
       });

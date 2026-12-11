@@ -27,7 +27,9 @@ export default function UsersTable() {
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
 
   const { data, status } = api.user.findAll.useQuery();
-  const [tableData, setTableData] = React.useState<User[]>([]);
+  const [tableData, setTableData] = React.useState<Omit<User, "password">[]>(
+    [],
+  );
 
   const updateMutation = api.user.updateRole.useMutation({
     onMutate: () => {
@@ -56,7 +58,7 @@ export default function UsersTable() {
     return <Spinner />;
   }
 
-  const columns: ColumnDef<User>[] = [
+  const columns: ColumnDef<Omit<User, "password">>[] = [
     centeredColumn("userName", t("user.userName")),
     centeredColumn("displayName", t("user.displayName")),
     centeredDataColumn(t("common.role"), (user) => {

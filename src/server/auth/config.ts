@@ -31,12 +31,14 @@ export const authConfig = {
 
         const user = await db.user.findFirst({
           where: { userName: credentials.username as string },
+          omit: { password: false },
         });
 
         if (!user) return null;
 
         const authMethod = await db.authMethod.findFirst({
           where: { id: user.authMethodId },
+          omit: { password: false },
         });
 
         if (authMethod == null) return null;

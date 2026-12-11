@@ -1,20 +1,37 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  adminProcedure,
+  createTRPCRouter,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
 import { z } from "zod";
 import { Role } from "@prisma/client";
 import { hashPassword } from "~/lib/utils";
 
 export const userRouter = createTRPCRouter({
-  findAll: publicProcedure.query(async ({ ctx }) => {
-    return ctx.db.user.findMany();
+  // Protected (not admin-only) because team owners need the user directory to send invites.
+  // Only non-secret fields are returned.
+  findAll: protectedProcedure.query(async ({ ctx }) => {
+    return ctx.db.user.findMany({
+      select: {
+        ...publicUserSelect,
+        role: true,
+        authMethodId: true,
+        createdAt: true,
+      },
+    });
   }),
 
-  find: publicProcedure
+  find: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
-      return ctx.db.user.findUnique({ where: { id: input.id } });
+      return ctx.db.user.findUnique({
+        where: { id: input.id },
+        select: publicUserSelect,
+      });
     }),
 
-  exists: publicProcedure
+  exists: adminProcedure
     .input(z.object({ userName: z.string() }))
     .mutation(async ({ ctx, input }) => {
       return ctx.db.user
@@ -24,7 +41,7 @@ export const userRouter = createTRPCRouter({
         });
     }),
 
-  create: publicProcedure
+  create: adminProcedure
     .input(
       z.object({
         userName: z.string(),
@@ -67,7 +84,7 @@ export const userRouter = createTRPCRouter({
       return user;
     }),
 
-  delete: publicProcedure
+  delete: adminProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       await ctx.db.team.deleteMany({
@@ -78,18 +95,12 @@ export const userRouter = createTRPCRouter({
       return ctx.db.user.deleteMany({ where: { id: input.id } });
     }),
 
-  getRole: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.user
-        .findUnique({ where: { id: input.id } })
-        .then((user) => {
-          if (!user) return "USER";
-          return user.role;
-        });
-    }),
+  // Role of the calling user, freshly loaded from the database by protectedProcedure.
+  getRole: protectedProcedure.query(({ ctx }) => {
+    return ctx.user.role;
+  }),
 
-  updateRole: publicProcedure
+  updateRole: adminProcedure
     .input(z.object({ id: z.number(), role: z.nativeEnum(Role) }))
     .mutation(async ({ ctx, input }) => {
       return ctx.db.user.update({

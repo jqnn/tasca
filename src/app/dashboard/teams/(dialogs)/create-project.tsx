@@ -34,7 +34,6 @@ export default function CreateTeamDialog({
       {
         name: name,
         description: description,
-        userId: session?.user?.id ?? "0",
       },
       {
         onSuccess: (data) => {

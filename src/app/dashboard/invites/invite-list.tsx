@@ -3,8 +3,7 @@
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
-import { api } from "~/trpc/react";
-import type { TeamInvite } from "@prisma/client";
+import { api, type RouterOutputs } from "~/trpc/react";
 import { DataTable } from "~/components/table/data-table";
 import Spinner from "~/components/ui/spinner";
 import { useRouter } from "next/navigation";
@@ -47,20 +46,18 @@ export default function TeamInvitesTable() {
     return;
   }
 
-  const { data, status } = api.teamInvites.findUsers.useQuery({
-    id: session?.user?.id,
-  });
+  const { data, status } = api.teamInvites.findUsers.useQuery();
 
   if (status !== "success") {
     return <Spinner />;
   }
 
-  const columns: ColumnDef<TeamInvite>[] = [
-    centeredColumn("teamId", t("common.team"), (value) => {
-      const { data: team, isLoading } = api.team.find.useQuery({ id: value });
-      if (isLoading || !team) return t("common.unknown");
-      return team.name;
-    }),
+  // the invitee is not a member yet, so the team comes with the invite
+  // (team.find is restricted to members)
+  const columns: ColumnDef<
+    RouterOutputs["teamInvites"]["findUsers"][number]
+  >[] = [
+    centeredColumn("team", t("common.team"), (team) => team.name),
     centeredColumn("sentAt", t("user.invite.receivedAt"), (value) =>
       value.toLocaleString(),
     ),

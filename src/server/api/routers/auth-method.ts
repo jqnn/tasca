@@ -1,14 +1,14 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { z } from "zod";
 import { $Enums, AuthMethodType } from "@prisma/client";
 import SecurityType = $Enums.SecurityType;
 
 export const authMethodRouter = createTRPCRouter({
-  findAll: publicProcedure.query(async ({ ctx }) => {
+  findAll: adminProcedure.query(async ({ ctx }) => {
     return ctx.db.authMethod.findMany();
   }),
 
-  countUsers: publicProcedure
+  countUsers: adminProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
       return ctx.db.user.count({
@@ -16,7 +16,7 @@ export const authMethodRouter = createTRPCRouter({
       });
     }),
 
-  exists: publicProcedure
+  exists: adminProcedure
     .input(z.object({ description: z.string() }))
     .mutation(async ({ ctx, input }) => {
       return ctx.db.authMethod
@@ -26,7 +26,7 @@ export const authMethodRouter = createTRPCRouter({
         });
     }),
 
-  create: publicProcedure
+  create: adminProcedure
     .input(
       z.object({
         description: z.string(),
@@ -60,7 +60,7 @@ export const authMethodRouter = createTRPCRouter({
       });
     }),
 
-  delete: publicProcedure
+  delete: adminProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       return ctx.db.authMethod.deleteMany({ where: { id: input.id } });

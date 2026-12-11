@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import type { Role, TeamRole } from "@prisma/client";
+import type { TeamRole } from "@prisma/client";
 
 interface PageProps {
   team: {
@@ -19,12 +19,8 @@ interface PageProps {
       userId: number;
     }[];
     createdBy: {
-      authMethodId: number;
-      createdAt: Date;
       displayName: string | null;
       id: number;
-      password: string | null;
-      role: Role;
       userName: string;
     } | null;
   } & {

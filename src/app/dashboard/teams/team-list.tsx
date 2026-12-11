@@ -21,12 +21,8 @@ export function TeamList() {
     return;
   }
 
-  const { data: role, status: roleStatus } = api.user.getRole.useQuery({
-    id: Number(session.user.id),
-  });
-  const { data: teams, status } = api.team.findAll.useQuery({
-    id: session.user.id,
-  });
+  const { data: role, status: roleStatus } = api.user.getRole.useQuery();
+  const { data: teams, status } = api.team.findAll.useQuery();
 
   if (status !== "success" || roleStatus !== "success") {
     return <Spinner />;

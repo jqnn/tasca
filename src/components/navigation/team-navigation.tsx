@@ -17,6 +17,7 @@ import { IconLogout, IconTrash } from "@tabler/icons-react";
 import { DeleteDialog } from "~/components/dialogs/delete-dialog";
 import { DeleteDialog as DeleteMemberDialog } from "~/components/dialogs/delete-team-member-dialog";
 import { useTranslations } from "next-intl";
+import { useTeam } from "~/context/TeamProvider";
 
 interface PageProps {
   teamId: number;
@@ -26,6 +27,8 @@ export function TeamNavigationComponent({ teamId }: PageProps) {
   const t = useTranslations();
   const router = useRouter();
   const [showModal, setShowModal] = React.useState(false);
+  // provided by the team layout (loaded on the server)
+  const { userRole: role } = useTeam();
   const { data: session } = useSession();
   if (!session) {
     router.push("/");
@@ -34,11 +37,6 @@ export function TeamNavigationComponent({ teamId }: PageProps) {
 
   const deleteMutation = api.team.delete.useMutation();
   const removeMutation = api.teamMember.remove.useMutation();
-
-  const [role] = api.teamMember.getRole.useSuspenseQuery({
-    userId: Number(session.user?.id),
-    teamId: teamId,
-  });
 
   return (
     <NavigationMenu className={"ml-auto"}>

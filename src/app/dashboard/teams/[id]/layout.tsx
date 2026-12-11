@@ -36,21 +36,19 @@ export default async function RootLayout({
   }
 
   const actualParams = await params;
-  const { id } = actualParams;
-  const team = await api.team.find({
-    id: Number(id),
-  });
-
-  if (!team) {
+  const teamId = Number(actualParams.id);
+  if (!Number.isInteger(teamId)) {
     return notFound();
   }
 
-  const role = await api.teamMember.getRole({
-    userId: Number(session.user.id),
-    teamId: team.id,
-  });
-
+  // check membership first: team.find is only allowed for members
+  const role = await api.teamMember.getRole({ teamId });
   if (!role) {
+    return notFound();
+  }
+
+  const team = await api.team.find({ id: teamId });
+  if (!team) {
     return notFound();
   }
 

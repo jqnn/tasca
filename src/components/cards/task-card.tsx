@@ -12,7 +12,6 @@ import {
   type FieldType,
   InstanceStatus,
   type InstanceTask,
-  type Role,
 } from "@prisma/client";
 import { beautifyInstanceStatus } from "~/lib/utils";
 import { useTranslations } from "next-intl";
@@ -38,12 +37,8 @@ interface PageProps {
     })[];
     InstanceTask: InstanceTask[];
     createdBy: {
-      authMethodId: number;
-      createdAt: Date;
       displayName: string | null;
       id: number;
-      password: string | null;
-      role: Role;
       userName: string;
     } | null;
     template: {

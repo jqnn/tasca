@@ -45,7 +45,6 @@ export default function CreateTemplateDialog({
         teamId: team.team.id,
         name: name,
         description: description,
-        userId: session?.user?.id ?? "0",
         signature: signature,
       },
       {

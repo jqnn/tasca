@@ -35,7 +35,6 @@ export default function CreateProjectDialog({
     createMutation.mutate(
       {
         teamId: team.team.id,
-        userId: session?.user?.id ?? "0",
         name: name,
         description: description,
       },

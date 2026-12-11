@@ -18,7 +18,9 @@ export default function AuthenticationMethodsTable() {
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
   const { data, status } = api.authMethod.findAll.useQuery();
-  const [tableData, setTableData] = React.useState<AuthMethod[]>([]);
+  const [tableData, setTableData] = React.useState<
+    Omit<AuthMethod, "password">[]
+  >([]);
   const deleteMutation = api.authMethod.delete.useMutation();
 
   React.useEffect(() => {
@@ -31,7 +33,7 @@ export default function AuthenticationMethodsTable() {
     return <Spinner />;
   }
 
-  const columns: ColumnDef<AuthMethod>[] = [
+  const columns: ColumnDef<Omit<AuthMethod, "password">>[] = [
     centeredColumn("description", t("common.description")),
     centeredColumn("type", t("common.type")),
     centeredDataColumn(t("common.user"), (method) => {

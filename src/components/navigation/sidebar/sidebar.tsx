@@ -22,7 +22,7 @@ import {
 } from "~/components/ui/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { api } from "~/trpc/react";
+import type { Role } from "@prisma/client";
 
 const data = {
   navMain: [
@@ -52,8 +52,9 @@ const data = {
 };
 
 export function SidebarComponent({
+  role,
   ...props
-}: React.ComponentProps<typeof Sidebar>) {
+}: React.ComponentProps<typeof Sidebar> & { role: Role }) {
   const router = useRouter();
   const { data: session } = useSession();
   if (!session) {
@@ -61,9 +62,6 @@ export function SidebarComponent({
     return;
   }
 
-  const [role] = api.user.getRole.useSuspenseQuery({
-    id: Number(session.user?.id),
-  });
   const isAdmin = role == "ADMINISTRATOR";
 
   return (

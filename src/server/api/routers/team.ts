@@ -1,49 +1,57 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  assertTeamRole,
+  createTRPCRouter,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 export const teamRouter = createTRPCRouter({
-  findAll: publicProcedure
-    .input(z.object({ id: z.string() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.teamMember.findMany({
-        where: { userId: Number(input.id) },
-        include: {
-          team: {
-            include: {
-              createdBy: true,
-              TeamMember: true,
-            },
+  findAll: protectedProcedure.query(async ({ ctx }) => {
+    return ctx.db.teamMember.findMany({
+      where: { userId: ctx.user.id },
+      include: {
+        team: {
+          include: {
+            createdBy: { select: publicUserSelect },
+            TeamMember: true,
           },
         },
-      });
-    }),
+      },
+    });
+  }),
 
-  find: publicProcedure
+  find: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.id);
       return ctx.db.team.findUnique({
         where: { id: input.id },
         include: {
-          createdBy: true,
+          createdBy: { select: publicUserSelect },
           TeamMember: true,
         },
       });
     }),
 
-  create: publicProcedure
+  create: protectedProcedure
     .input(
       z.object({
         name: z.string(),
         description: z.string().nullable(),
-        userId: z.string(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (ctx.user.role === "USER") {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+
       const project = await ctx.db.team.create({
         data: {
           name: input.name,
           description: input.description,
-          createdById: Number(input.userId),
+          createdById: ctx.user.id,
         },
       });
 
@@ -60,9 +68,10 @@ export const teamRouter = createTRPCRouter({
       return project;
     }),
 
-  delete: publicProcedure
+  delete: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.id, "OWNER");
       return ctx.db.team.delete({ where: { id: input.id } });
     }),
 });

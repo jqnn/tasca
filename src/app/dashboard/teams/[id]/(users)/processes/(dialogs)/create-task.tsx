@@ -48,7 +48,6 @@ export default function CreateTaskByTemplateDialog({
       {
         teamId: team.team.id,
         templateId: template.id,
-        userId: session?.user?.id ?? "0",
       },
       {
         onSuccess: (data) => {
