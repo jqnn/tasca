@@ -1,51 +1,24 @@
-"use client";
-
-import React from "react";
-import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
-import TeamMembersTable from "~/app/dashboard/teams/[id]/(owner)/members/members-table";
-import TeamInvitesTable from "~/app/dashboard/teams/[id]/(owner)/members/invites-table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { ChildrenHeader, SiteTitle } from "~/components/ui/site-header";
-import { useTranslations } from "next-intl";
+import { api, HydrateClient } from "~/trpc/server";
+import { parseRouteId } from "~/app/dashboard/teams/[id]/team-data";
+import TeamMembersView from "~/app/dashboard/teams/[id]/(owner)/members/members-view";
 
-export default function TeamMembersPage() {
-  const t = useTranslations();
-  const team = useTeam();
-  const [tab, setTab] = React.useState<string>("members");
-  if (!team) {
-    return notFound();
+export default async function TeamMembersPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const teamId = parseRouteId((await params).id);
+  if (teamId === null) {
+    notFound();
   }
 
-  if (team.userRole != "OWNER") {
-    return notFound();
-  }
-
-  const members = t("team.navigation.members");
-  const invites = t("common.sidebar.invites");
+  void api.teamMember.findAll.prefetch({ id: teamId });
+  void api.teamInvites.findTeams.prefetch({ id: teamId });
 
   return (
-    <>
-      <ChildrenHeader>
-        <SiteTitle title={tab == "members" ? members : invites} />
-      </ChildrenHeader>
-
-      <Tabs defaultValue={tab} className="w-full">
-        <TabsList className="w-full">
-          <TabsTrigger value="members" onClick={() => setTab("members")}>
-            {members}
-          </TabsTrigger>
-          <TabsTrigger value="invites" onClick={() => setTab("invites")}>
-            {invites}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="members">
-          <TeamMembersTable />
-        </TabsContent>
-        <TabsContent value="invites">
-          <TeamInvitesTable />
-        </TabsContent>
-      </Tabs>
-    </>
+    <HydrateClient>
+      <TeamMembersView />
+    </HydrateClient>
   );
 }
