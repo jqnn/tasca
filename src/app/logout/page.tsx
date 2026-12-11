@@ -1,22 +1,37 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 export default function LogoutPage() {
+  const t = useTranslations("common");
   const router = useRouter();
+  const started = useRef(false);
 
   useEffect(() => {
-    const logout = async () => {
-      await signOut({ redirect: false });
-      router.push("/");
-    };
+    // Guard against the double effect run in React Strict Mode.
+    if (started.current) return;
+    started.current = true;
 
-    logout()
-      .then()
+    signOut({ redirect: false })
+      .then(() => router.replace("/"))
       .catch((e) => {
         console.error(e);
       });
-  });
+  }, [router]);
+
+  return (
+    <div
+      role="status"
+      className="flex min-h-svh flex-col items-center justify-center gap-4"
+    >
+      <div
+        aria-hidden="true"
+        className="border-primary size-10 animate-spin rounded-full border-4 border-solid border-t-transparent"
+      />
+      <p className="text-muted-foreground">{t("logging-out")}</p>
+    </div>
+  );
 }

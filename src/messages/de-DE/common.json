@@ -65,5 +65,7 @@
   "dialog": {
     "title": "Bist du dir sicher?",
     "description": "Diese Änderung kann nicht rückgängig gemacht werden."
-  }
+  },
+  "loading": "Wird geladen…",
+  "logging-out": "Abmeldung läuft…"
 }
