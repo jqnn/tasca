@@ -1,21 +1,50 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
-import { Role } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
+import {
+  createTRPCRouter,
+  protectedProcedure,
+  publicProcedure,
+} from "~/server/api/trpc";
 import { hashPassword } from "~/lib/utils";
+import {
+  createUserInput,
+  idInput,
+  searchUsersInput,
+  updateUserRoleInput,
+  userExistsInput,
+} from "~/lib/validators";
+import { isUniqueViolation } from "~/server/api/prisma-errors";
 
 export const userRouter = createTRPCRouter({
   findAll: publicProcedure.query(async ({ ctx }) => {
     return ctx.db.user.findMany();
   }),
 
-  find: publicProcedure
-    .input(z.object({ id: z.number() }))
+  find: publicProcedure.input(idInput).query(async ({ ctx, input }) => {
+    return ctx.db.user.findUnique({ where: { id: input.id } });
+  }),
+
+  /**
+   * Server-side user lookup (e.g. for the invite dialog) so clients do not
+   * need to download the whole user table. Never returns secrets.
+   */
+  search: protectedProcedure
+    .input(searchUsersInput)
     .query(async ({ ctx, input }) => {
-      return ctx.db.user.findUnique({ where: { id: input.id } });
+      return ctx.db.user.findMany({
+        where: {
+          OR: [
+            { userName: { contains: input.query } },
+            { displayName: { contains: input.query } },
+          ],
+        },
+        select: { id: true, userName: true, displayName: true },
+        orderBy: { userName: "asc" },
+        take: input.take,
+      });
     }),
 
   exists: publicProcedure
-    .input(z.object({ userName: z.string() }))
+    .input(userExistsInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.user
         .findFirst({ where: { userName: input.userName } })
@@ -25,72 +54,70 @@ export const userRouter = createTRPCRouter({
     }),
 
   create: publicProcedure
-    .input(
-      z.object({
-        userName: z.string(),
-        displayName: z.string(),
-        role: z.nativeEnum(Role),
-        authMethod: z.number(),
-        password: z.string().nullable(),
-      }),
-    )
+    .input(createUserInput)
     .mutation(async ({ ctx, input }) => {
-      const user = await ctx.db.user.create({
-        data: {
-          userName: input.userName,
-          displayName: input.displayName,
-          role: input.role,
-          authMethodId: input.authMethod,
-          password: input.password && hashPassword(input.password),
-        },
-      });
+      try {
+        return await ctx.db.$transaction(async (tx) => {
+          const user = await tx.user.create({
+            data: {
+              userName: input.userName,
+              displayName: input.displayName,
+              role: input.role,
+              authMethodId: input.authMethod,
+              password: input.password && hashPassword(input.password),
+            },
+          });
 
-      if (!user) return null;
-      const team = await ctx.db.team.create({
-        data: {
-          name: input.userName,
-          createdById: Number(user.id),
-          personal: true,
-        },
-      });
+          const team = await tx.team.create({
+            data: {
+              name: input.userName,
+              createdById: user.id,
+              personal: true,
+            },
+          });
 
-      if (!team) return null;
-      const teamMember = await ctx.db.teamMember.create({
-        data: {
-          userId: team.createdById ?? 0,
-          teamId: team.id,
-          role: "OWNER",
-        },
-      });
+          await tx.teamMember.create({
+            data: {
+              userId: user.id,
+              teamId: team.id,
+              role: "OWNER",
+            },
+          });
 
-      if (!teamMember) return null;
-      return user;
+          return user;
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "A user with this user name already exists.",
+            cause: error,
+          });
+        }
+        throw error;
+      }
     }),
 
-  delete: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      await ctx.db.team.deleteMany({
+  delete: publicProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    return ctx.db.$transaction(async (tx) => {
+      await tx.team.deleteMany({
         where: {
           AND: [{ createdById: input.id }, { personal: true }],
         },
       });
-      return ctx.db.user.deleteMany({ where: { id: input.id } });
-    }),
+      return tx.user.deleteMany({ where: { id: input.id } });
+    });
+  }),
 
-  getRole: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.user
-        .findUnique({ where: { id: input.id } })
-        .then((user) => {
-          if (!user) return "USER";
-          return user.role;
-        });
-    }),
+  getRole: publicProcedure.input(idInput).query(async ({ ctx, input }) => {
+    return ctx.db.user.findUnique({ where: { id: input.id } }).then((user) => {
+      if (!user) return "USER";
+      return user.role;
+    });
+  }),
 
   updateRole: publicProcedure
-    .input(z.object({ id: z.number(), role: z.nativeEnum(Role) }))
+    .input(updateUserRoleInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.user.update({
         where: { id: input.id },

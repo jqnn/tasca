@@ -1,5 +1,10 @@
+import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
+import {
+  createTemplateTaskInput,
+  idInput,
+  updateTemplateTaskOrderInput,
+} from "~/lib/validators";
 
 export const templateTaskRouter = createTRPCRouter({
   findAll: publicProcedure.query(async ({ ctx }) => {
@@ -7,40 +12,32 @@ export const templateTaskRouter = createTRPCRouter({
   }),
 
   updateOrder: publicProcedure
-    .input(
-      z.object({
-        templateId: z.number(),
-        tasks: z.array(
-          z.object({
-            id: z.number(),
-            order: z.number(),
+    .input(updateTemplateTaskOrderInput)
+    .mutation(async ({ ctx, input }) => {
+      const ids = input.tasks.map((task) => task.id);
+
+      const owned = await ctx.db.templateTask.count({
+        where: { id: { in: ids }, templateId: input.templateId },
+      });
+      if (owned !== ids.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "All tasks must belong to the given template.",
+        });
+      }
+
+      await ctx.db.$transaction(
+        ids.map((id, index) =>
+          ctx.db.templateTask.update({
+            where: { id, templateId: input.templateId },
+            data: { order: index + 1 },
           }),
         ),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      let order = 1;
-
-      for (const task of input.tasks) {
-        await ctx.db.templateTask.update({
-          where: { id: task.id },
-          data: {
-            order: order,
-          },
-        });
-        order++;
-      }
+      );
     }),
 
   create: publicProcedure
-    .input(
-      z.object({
-        task: z.string(),
-        description: z.string(),
-        order: z.number(),
-        templateId: z.number(),
-      }),
-    )
+    .input(createTemplateTaskInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.templateTask.create({
         data: {
@@ -52,9 +49,7 @@ export const templateTaskRouter = createTRPCRouter({
       });
     }),
 
-  delete: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      return ctx.db.templateTask.delete({ where: { id: input.id } });
-    }),
+  delete: publicProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    return ctx.db.templateTask.delete({ where: { id: input.id } });
+  }),
 });

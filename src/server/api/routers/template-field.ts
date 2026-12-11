@@ -1,6 +1,10 @@
+import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
-import { FieldType } from "@prisma/client";
+import {
+  createTemplateFieldInput,
+  idInput,
+  updateTemplateFieldOrderInput,
+} from "~/lib/validators";
 
 export const templateFieldRouter = createTRPCRouter({
   findAll: publicProcedure.query(async ({ ctx }) => {
@@ -8,41 +12,32 @@ export const templateFieldRouter = createTRPCRouter({
   }),
 
   updateOrder: publicProcedure
-    .input(
-      z.object({
-        templateId: z.number(),
-        fields: z.array(
-          z.object({
-            id: z.number(),
-            order: z.number(),
+    .input(updateTemplateFieldOrderInput)
+    .mutation(async ({ ctx, input }) => {
+      const ids = input.fields.map((field) => field.id);
+
+      const owned = await ctx.db.templateField.count({
+        where: { id: { in: ids }, templateId: input.templateId },
+      });
+      if (owned !== ids.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "All fields must belong to the given template.",
+        });
+      }
+
+      await ctx.db.$transaction(
+        ids.map((id, index) =>
+          ctx.db.templateField.update({
+            where: { id, templateId: input.templateId },
+            data: { order: index + 1 },
           }),
         ),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      let order = 1;
-
-      for (const field of input.fields) {
-        await ctx.db.templateField.update({
-          where: { id: field.id },
-          data: {
-            order: order,
-          },
-        });
-        order++;
-      }
+      );
     }),
 
   create: publicProcedure
-    .input(
-      z.object({
-        label: z.string(),
-        placeHolder: z.string().nullable(),
-        fieldType: z.nativeEnum(FieldType),
-        order: z.number(),
-        templateId: z.number(),
-      }),
-    )
+    .input(createTemplateFieldInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.templateField.create({
         data: {
@@ -55,9 +50,7 @@ export const templateFieldRouter = createTRPCRouter({
       });
     }),
 
-  delete: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      return ctx.db.templateField.delete({ where: { id: input.id } });
-    }),
+  delete: publicProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    return ctx.db.templateField.delete({ where: { id: input.id } });
+  }),
 });

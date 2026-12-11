@@ -1,10 +1,21 @@
+import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
 import { InstanceStatus } from "@prisma/client";
+import {
+  createProjectInput,
+  createProjectTaskInput,
+  findProjectsInput,
+  idInput,
+  idString,
+  isProjectComplete,
+  updateProjectStateInput,
+  updateProjectTaskEditorInput,
+  updateProjectTaskStateInput,
+} from "~/lib/validators";
 
 export const teamProjectsRouter = createTRPCRouter({
   findAll: publicProcedure
-    .input(z.object({ teamId: z.number(), completed: z.boolean() }))
+    .input(findProjectsInput)
     .query(async ({ ctx, input }) => {
       const { teamId } = input;
 
@@ -17,26 +28,17 @@ export const teamProjectsRouter = createTRPCRouter({
       });
     }),
 
-  find: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.project.findUnique({
-        where: { id: Number(input.id) },
-        include: {
-          ProjectTask: true,
-        },
-      });
-    }),
+  find: publicProcedure.input(idInput).query(async ({ ctx, input }) => {
+    return ctx.db.project.findUnique({
+      where: { id: input.id },
+      include: {
+        ProjectTask: true,
+      },
+    });
+  }),
 
   create: publicProcedure
-    .input(
-      z.object({
-        name: z.string(),
-        description: z.string().optional(),
-        userId: z.string(),
-        teamId: z.number(),
-      }),
-    )
+    .input(createProjectInput.extend({ userId: idString }))
     .mutation(async ({ ctx, input }) => {
       return ctx.db.project.create({
         data: {
@@ -49,13 +51,7 @@ export const teamProjectsRouter = createTRPCRouter({
     }),
 
   createTask: publicProcedure
-    .input(
-      z.object({
-        task: z.string(),
-        description: z.string(),
-        projectId: z.number(),
-      }),
-    )
+    .input(createProjectTaskInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.projectTask.create({
         data: {
@@ -67,16 +63,38 @@ export const teamProjectsRouter = createTRPCRouter({
     }),
 
   updateProjectState: publicProcedure
-    .input(z.object({ id: z.number(), value: z.nativeEnum(InstanceStatus) }))
+    .input(updateProjectStateInput)
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.project.update({
-        where: { id: input.id },
-        data: { status: input.value },
+      return ctx.db.$transaction(async (tx) => {
+        const project = await tx.project.findUnique({
+          where: { id: input.id },
+          select: { ProjectTask: { select: { status: true } } },
+        });
+
+        if (!project) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+
+        if (
+          input.value === InstanceStatus.COMPLETED &&
+          !isProjectComplete(project)
+        ) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+              "All tasks must be completed before the project can be completed.",
+          });
+        }
+
+        return tx.project.update({
+          where: { id: input.id },
+          data: { status: input.value },
+        });
       });
     }),
 
   updateState: publicProcedure
-    .input(z.object({ id: z.number(), value: z.boolean() }))
+    .input(updateProjectTaskStateInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.projectTask.update({
         where: { id: input.id },
@@ -85,7 +103,7 @@ export const teamProjectsRouter = createTRPCRouter({
     }),
 
   updateTaskEditor: publicProcedure
-    .input(z.object({ id: z.number(), editorId: z.number() }))
+    .input(updateProjectTaskEditorInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.projectTask.update({
         where: { id: input.id },

@@ -1,21 +1,23 @@
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { z } from "zod";
-import { TeamRole } from "@prisma/client";
+import {
+  idInput,
+  teamMemberKeyInput,
+  updateTeamMemberRoleInput,
+} from "~/lib/validators";
 
 export const teamMemberRouter = createTRPCRouter({
-  findAll: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.teamMember.findMany({
-        where: { teamId: Number(input.id) },
-        include: {
-          user: true,
-        },
-      });
-    }),
+  findAll: publicProcedure.input(idInput).query(async ({ ctx, input }) => {
+    return ctx.db.teamMember.findMany({
+      where: { teamId: input.id },
+      include: {
+        user: true,
+      },
+    });
+  }),
 
   remove: publicProcedure
-    .input(z.object({ userId: z.number(), teamId: z.number() }))
+    .input(teamMemberKeyInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.teamMember.deleteMany({
         where: {
@@ -25,13 +27,7 @@ export const teamMemberRouter = createTRPCRouter({
     }),
 
   updateRole: publicProcedure
-    .input(
-      z.object({
-        userId: z.number(),
-        teamId: z.number(),
-        role: z.nativeEnum(TeamRole),
-      }),
-    )
+    .input(updateTeamMemberRoleInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.teamMember.updateMany({
         where: {
@@ -59,7 +55,7 @@ export const teamMemberRouter = createTRPCRouter({
     }),
 
   isMemberMutation: publicProcedure
-    .input(z.object({ userId: z.number(), teamId: z.number() }))
+    .input(teamMemberKeyInput)
     .mutation(async ({ ctx, input }) => {
       return (
         (await ctx.db.teamMember.findUnique({
@@ -74,7 +70,7 @@ export const teamMemberRouter = createTRPCRouter({
     }),
 
   getRole: publicProcedure
-    .input(z.object({ userId: z.number(), teamId: z.number() }))
+    .input(teamMemberKeyInput)
     .query(async ({ ctx, input }) => {
       return ctx.db.teamMember
         .findUnique({

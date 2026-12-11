@@ -1,9 +1,14 @@
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
+import {
+  createTeamInput,
+  findTeamsForUserInput,
+  idInput,
+  idString,
+} from "~/lib/validators";
 
 export const teamRouter = createTRPCRouter({
   findAll: publicProcedure
-    .input(z.object({ id: z.string() }))
+    .input(findTeamsForUserInput)
     .query(async ({ ctx, input }) => {
       return ctx.db.teamMember.findMany({
         where: { userId: Number(input.id) },
@@ -18,51 +23,43 @@ export const teamRouter = createTRPCRouter({
       });
     }),
 
-  find: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.team.findUnique({
-        where: { id: input.id },
-        include: {
-          createdBy: true,
-          TeamMember: true,
-        },
-      });
-    }),
+  find: publicProcedure.input(idInput).query(async ({ ctx, input }) => {
+    return ctx.db.team.findUnique({
+      where: { id: input.id },
+      include: {
+        createdBy: true,
+        TeamMember: true,
+      },
+    });
+  }),
 
   create: publicProcedure
-    .input(
-      z.object({
-        name: z.string(),
-        description: z.string().nullable(),
-        userId: z.string(),
-      }),
-    )
+    .input(createTeamInput.extend({ userId: idString }))
     .mutation(async ({ ctx, input }) => {
-      const project = await ctx.db.team.create({
-        data: {
-          name: input.name,
-          description: input.description,
-          createdById: Number(input.userId),
-        },
-      });
+      const createdById = Number(input.userId);
 
-      if (!project) return null;
-      const user = await ctx.db.teamMember.create({
-        data: {
-          userId: project.createdById ?? 0,
-          teamId: project.id,
-          role: "OWNER",
-        },
-      });
+      return ctx.db.$transaction(async (tx) => {
+        const team = await tx.team.create({
+          data: {
+            name: input.name,
+            description: input.description,
+            createdById,
+          },
+        });
 
-      if (!user) return null;
-      return project;
+        await tx.teamMember.create({
+          data: {
+            userId: createdById,
+            teamId: team.id,
+            role: "OWNER",
+          },
+        });
+
+        return team;
+      });
     }),
 
-  delete: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      return ctx.db.team.delete({ where: { id: input.id } });
-    }),
+  delete: publicProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    return ctx.db.team.delete({ where: { id: input.id } });
+  }),
 });
