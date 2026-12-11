@@ -8,7 +8,6 @@ import { api } from "~/trpc/react";
 import { showErrorToast } from "~/lib/utils";
 import { useTranslations } from "next-intl";
 import debounce from "lodash.debounce";
-import type { DebouncedFunc } from "lodash";
 
 export default function FieldInput({
   instance,
@@ -40,7 +39,7 @@ export default function FieldInput({
   }, [updateMutation, instance.id]);
 
   const debouncedUpdate = React.useMemo<
-    DebouncedFunc<(value: string) => void>
+    ReturnType<typeof debounce<(value: string) => void>>
   >(() => {
     return debounce((newValue: string) => {
       updateMutationRef.current.mutate({

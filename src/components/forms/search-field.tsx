@@ -16,19 +16,28 @@ interface SearchItem {
   name: string;
 }
 
+interface RemoteSearchProps {
+  /** Called with the trimmed input; see `SearchDropdown`. */
+  onQueryChange?: (query: string) => void;
+  /** Filter `items` on the client (default `true`). */
+  filter?: boolean;
+}
+
 function SearchControl({
   label,
   items,
   required,
   onSelect,
   onBlur,
+  onQueryChange,
+  filter,
 }: {
   label: string;
   items: SearchItem[];
   required?: boolean;
   onSelect: (item: SearchItem) => void;
   onBlur: () => void;
-}) {
+} & RemoteSearchProps) {
   const { formItemId, formMessageId, error } = useFormField();
 
   return (
@@ -37,6 +46,8 @@ function SearchControl({
       data={items}
       label={label}
       setSelected={onSelect}
+      onQueryChange={onQueryChange}
+      filter={filter}
       inputProps={{
         "aria-invalid": !!error,
         "aria-describedby": error ? formMessageId : undefined,
@@ -59,9 +70,11 @@ export function SearchField<
   required,
   disabled,
   items,
+  onQueryChange,
+  filter,
 }: Omit<BaseFieldProps<TInput, TOutput, TName>, "description"> & {
   items: SearchItem[];
-}) {
+} & RemoteSearchProps) {
   return (
     <FormField
       control={control}
@@ -75,6 +88,8 @@ export function SearchField<
             required={required}
             onSelect={(item) => field.onChange(item.id)}
             onBlur={field.onBlur}
+            onQueryChange={onQueryChange}
+            filter={filter}
           />
           <FormMessage className="ml-[25%] pl-4" />
         </FormItem>

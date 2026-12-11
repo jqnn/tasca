@@ -1,12 +1,15 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { notFound } from "next/navigation";
+import { keepPreviousData } from "@tanstack/react-query";
 import { api } from "~/trpc/react";
 import { useTeam } from "~/context/TeamProvider";
 import { showToast } from "~/lib/utils";
 import { FormDialog, FormSubmitError } from "~/components/forms/form-dialog";
 import { SearchField } from "~/components/forms/search-field";
 import { inviteTeamMemberFormSchema } from "~/components/forms/schemas";
+
+const MIN_QUERY_LENGTH = 2;
 
 export default function InviteTeamMemberDialog({
   open,
@@ -17,12 +20,32 @@ export default function InviteTeamMemberDialog({
 }) {
   const t = useTranslations();
   const team = useTeam();
-  const { data: users, status } = api.user.findAll.useQuery();
+  // Users are looked up on the server (user.search) instead of downloading
+  // the whole user table; the input is debounced to limit requests.
+  const [query, setQuery] = React.useState("");
+  const [debouncedQuery, setDebouncedQuery] = React.useState("");
+  React.useEffect(() => {
+    const timeout = setTimeout(() => setDebouncedQuery(query), 250);
+    return () => clearTimeout(timeout);
+  }, [query]);
+  const { data: users } = api.user.search.useQuery(
+    { query: debouncedQuery },
+    {
+      enabled: debouncedQuery.length >= MIN_QUERY_LENGTH,
+      placeholderData: keepPreviousData,
+    },
+  );
   const existsMutation = api.teamMember.isMemberMutation.useMutation();
   const inviteMutation = api.teamInvites.create.useMutation();
 
   const items = React.useMemo(
-    () => (users ?? []).map((user) => ({ id: user.id, name: user.userName })),
+    () =>
+      (users ?? []).map((user) => ({
+        id: user.id,
+        name: user.displayName
+          ? `${user.displayName} (${user.userName})`
+          : user.userName,
+      })),
     [users],
   );
 
@@ -39,7 +62,6 @@ export default function InviteTeamMemberDialog({
       submitLabel={t("team.invite.text")}
       schema={inviteTeamMemberFormSchema}
       defaultValues={{}}
-      submitDisabled={status !== "success"}
       onSubmit={async ({ userId }, form) => {
         const isMember = await existsMutation.mutateAsync({
           userId: userId,
@@ -69,6 +91,8 @@ export default function InviteTeamMemberDialog({
           label={t("forms.invite.user")}
           required
           items={items}
+          onQueryChange={setQuery}
+          filter={false}
         />
       )}
     </FormDialog>

@@ -29,6 +29,13 @@ interface SearchDropdownProps<TData extends Item> {
   placeholder?: string;
   /** Number of characters needed before suggestions are shown. */
   minQueryLength?: number;
+  /** Called with the trimmed input, e.g. to load `data` from the server. */
+  onQueryChange?: (query: string) => void;
+  /**
+   * Filter `data` by the input on the client (default). Disable it when
+   * `data` already is the server's answer for the current query.
+   */
+  filter?: boolean;
   /** Extra ARIA state forwarded to the input (e.g. from a form field). */
   inputProps?: Pick<
     ComponentProps<"input">,
@@ -48,6 +55,8 @@ export default function SearchDropdown<TData extends Item>({
   id,
   placeholder,
   minQueryLength = 2,
+  onQueryChange,
+  filter = true,
   inputProps,
 }: SearchDropdownProps<TData>) {
   const t = useTranslations("components.search");
@@ -65,16 +74,22 @@ export default function SearchDropdown<TData extends Item>({
   const query = search.trim().toLowerCase();
   const results = useMemo(
     () =>
-      query.length >= minQueryLength
-        ? data.filter((item) => item.name.toLowerCase().includes(query))
-        : [],
-    [data, query, minQueryLength],
+      query.length < minQueryLength
+        ? []
+        : filter
+          ? data.filter((item) => item.name.toLowerCase().includes(query))
+          : data,
+    [data, query, minQueryLength, filter],
   );
   const expanded = open && results.length > 0;
   const activeDescendant =
     expanded && activeIndex >= 0 && activeIndex < results.length
       ? optionId(activeIndex)
       : undefined;
+
+  useEffect(() => {
+    onQueryChange?.(search.trim());
+  }, [search, onQueryChange]);
 
   useEffect(() => {
     if (!activeDescendant) return;

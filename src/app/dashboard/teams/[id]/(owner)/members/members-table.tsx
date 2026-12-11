@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { beautifyTeamRole, showErrorToast, showToast } from "~/lib/utils";
+import { isEnumValue } from "~/lib/enum";
 import { useTranslations } from "next-intl";
 
 type MemberRow = RouterOutputs["teamMember"]["findAll"][number];
@@ -88,10 +89,11 @@ export default function TeamMembersTable() {
               <Select
                 value={row.original.role}
                 onValueChange={(value) => {
+                  if (!isEnumValue(TeamRole, value)) return;
                   updateRole({
                     userId: row.original.userId,
                     teamId: row.original.teamId,
-                    role: value as TeamRole,
+                    role: value,
                   });
                 }}
               >

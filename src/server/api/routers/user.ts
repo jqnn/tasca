@@ -16,9 +16,9 @@ import {
 import { isUniqueViolation } from "~/server/api/prisma-errors";
 
 export const userRouter = createTRPCRouter({
-  // Protected (not admin-only) because team owners need the user directory to send invites.
+  // Full user directory for the admin area; the invite dialog uses `search`.
   // Only non-secret fields are returned.
-  findAll: protectedProcedure.query(async ({ ctx }) => {
+  findAll: adminProcedure.query(async ({ ctx }) => {
     return ctx.db.user.findMany({
       select: {
         ...publicUserSelect,

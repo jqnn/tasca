@@ -277,6 +277,8 @@ describe("global admin procedures", () => {
     await expectCode(user.user.exists({ userName: "admin" }), "FORBIDDEN");
     await expectCode(user.authMethod.findAll(), "FORBIDDEN");
     await expectCode(user.authMethod.delete({ id: 1 }), "FORBIDDEN");
+    // the full user directory is admin-only; owners use user.search
+    await expectCode(user.user.findAll(), "FORBIDDEN");
     expect(db.user.update).not.toHaveBeenCalled();
     expect(db.user.deleteMany).not.toHaveBeenCalled();
   });
@@ -300,7 +302,7 @@ describe("global admin procedures", () => {
 
 describe("secrets", () => {
   it("user.findAll only selects non-secret fields", async () => {
-    await callerFor(MEMBER_A).user.findAll();
+    await callerFor(ADMIN).user.findAll();
     const [args] = db.user.findMany.mock.calls[0] as unknown as [
       { select: Record<string, boolean> },
     ];
