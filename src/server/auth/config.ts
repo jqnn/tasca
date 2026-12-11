@@ -1,15 +1,111 @@
 import { type NextAuthConfig } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { z } from "zod";
+import { env } from "~/env";
 import { db } from "~/server/db";
-import { hashPassword } from "~/lib/utils";
-import { authorizeLDAP } from "~/lib/ldap";
-import { authorizeAD } from "~/lib/active-directory";
-import { undefined } from "zod";
+import { authorizeDirectory } from "~/server/auth/directory";
+import {
+  hashPassword,
+  verifyDummyPassword,
+  verifyPassword,
+} from "~/server/auth/password";
+import {
+  getClientIp,
+  isLoginRateLimited,
+  loginRateLimitKey,
+  recordFailedLogin,
+  resetFailedLogins,
+} from "~/server/auth/rate-limit";
+
+const credentialsSchema = z.object({
+  username: z.string().min(1).max(255),
+  password: z.string().min(1).max(1024),
+});
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) {
+    const cause =
+      error.cause instanceof Error
+        ? ` (cause: ${error.cause.name}: ${error.cause.message})`
+        : "";
+    return `${error.name}: ${error.message}${cause}`;
+  }
+  return String(error);
+}
+
+type AuthenticatedUser = {
+  id: number;
+  userName: string;
+  displayName: string | null;
+};
+
+/** Returns the user if the credentials are valid, otherwise null. */
+async function verifyCredentials(
+  userName: string,
+  password: string,
+): Promise<AuthenticatedUser | null> {
+  const user = await db.user.findFirst({
+    where: { userName },
+    omit: { password: false },
+  });
+
+  if (!user) {
+    await verifyDummyPassword(password);
+    return null;
+  }
+
+  const authMethod = await db.authMethod.findFirst({
+    where: { id: user.authMethodId },
+    omit: { password: false },
+  });
+  if (!authMethod) return null;
+
+  let valid = false;
+  switch (authMethod.type) {
+    case "LDAP":
+    case "AD":
+      valid = await authorizeDirectory(authMethod, userName, password);
+      break;
+    case "LOCAL": {
+      if (!user.password) {
+        await verifyDummyPassword(password);
+        return null;
+      }
+      const result = await verifyPassword(user.password, password);
+      valid = result.valid;
+      if (result.valid && result.needsRehash) {
+        try {
+          await db.user.update({
+            where: { id: user.id },
+            data: { password: await hashPassword(password) },
+          });
+        } catch (error) {
+          console.error(
+            `[auth] Could not upgrade legacy password hash for user ${user.id}: ${describeError(error)}`,
+          );
+        }
+      }
+      break;
+    }
+  }
+
+  return valid
+    ? { id: user.id, userName: user.userName, displayName: user.displayName }
+    : null;
+}
 
 export const authConfig = {
   logger: {
-    error: () => () => {
-      undefined();
+    error(error) {
+      // Failed logins are expected and already rate limited; keep them quiet.
+      if (error.name === "CredentialsSignin") return;
+      console.error(`[auth][error] ${describeError(error)}`);
+    },
+    warn(code) {
+      console.warn(`[auth][warn] ${code}`);
+    },
+    debug() {
+      // Debug output may contain tokens; never log it.
     },
   },
   providers: [
@@ -21,44 +117,23 @@ export const authConfig = {
         password: { label: "Passwort", type: "password" },
       },
 
-      async authorize(credentials) {
-        if (!credentials?.username || !credentials?.password) {
+      async authorize(credentials, request) {
+        const parsed = credentialsSchema.safeParse(credentials);
+        if (!parsed.success) return null;
+
+        const { username: userName, password } = parsed.data;
+        const rateLimitKey = loginRateLimitKey(userName, getClientIp(request));
+        if (isLoginRateLimited(rateLimitKey)) {
+          console.warn("[auth] Login rate limit exceeded.");
           return null;
         }
 
-        const userName = credentials.username as string;
-        const password = credentials.password as string;
-
-        const user = await db.user.findFirst({
-          where: { userName: credentials.username as string },
-          omit: { password: false },
-        });
-
-        if (!user) return null;
-
-        const authMethod = await db.authMethod.findFirst({
-          where: { id: user.authMethodId },
-          omit: { password: false },
-        });
-
-        if (authMethod == null) return null;
-        switch (authMethod.type) {
-          case "LDAP":
-            const ldap = await authorizeLDAP(authMethod, userName, password);
-            if (!ldap) return null;
-            break;
-          case "AD":
-            const ad = await authorizeAD(authMethod, userName, password);
-            if (!ad) return null;
-            break;
-          case "LOCAL":
-            if (!user.password) return null;
-            const hashedPassword = hashPassword(password);
-            if (user.password != hashedPassword) {
-              return null;
-            }
-            break;
+        const user = await verifyCredentials(userName, password);
+        if (!user) {
+          recordFailedLogin(rateLimitKey);
+          return null;
         }
+        resetFailedLogins(rateLimitKey);
 
         return {
           id: user.id.toString(),
@@ -68,7 +143,7 @@ export const authConfig = {
       },
     }),
   ],
-  trustHost: true,
+  trustHost: env.AUTH_TRUST_HOST,
   debug: false,
   pages: {
     signIn: "/",
@@ -76,7 +151,7 @@ export const authConfig = {
     newUser: "/dashboard/teams",
     signOut: "/logout",
   },
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: env.AUTH_SECRET,
   session: {
     strategy: "jwt",
     maxAge: 60 * 60 * 12,

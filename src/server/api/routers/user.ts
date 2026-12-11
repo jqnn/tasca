@@ -6,7 +6,7 @@ import {
 } from "~/server/api/trpc";
 import { z } from "zod";
 import { Role } from "@prisma/client";
-import { hashPassword } from "~/lib/utils";
+import { hashPassword } from "~/server/auth/password";
 
 export const userRouter = createTRPCRouter({
   // Protected (not admin-only) because team owners need the user directory to send invites.
@@ -58,7 +58,7 @@ export const userRouter = createTRPCRouter({
           displayName: input.displayName,
           role: input.role,
           authMethodId: input.authMethod,
-          password: input.password && hashPassword(input.password),
+          password: input.password && (await hashPassword(input.password)),
         },
       });
 

@@ -9,7 +9,7 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const session = await auth();
-  if (!session) {
+  if (!session?.user?.id) {
     redirect("/");
   }
 
