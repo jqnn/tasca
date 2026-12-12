@@ -1,32 +1,24 @@
 "use client";
 
 import * as React from "react";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import FieldInput from "~/components/instance/field-input";
 import type { ProcessFieldItem } from "~/types/api";
-
-type InstanceType = ProcessFieldItem;
-
-interface TaskFieldsProps {
-  instances: InstanceType[];
-  disabled: boolean;
-}
 
 export default function ProcessFieldsContainer({
   instances,
   disabled,
-}: TaskFieldsProps) {
-  const router = useRouter();
-  const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
+}: {
+  instances: ProcessFieldItem[];
+  disabled: boolean;
+}) {
+  const fields = React.useMemo(
+    () => [...instances].sort((a, b) => a.field.order - b.field.order),
+    [instances],
+  );
 
   return (
-    <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
-      {instances.map((field) => (
+    <div className="grid w-full grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+      {fields.map((field) => (
         <FieldInput
           key={field.id}
           field={field.field}

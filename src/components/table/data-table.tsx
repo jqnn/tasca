@@ -8,6 +8,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import { IconPlus } from "@tabler/icons-react";
 
 import {
   Table,
@@ -18,6 +19,7 @@ import {
   TableRow,
 } from "~/components/table/table";
 import { Button } from "~/components/ui/button";
+import { PageHeader } from "~/components/ui/site-header";
 import { cn } from "~/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -26,6 +28,11 @@ interface DataTableProps<TData> {
   columns: ColumnDef<TData>[];
   onButtonClick?: () => void | null;
   buttonText?: string | null;
+  /** Renders a page header with this title; the add button sits next to it. */
+  title?: string;
+  description?: string;
+  /** Text shown when there are no rows. */
+  emptyText?: string;
   children?: ReactNode | null;
   className?: string | undefined;
 }
@@ -35,6 +42,9 @@ export function DataTable<TData>({
   columns,
   onButtonClick,
   buttonText,
+  title,
+  description,
+  emptyText,
   children,
   className,
 }: DataTableProps<TData>) {
@@ -45,21 +55,30 @@ export function DataTable<TData>({
     getCoreRowModel: getCoreRowModel(),
   });
 
+  const addButton = onButtonClick ? (
+    <Button onClick={onButtonClick}>
+      <IconPlus aria-hidden="true" />
+      {buttonText ?? t("common.add")}
+    </Button>
+  ) : null;
+
   return (
     <div className={cn("w-full", className)}>
-      {onButtonClick && (
-        <div className="flex items-center pb-4">
-          <Button variant="outline" className="mr-auto" onClick={onButtonClick}>
-            {buttonText ?? t("common.add")}
-          </Button>
-        </div>
+      {title ? (
+        <PageHeader
+          title={title}
+          description={description}
+          actions={addButton}
+        />
+      ) : (
+        addButton && <div className="flex justify-end pb-4">{addButton}</div>
       )}
 
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-lg border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
+              <TableRow key={headerGroup.id} className="hover:bg-transparent">
                 {headerGroup.headers.map((header) => (
                   <TableHead key={header.id}>
                     {header.isPlaceholder
@@ -88,9 +107,12 @@ export function DataTable<TData>({
                 </TableRow>
               ))
             ) : (
-              <TableRow>
-                <TableCell className={"text-center"} colSpan={columns.length}>
-                  {t("common.table.no-results")}
+              <TableRow className="hover:bg-transparent">
+                <TableCell
+                  className="text-muted-foreground h-24 text-center"
+                  colSpan={columns.length}
+                >
+                  {emptyText ?? t("common.table.no-results")}
                 </TableCell>
               </TableRow>
             )}

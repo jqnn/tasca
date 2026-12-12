@@ -8,16 +8,17 @@ import { DataTable } from "~/components/table/data-table";
 import Spinner from "~/components/ui/spinner";
 import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
-import { centeredColumn } from "~/components/table/table";
+import { textColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import InviteTeamMemberDialog from "~/app/dashboard/teams/[id]/(owner)/members/(dialogs)/invite-team-member";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 
 type InviteRow = RouterOutputs["teamInvites"]["findTeams"][number];
 
 export default function TeamInvitesTable() {
   const t = useTranslations();
+  const format = useFormatter();
   const team = useTeam();
   const teamId = team.team.id;
   const utils = api.useUtils();
@@ -31,19 +32,19 @@ export default function TeamInvitesTable() {
 
   const columns = React.useMemo<ColumnDef<InviteRow>[]>(
     () => [
-      centeredColumn(
+      textColumn(
         "user",
         t("common.user"),
         (user) => user.displayName ?? user.userName,
       ),
-      centeredColumn("sentAt", t("team.sentAt"), (value) =>
-        value.toLocaleString(),
+      textColumn("sentAt", t("team.sentAt"), (value) =>
+        format.dateTime(value, { dateStyle: "medium", timeStyle: "short" }),
       ),
       TableActions(t("common.table.actions"), null, (value) =>
         setDeleteId(value),
       ),
     ],
-    [t],
+    [t, format],
   );
 
   if (!team) {

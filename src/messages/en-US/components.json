@@ -5,24 +5,50 @@
   },
   "tableActions": {
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "removeMember": "Remove from team"
   },
   "teamCard": {
-    "tasks": "Tasks - {count}",
-    "description": "Description - {description}",
-    "members": "Members - {count}",
-    "owner": "Owner - {owner}"
+    "members": "{count, plural, one {# member} other {# members}}",
+    "owner": "Owner: {owner}"
   },
   "navigation": {
     "home": "tasca – go to teams",
     "deleteTeam": "Delete team",
-    "leaveTeam": "Leave team"
+    "leaveTeam": "Leave team",
+    "team": "Team sections",
+    "teamActions": "Team actions",
+    "manageMembers": "Manage members"
   },
   "templates": {
     "fields": "Fields",
     "tasks": "Tasks"
   },
   "signature": {
-    "canvas": "Signature field. Draw your signature with the mouse, a pen or your finger."
+    "canvas": "Sign in the box with a mouse, pen or finger, then save the signature."
+  },
+  "list": {
+    "open": "Open",
+    "all": "All",
+    "scope": "Show",
+    "noMatches": {
+      "title": "No matches",
+      "description": "Nothing matches “{query}”. Check the spelling or try another term."
+    }
+  },
+  "progress": {
+    "tasks": "{done} of {total} tasks done"
+  },
+  "userMenu": {
+    "theme": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Match system"
+  },
+  "field": {
+    "saving": "Saving…",
+    "saved": "Saved",
+    "error": "Not saved",
+    "required": "Still empty"
   }
 }

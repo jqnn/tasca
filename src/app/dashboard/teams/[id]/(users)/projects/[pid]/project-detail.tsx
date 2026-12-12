@@ -2,16 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import React from "react";
+import { useTranslations } from "next-intl";
+import { IconCircleCheck, IconCircleDashed } from "@tabler/icons-react";
 import { api, type RouterOutputs } from "~/trpc/react";
-import {
-  ChildrenHeader,
-  SiteDescription,
-  SiteTitle,
-} from "~/components/ui/site-header";
 import ProjectTasksTable from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/project-tasks";
 import { Button } from "~/components/ui/button";
 import { isProjectDone, showErrorToast, showToast } from "~/lib/utils";
-import { useTranslations } from "next-intl";
+import { PageHeader } from "~/components/ui/site-header";
+import { StatusBadge } from "~/components/ui/status-badge";
+import { TickStrip } from "~/components/ui/tick-strip";
+import { CompletionBar } from "~/components/instance/detail";
 
 type Project = NonNullable<RouterOutputs["teamProjects"]["find"]>;
 
@@ -31,16 +31,18 @@ export default function ProjectDetail({
 
   const updateMutation = api.teamProjects.updateProjectState.useMutation();
 
+  const total = project.ProjectTask.length;
+  const done = project.ProjectTask.filter(
+    (task) => task.status === "COMPLETED",
+  ).length;
+  const ready = isProjectDone(project.ProjectTask);
+
   const handleDone = () => {
-    if (!isProjectDone(project.ProjectTask)) {
+    if (!ready) {
       showToast(t("common.error"), t("team.mark-as-done.project.not-done"));
       return;
     }
 
-    showToast(
-      t("team.mark-as-done.project.loading.title"),
-      t("team.mark-as-done.project.loading.message"),
-    );
     updateMutation.mutate(
       { id: project.id, value: "COMPLETED" },
       {
@@ -59,22 +61,61 @@ export default function ProjectDetail({
   };
 
   return (
-    <div className={"w-full"}>
-      <ChildrenHeader>
-        <SiteTitle title={`${t("team.common.project")} - ${project.name}`} />
-        {project.description && (
-          <SiteDescription description={project.description} />
+    <div className="mx-auto w-full max-w-3xl">
+      <PageHeader
+        back={{
+          href: `/dashboard/teams/${project.teamId}/projects`,
+          label: t("team.navigation.projects"),
+        }}
+        title={project.name}
+        description={project.description}
+        actions={<StatusBadge status={project.status} />}
+      >
+        {total > 0 && (
+          <div className="mt-6 flex items-center gap-4">
+            <TickStrip
+              size="lg"
+              done={done}
+              total={total}
+              label={t("components.progress.tasks", { done, total })}
+              className="flex-1"
+            />
+            <span
+              aria-hidden="true"
+              className="font-display text-sm font-semibold whitespace-nowrap tabular-nums"
+            >
+              {done} / {total}
+            </span>
+          </div>
         )}
-      </ChildrenHeader>
+      </PageHeader>
 
       <ProjectTasksTable project={project} tasks={project.ProjectTask} />
 
-      {project.status == "OPEN" && (
-        <div className={"mt-4"}>
-          <Button variant={"default"} onClick={handleDone}>
-            {t("team.common.mark-as-done")}
-          </Button>
-        </div>
+      {project.status === "OPEN" && total > 0 && (
+        <CompletionBar
+          icon={
+            ready ? (
+              <IconCircleCheck className="text-primary" />
+            ) : (
+              <IconCircleDashed className="text-signal" />
+            )
+          }
+          message={
+            ready
+              ? t("team.project.ready")
+              : t("team.process.remainingTasks", { count: total - done })
+          }
+          action={
+            <Button
+              onClick={handleDone}
+              disabled={updateMutation.isPending}
+              variant={ready ? "default" : "outline"}
+            >
+              {t("team.project.complete")}
+            </Button>
+          }
+        />
       )}
     </div>
   );

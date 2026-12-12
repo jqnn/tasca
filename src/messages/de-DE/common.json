@@ -14,10 +14,8 @@
   "creator": "Ersteller",
   "createdAt": "Erstellt am",
   "unknown": "Unbekannt",
-  "show-finished": "Fertige anzeigen",
   "error": "Fehler",
   "save": "Speichern",
-  "progress": "Fortschritt",
   "roles": {
     "owner": "Besitzer",
     "administrator": "Administrator",
@@ -67,5 +65,9 @@
     "description": "Diese Änderung kann nicht rückgängig gemacht werden."
   },
   "loading": "Wird geladen…",
-  "logging-out": "Abmeldung läuft…"
+  "logging-out": "Abmeldung läuft…",
+  "fieldTypes": {
+    "text": "Text",
+    "number": "Zahl"
+  }
 }

@@ -6,6 +6,8 @@ import { api, type RouterOutputs } from "~/trpc/react";
 import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Button } from "~/components/ui/button";
+import { PageHeader } from "~/components/ui/site-header";
+import { IconTrash } from "@tabler/icons-react";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
@@ -33,15 +35,34 @@ export default function TemplateDetail({
 
   return (
     <>
-      <h1 className={"mr-auto mb-4 font-bold"}>{template.name}</h1>
-      <div className="flex w-full pb-4">
-        <Button variant="destructive" onClick={() => setDeleteId(template.id)}>
-          {t("common.delete")}
-        </Button>
-      </div>
+      <PageHeader
+        back={{
+          href: `/dashboard/teams/${template.teamId}/templates`,
+          label: t("team.navigation.templates"),
+        }}
+        title={template.name}
+        description={
+          <>
+            {template.description && <p>{template.description}</p>}
+            {template.needsSignature && (
+              <p>{t("team.templates.needsSignature")}</p>
+            )}
+          </>
+        }
+        actions={
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            onClick={() => setDeleteId(template.id)}
+          >
+            <IconTrash aria-hidden="true" />
+            {t("team.templates.delete")}
+          </Button>
+        }
+      />
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <TabsList className="w-full">
+        <TabsList>
           <TabsTrigger value="fields">
             {t("components.templates.fields")}
           </TabsTrigger>

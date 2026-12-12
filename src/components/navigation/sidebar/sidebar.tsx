@@ -5,7 +5,6 @@ import {
   IconFolders,
   IconLock,
   IconMailOpened,
-  IconPuzzle,
   IconUsers,
 } from "@tabler/icons-react";
 
@@ -21,10 +20,10 @@ import {
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import type { Role } from "@prisma/client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { BrandLogo } from "~/components/brand/brand-mark";
 
 const data = {
   navMain: [
@@ -58,12 +57,9 @@ export function SidebarComponent({
   ...props
 }: React.ComponentProps<typeof Sidebar> & { role: Role }) {
   const t = useTranslations();
-  const router = useRouter();
   const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
+  // The dashboard layout only renders for signed-in users.
+  if (!session) return null;
 
   const isAdmin = role == "ADMINISTRATOR";
 
@@ -74,14 +70,14 @@ export function SidebarComponent({
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              className="data-[slot=sidebar-menu-button]:!p-1.5"
+              size="lg"
+              className="hover:bg-transparent active:bg-transparent"
             >
               <Link
                 href="/dashboard/teams"
                 aria-label={t("components.navigation.home")}
               >
-                <IconPuzzle className="!size-5" aria-hidden="true" />
-                <span className="text-base font-semibold">tasca</span>
+                <BrandLogo markClassName="size-7" />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

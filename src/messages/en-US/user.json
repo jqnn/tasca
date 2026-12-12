@@ -2,7 +2,6 @@
   "userName": "Username",
   "displayName": "Display Name",
   "invite": {
-    "receivedAt": "Received on",
     "reject": {
       "title": "Reject",
       "message": "Rejecting the invitation..."
@@ -11,13 +10,17 @@
       "title": "Rejected",
       "message": "The invitation has been rejected."
     },
-    "accept": {
-      "title": "Accept",
-      "message": "Accepting the invitation..."
-    },
     "accepted": {
       "title": "Accepted",
       "message": "The invitation has been accepted."
+    },
+    "description": "Teams that have invited you.",
+    "receivedOn": "Invited on {date}",
+    "join": "Join",
+    "decline": "Decline",
+    "empty": {
+      "title": "No pending invites",
+      "description": "When someone invites you to a team, you can join it here."
     }
   },
   "update": {
@@ -31,5 +34,10 @@
         "message": "The user's role has been updated."
       }
     }
+  },
+  "admin": {
+    "users": "Accounts that can sign in to tasca.",
+    "newUser": "New user",
+    "authMethods": "How users sign in: locally or through a directory service."
   }
 }

@@ -2,7 +2,6 @@
   "userName": "Benutzername",
   "displayName": "Anzeigename",
   "invite": {
-    "receivedAt": "Erhalten am",
     "reject": {
       "title": "Ablehnen",
       "message": "Die Einladung wird abgelehnt..."
@@ -11,13 +10,17 @@
       "title": "Abgelehnt",
       "message": "Die Einladung wurde abgelehnt."
     },
-    "accept": {
-      "title": "Annehmen",
-      "message": "Die Einladung wird angenommen..."
-    },
     "accepted": {
       "title": "Angenommen",
       "message": "Die Einladung wurde angenommen."
+    },
+    "description": "Teams, die dich eingeladen haben.",
+    "receivedOn": "Eingeladen am {date}",
+    "join": "Beitreten",
+    "decline": "Ablehnen",
+    "empty": {
+      "title": "Keine offenen Einladungen",
+      "description": "Wenn dich jemand in ein Team einlädt, kannst du hier beitreten."
     }
   },
   "update": {
@@ -31,5 +34,10 @@
         "message": "Die Rolle des Benutzers wurde aktualisiert."
       }
     }
+  },
+  "admin": {
+    "users": "Konten, die sich bei tasca anmelden können.",
+    "newUser": "Neuer Benutzer",
+    "authMethods": "Wie sich Benutzer anmelden: lokal oder über einen Verzeichnisdienst."
   }
 }

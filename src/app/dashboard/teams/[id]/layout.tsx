@@ -1,11 +1,15 @@
 import { type ReactNode } from "react";
 import { TeamProvider } from "~/context/TeamProvider";
 import {
+  PageBody,
   SiteDescription,
   SiteHeader,
   SiteTitle,
 } from "~/components/ui/site-header";
-import { TeamNavigationComponent } from "~/components/navigation/team-navigation";
+import {
+  TeamActionsMenu,
+  TeamTabs,
+} from "~/components/navigation/team-navigation";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "~/server/auth";
 import { getTranslations } from "next-intl/server";
@@ -51,17 +55,24 @@ export default async function TeamLayout({
 
   return (
     <TeamProvider team={team} userRole={role}>
-      <SiteHeader>
-        <SiteTitle title={title} />
-        {description && <SiteDescription description={description} />}
-        <TeamNavigationComponent teamId={team.id} />
+      <SiteHeader below={<TeamTabs teamId={team.id} />}>
+        <div className="flex min-w-0 flex-1 items-baseline gap-3">
+          <SiteTitle
+            title={title}
+            as="p"
+            className="min-w-0 shrink-0 basis-auto"
+          />
+          {description && (
+            <SiteDescription
+              description={description}
+              className="hidden min-w-0 sm:block"
+            />
+          )}
+        </div>
+        <TeamActionsMenu teamId={team.id} />
       </SiteHeader>
 
-      <main className="flex shrink-0 items-center gap-2 transition-[width,height] ease-linear">
-        <div className="flex w-full flex-col items-center gap-1 px-4 lg:gap-2 lg:px-6">
-          {children}
-        </div>
-      </main>
+      <PageBody>{children}</PageBody>
     </TeamProvider>
   );
 }

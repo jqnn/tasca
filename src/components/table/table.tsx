@@ -26,7 +26,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("bg-muted/50 [&_tr]:border-b", className)}
       {...props}
     />
   );
@@ -60,7 +60,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors",
+        "hover:bg-muted/40 data-[state=selected]:bg-muted border-b transition-colors",
         className,
       )}
       {...props}
@@ -73,7 +73,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "text-muted-foreground h-10 px-3 text-left align-middle text-xs font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}
@@ -86,7 +86,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "h-12 px-3 py-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}
@@ -111,7 +111,7 @@ interface RowData {
   id: number;
 }
 
-function centeredColumn<TData extends RowData, TKey extends keyof TData>(
+function textColumn<TData extends RowData, TKey extends keyof TData>(
   accessorKey: TKey,
   headerText: string,
   formatter?: ((value: TData[TKey]) => string | ReactNode) | null,
@@ -119,7 +119,7 @@ function centeredColumn<TData extends RowData, TKey extends keyof TData>(
 ): ColumnDef<TData> {
   return {
     accessorKey: accessorKey as string,
-    header: () => <div className="text-center">{headerText}</div>,
+    header: () => <div>{headerText}</div>,
     cell: ({ row }: { row: Row<TData> }) => {
       const value = row.original[accessorKey];
       if (value === undefined || value === null) {
@@ -131,30 +131,28 @@ function centeredColumn<TData extends RowData, TKey extends keyof TData>(
       if (href) {
         const id = row.original.id ?? 0;
         return (
-          <div className="text-center">
-            <Link
-              href={href.replaceAll(":id", String(id))}
-              className={"font-bold"}
-            >
-              {formattedValue}
-            </Link>
-          </div>
+          <Link
+            href={href.replaceAll(":id", String(id))}
+            className="hover:text-primary focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+          >
+            {formattedValue}
+          </Link>
         );
       } else {
-        return <div className="text-center">{formattedValue}</div>;
+        return <div>{formattedValue}</div>;
       }
     },
   };
 }
 
-function centeredDataColumn<TData extends RowData>(
+function dataColumn<TData extends RowData>(
   headerText: string,
   formatter?: ((value: TData) => string | ReactNode) | null,
   href?: string | null,
 ): ColumnDef<TData> {
   return {
     accessorKey: "custom",
-    header: () => <div className="text-center">{headerText}</div>,
+    header: () => <div>{headerText}</div>,
     cell: ({ row }: { row: Row<TData> }) => {
       const formattedValue = formatter
         ? formatter(row.original)
@@ -163,17 +161,15 @@ function centeredDataColumn<TData extends RowData>(
       if (href) {
         const id = row.original.id ?? 0;
         return (
-          <div className="text-center">
-            <Link
-              href={href.replaceAll(":id", String(id))}
-              className={"font-bold"}
-            >
-              {formattedValue}
-            </Link>
-          </div>
+          <Link
+            href={href.replaceAll(":id", String(id))}
+            className="hover:text-primary focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+          >
+            {formattedValue}
+          </Link>
         );
       } else {
-        return <div className="text-center">{formattedValue}</div>;
+        return <div>{formattedValue}</div>;
       }
     },
   };
@@ -188,6 +184,6 @@ export {
   TableRow,
   TableCell,
   TableCaption,
-  centeredColumn,
-  centeredDataColumn,
+  textColumn,
+  dataColumn,
 };

@@ -1,7 +1,8 @@
 {
   "404": {
-    "message": "Hoppla! Die gesuchte Seite konnte nicht gefunden werden.",
-    "home": "Zurück zur Startseite"
+    "message": "Diese Seite gibt es nicht oder sie wurde verschoben.",
+    "home": "Zur Startseite",
+    "title": "Seite nicht gefunden"
   },
   "unexpected": {
     "title": "Unerwarteter Fehler",

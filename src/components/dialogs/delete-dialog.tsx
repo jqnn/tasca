@@ -19,6 +19,8 @@ import {
   type MutationMessages,
 } from "~/types/dialog-types";
 import { api } from "~/trpc/react";
+import { buttonVariants } from "~/components/ui/button";
+import { Loader2Icon } from "lucide-react";
 
 /**
  * Generic confirmation dialog for destructive mutations.
@@ -35,6 +37,7 @@ export function ConfirmDeleteDialog<TInput>({
   onDelete,
   mutationMessages = defaultMutationMessages,
   dialogMessages = "common.dialog",
+  confirmLabel,
 }: {
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -43,6 +46,8 @@ export function ConfirmDeleteDialog<TInput>({
   onDelete?: (() => void) | null;
   mutationMessages?: MutationMessages;
   dialogMessages?: string;
+  /** Label of the confirm button; defaults to "Delete". */
+  confirmLabel?: string;
 }) {
   const t = useTranslations();
   const utils = api.useUtils();
@@ -93,9 +98,17 @@ export function ConfirmDeleteDialog<TInput>({
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             disabled={mutation.isPending}
-            onClick={handleConfirm}
+            className={buttonVariants({ variant: "destructive" })}
+            onClick={(event) => {
+              // keep the dialog open until the mutation has settled
+              event.preventDefault();
+              handleConfirm();
+            }}
           >
-            {t("common.delete")}
+            {mutation.isPending && (
+              <Loader2Icon className="animate-spin" aria-hidden="true" />
+            )}
+            {confirmLabel ?? t("common.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

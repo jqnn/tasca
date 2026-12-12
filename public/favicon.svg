@@ -1,7 +1,6 @@
-<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <rect width="64" height="64" rx="12" ry="12" style="fill:#7f22fe"/>
-    <text x="32" y="38"
-          style="font-family:&quot;Segoe UI&quot;,sans-serif;font-size:36px;font-weight:700;fill:#fff;dominant-baseline:middle;text-anchor:middle">
-        t
-    </text>
+<svg width="64" height="64" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+    <path fill="#0d6b63" fill-rule="evenodd"
+          d="M8.5 2.5h15a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6h-15a6 6 0 0 1-6-6v-15a6 6 0 0 1 6-6ZM7.25 9.5a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0-4.5 0Z"/>
+    <path d="M10.5 17.25 14.5 21.25 22.5 12.25" fill="none" stroke="#ffffff" stroke-width="3"
+          stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

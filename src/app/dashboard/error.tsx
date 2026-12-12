@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "~/components/ui/button";
+import { IconAlertTriangle } from "@tabler/icons-react";
 
 export default function DashboardError({
   error,
@@ -32,10 +33,18 @@ export default function DashboardError({
   return (
     <div
       role="alert"
-      className="flex w-full flex-col items-center justify-center gap-4 py-16 text-center"
+      className="flex w-full flex-1 flex-col items-center justify-center gap-4 px-6 py-20 text-center"
     >
-      <h2 className="text-xl font-semibold">{t("title")}</h2>
-      <p className="text-muted-foreground max-w-md">{t("message")}</p>
+      <div
+        aria-hidden="true"
+        className="bg-destructive/10 text-destructive grid size-11 place-items-center rounded-full"
+      >
+        <IconAlertTriangle className="size-5" />
+      </div>
+      <h2 className="font-display text-xl font-semibold">{t("title")}</h2>
+      <p className="text-muted-foreground max-w-md text-sm text-balance">
+        {t("message")}
+      </p>
       {error.digest && (
         <p className="text-muted-foreground font-mono text-xs">
           {error.digest}

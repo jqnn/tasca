@@ -1,4 +1,4 @@
-import { SiteHeader, SiteTitle } from "~/components/ui/site-header";
+import { SiteHeader, SiteTitle, PageBody } from "~/components/ui/site-header";
 import { TeamList } from "~/app/dashboard/teams/team-list";
 import { getTranslations } from "next-intl/server";
 import { auth } from "~/server/auth";
@@ -16,18 +16,14 @@ export default async function TeamsPage() {
   return (
     <>
       <SiteHeader>
-        <SiteTitle title={t("common.sidebar.teams")} />
+        <SiteTitle title={t("common.sidebar.teams")} as="p" />
       </SiteHeader>
 
-      <main className="flex shrink-0 items-center gap-2 transition-[width,height] ease-linear">
-        <div className={"flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6"}>
-          <div className={"w-full"}>
-            <HydrateClient>
-              <TeamList />
-            </HydrateClient>
-          </div>
-        </div>
-      </main>
+      <PageBody>
+        <HydrateClient>
+          <TeamList />
+        </HydrateClient>
+      </PageBody>
     </>
   );
 }

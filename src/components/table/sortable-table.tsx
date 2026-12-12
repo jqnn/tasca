@@ -23,6 +23,7 @@ import {
   closestCenter,
   DndContext,
   type DragEndEvent,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -30,11 +31,13 @@ import {
 import {
   arrayMove,
   SortableContext,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
+import { IconPlus } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 
 interface HasId {
@@ -79,8 +82,11 @@ const SortableTableRow = forwardRef<HTMLTableRowElement, SortableTableRowProps>(
         {...attributes}
       >
         <TableCell className="w-8 px-2">
-          <span {...listeners}>
-            <GripVertical className="text-muted-foreground" />
+          <span
+            {...listeners}
+            className="text-muted-foreground hover:text-foreground flex cursor-grab touch-none items-center active:cursor-grabbing"
+          >
+            <GripVertical className="size-4" aria-hidden="true" />
           </span>
         </TableCell>
         {children}
@@ -133,7 +139,13 @@ export function SortableDataTable<TData extends HasId>({
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const sensors = useSensors(useSensor(PointerSensor));
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    // rows can also be moved with space + arrow keys
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
   function handleDragEnd(event: DragEndEvent): void {
     const { active, over } = event;
@@ -151,14 +163,15 @@ export function SortableDataTable<TData extends HasId>({
   return (
     <div className="w-full">
       {onButtonClick && (
-        <div className="flex items-center pb-4">
-          <Button variant="outline" className="mr-auto" onClick={onButtonClick}>
+        <div className="flex justify-end pb-4">
+          <Button onClick={onButtonClick}>
+            <IconPlus aria-hidden="true" />
             {buttonText ?? t("common.add")}
           </Button>
         </div>
       )}
 
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-lg border">
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -210,7 +223,7 @@ export function SortableDataTable<TData extends HasId>({
                 ) : (
                   <TableRow>
                     <TableCell
-                      className="text-center"
+                      className="text-muted-foreground h-24 text-center"
                       colSpan={columns.length + 1}
                     >
                       {t("common.table.no-results")}
@@ -224,10 +237,9 @@ export function SortableDataTable<TData extends HasId>({
       </div>
 
       {updated && onSaveButtonClick && (
-        <div className="flex items-center pt-4">
+        <div className="flex justify-end pt-4">
           <Button
             variant="default"
-            className="mr-auto"
             onClick={() => {
               onSaveButtonClick(items);
               setUpdate(false);

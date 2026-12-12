@@ -1,8 +1,6 @@
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { api, HydrateClient } from "~/trpc/server";
 import { parseRouteId } from "~/app/dashboard/teams/[id]/team-data";
-import { ChildrenHeader, SiteTitle } from "~/components/ui/site-header";
 import { TeamProcessesTable } from "~/app/dashboard/teams/[id]/(users)/processes/processes-table";
 
 export default async function TeamProcessesPage({
@@ -10,7 +8,7 @@ export default async function TeamProcessesPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [t, { id }] = await Promise.all([getTranslations(), params]);
+  const { id } = await params;
   const teamId = parseRouteId(id);
   if (teamId === null) {
     notFound();
@@ -24,14 +22,8 @@ export default async function TeamProcessesPage({
   });
 
   return (
-    <>
-      <ChildrenHeader>
-        <SiteTitle title={t("team.navigation.processes")} />
-      </ChildrenHeader>
-
-      <HydrateClient>
-        <TeamProcessesTable />
-      </HydrateClient>
-    </>
+    <HydrateClient>
+      <TeamProcessesTable />
+    </HydrateClient>
   );
 }

@@ -1,17 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { type ColumnDef } from "@tanstack/react-table";
-
+import { useTranslations } from "next-intl";
+import { IconListCheck, IconPlus } from "@tabler/icons-react";
 import { type Project } from "@prisma/client";
-import { DataTable } from "~/components/table/data-table";
-import { centeredColumn, centeredDataColumn } from "~/components/table/table";
-import { ProjectTaskCheck } from "~/components/instance/task-check";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
+import { ChecklistItem } from "~/components/instance/checklist-item";
+import { useProjectTaskCheck } from "~/components/instance/task-check";
 import CreateProjectTaskDialog from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/(dialogs)/create-project-task";
 import {
   Select,
@@ -20,14 +14,71 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { Button } from "~/components/ui/button";
+import { EmptyState } from "~/components/ui/empty-state";
+import { DetailSection } from "~/components/instance/detail";
 import { api, type RouterOutputs } from "~/trpc/react";
-import Spinner from "~/components/ui/spinner";
 import { showErrorToast, showToast } from "~/lib/utils";
-import { useTranslations } from "next-intl";
 
 type ProjectTaskRow = NonNullable<
   RouterOutputs["teamProjects"]["find"]
 >["ProjectTask"][number];
+type Members = RouterOutputs["teamMember"]["findAll"];
+
+function ProjectTask({
+  task,
+  members,
+  disabled,
+  onEditorChange,
+}: {
+  task: ProjectTaskRow;
+  members: Members | undefined;
+  disabled: boolean;
+  onEditorChange: (taskId: number, editorId: number) => void;
+}) {
+  const t = useTranslations();
+  const [checked, setChecked] = useProjectTaskCheck(task);
+  const editorName = task.editor
+    ? (task.editor.displayName ?? task.editor.userName)
+    : t("common.unknown");
+
+  return (
+    <ChecklistItem
+      title={task.task}
+      description={task.description}
+      checked={checked}
+      onCheckedChange={setChecked}
+      disabled={disabled}
+      aside={
+        task.status === "COMPLETED" || disabled ? (
+          <span className="text-muted-foreground mt-0.5 inline-block text-sm">
+            {editorName}
+          </span>
+        ) : (
+          <Select
+            defaultValue={task.editorId ? String(task.editorId) : undefined}
+            onValueChange={(value) => onEditorChange(task.id, Number(value))}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-44"
+              aria-label={t("team.common.editor")}
+            >
+              <SelectValue placeholder={t("team.common.editor")} />
+            </SelectTrigger>
+            <SelectContent>
+              {members?.map((member) => (
+                <SelectItem key={member.userId} value={String(member.userId)}>
+                  {member.user.displayName ?? member.user.userName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )
+      }
+    />
+  );
+}
 
 export default function ProjectTasksTable({
   project,
@@ -39,18 +90,12 @@ export default function ProjectTasksTable({
   const t = useTranslations();
   const utils = api.useUtils();
   const [showModal, setShowModal] = React.useState(false);
-  const { data, status } = api.teamMember.findAll.useQuery({
+  const { data: members } = api.teamMember.findAll.useQuery({
     id: project.teamId,
   });
 
   const { mutate: updateTaskEditor } =
     api.teamProjects.updateTaskEditor.useMutation({
-      onMutate: () => {
-        showToast(
-          t("team.update-editor.loading.title"),
-          t("team.update-editor.loading.message"),
-        );
-      },
       onSuccess: () => {
         showToast(
           t("team.update-editor.success.title"),
@@ -65,87 +110,46 @@ export default function ProjectTasksTable({
       },
     });
 
-  const columns = React.useMemo<ColumnDef<ProjectTaskRow>[]>(
-    () => [
-      {
-        accessorKey: "checked",
-        header: () => <div />,
-        cell: ({ row }) => {
-          return <ProjectTaskCheck task={row.original} />;
-        },
-      },
-      centeredDataColumn(t("team.common.task"), (value) => (
-        <Tooltip>
-          <TooltipTrigger>{value.task}</TooltipTrigger>
-          {value.description && (
-            <TooltipContent>
-              <p>{value.description}</p>
-            </TooltipContent>
-          )}
-        </Tooltip>
-      )),
-      {
-        accessorKey: "editorId",
-        header: () => (
-          <div className="text-center">{t("team.common.editor")}</div>
-        ),
-        cell: ({ row }) => {
-          if (row.original.status == "COMPLETED") {
-            const editor = row.original.editor;
-            if (!editor)
-              return <div className={"text-center"}>{t("common.unknown")}</div>;
-            return (
-              <div className={"text-center"}>
-                {editor.displayName ?? editor.userName}
-              </div>
-            );
-          }
+  const sorted = React.useMemo(
+    () => [...tasks].sort((a, b) => a.id - b.id),
+    [tasks],
+  );
+  const editable = project.status === "OPEN";
 
-          return (
-            <div className={"flex flex-row justify-center gap-2"}>
-              <Select
-                defaultValue={String(row.original.editorId)}
-                onValueChange={(value) => {
-                  updateTaskEditor({
-                    id: row.original.id,
-                    editorId: Number(value),
-                  });
-                }}
-              >
-                <SelectTrigger className="w-1/2">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {data?.map((value) => (
-                    <SelectItem key={value.userId} value={String(value.userId)}>
-                      {value.user.displayName ?? value.user.userName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          );
-        },
-      },
-      centeredColumn("updatedAt", t("team.common.editedAt"), (value) =>
-        value.toLocaleString(),
-      ),
-    ],
-    [t, data, updateTaskEditor],
+  const addButton = (
+    <Button variant="outline" size="sm" onClick={() => setShowModal(true)}>
+      <IconPlus aria-hidden="true" />
+      {t("team.project.addTask")}
+    </Button>
   );
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
-
   return (
-    <>
-      <DataTable
-        data={tasks}
-        columns={columns}
-        className={"mt-8"}
-        onButtonClick={() => setShowModal(true)}
-      />
+    <DetailSection
+      title={t("team.process.tasks")}
+      actions={editable && sorted.length > 0 ? addButton : undefined}
+    >
+      {sorted.length > 0 ? (
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {sorted.map((task) => (
+            <ProjectTask
+              key={task.id}
+              task={task}
+              members={members}
+              disabled={!editable}
+              onEditorChange={(id, editorId) =>
+                updateTaskEditor({ id, editorId })
+              }
+            />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={<IconListCheck />}
+          title={t("team.project.empty.title")}
+          description={t("team.project.empty.description")}
+          action={editable ? addButton : undefined}
+        />
+      )}
 
       {showModal && (
         <CreateProjectTaskDialog
@@ -157,6 +161,6 @@ export default function ProjectTasksTable({
           }}
         />
       )}
-    </>
+    </DetailSection>
   );
 }

@@ -14,10 +14,8 @@
   "creator": "Creator",
   "createdAt": "Created on",
   "unknown": "Unknown",
-  "show-finished": "Show finished",
   "error": "Error",
   "save": "Save",
-  "progress": "Progress",
   "roles": {
     "owner": "Owner",
     "administrator": "Administrator",
@@ -67,5 +65,9 @@
     "description": "This change cannot be undone."
   },
   "loading": "Loading…",
-  "logging-out": "Logging out…"
+  "logging-out": "Logging out…",
+  "fieldTypes": {
+    "text": "Text",
+    "number": "Number"
+  }
 }

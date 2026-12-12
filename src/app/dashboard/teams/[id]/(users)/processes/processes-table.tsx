@@ -2,24 +2,33 @@
 
 import * as React from "react";
 import { useEffect } from "react";
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { IconChecklist, IconPlus } from "@tabler/icons-react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
-import { Switch } from "~/components/ui/switch";
-import { Label } from "~/components/ui/label";
 import CreateTaskByTemplateDialog from "~/app/dashboard/teams/[id]/(users)/processes/(dialogs)/create-task";
 import Spinner from "~/components/ui/spinner";
-import { TaskCardComponent } from "~/components/cards/task-card";
+import {
+  ProcessRow,
+  processCreator,
+  processTitle,
+} from "~/components/cards/process-row";
 import { useTeam } from "~/context/TeamProvider";
-import { useTranslations } from "next-intl";
-import { Input } from "~/components/ui/input";
+import { PageHeader } from "~/components/ui/site-header";
+import { EmptyState } from "~/components/ui/empty-state";
+import {
+  ListSkeleton,
+  ListToolbar,
+  type ListScope,
+  matchesQuery,
+} from "~/components/list-toolbar";
 
 export function TeamProcessesTable() {
   const t = useTranslations();
   const team = useTeam();
   const [showModal, setShowModal] = React.useState(false);
-  const [showComplete, setShowComplete] = React.useState(false);
+  const [scope, setScope] = React.useState<ListScope>("open");
   const [filter, setFilter] = React.useState("");
 
   const router = useRouter();
@@ -29,7 +38,7 @@ export function TeamProcessesTable() {
       {
         limit: 50,
         teamId: team.team.id,
-        completed: showComplete,
+        completed: scope === "all",
       },
       {
         getNextPageParam: (lastPage) => lastPage.nextCursor,
@@ -54,53 +63,62 @@ export function TeamProcessesTable() {
     return () => observer.disconnect();
   }, [status, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
+  const processes = (
+    data?.pages.flatMap((page) => page.instances) ?? []
+  ).filter((process) =>
+    matchesQuery(
+      filter,
+      processTitle(process)?.value,
+      process.template.name,
+      processCreator(process),
+    ),
+  );
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
-
-  const tasks = data?.pages.flatMap((page) => page.instances) ?? [];
+  const createButton = (
+    <Button onClick={() => setShowModal(true)}>
+      <IconPlus aria-hidden="true" />
+      {t("team.processes.new")}
+    </Button>
+  );
 
   return (
-    <div className={"w-full"}>
-      <div className="flex items-center pb-4">
-        <Button
-          variant="outline"
-          className="mr-auto"
-          onClick={() => setShowModal(true)}
-        >
-          {t("common.create")}
-        </Button>
+    <div className="w-full">
+      <PageHeader
+        title={t("team.navigation.processes")}
+        description={t("team.processes.description")}
+        actions={createButton}
+      />
 
-        <div className="flex items-center p-4">
-          <Input
-            className="max-w-md"
-            placeholder={t("team.filter.process")}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </div>
+      <ListToolbar
+        search={filter}
+        onSearchChange={setFilter}
+        searchPlaceholder={t("team.filter.process")}
+        scope={scope}
+        onScopeChange={setScope}
+      />
 
-        <div className="flex items-center space-x-2">
-          <Switch
-            checked={showComplete}
-            onCheckedChange={setShowComplete}
-            id="completed"
-          />
-          <Label htmlFor="completed">{t("common.show-finished")}</Label>
-        </div>
-      </div>
-
-      {tasks && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {tasks.map((task) => (
-            <TaskCardComponent key={task.id} task={task} filter={filter} />
+      {status !== "success" ? (
+        <ListSkeleton />
+      ) : processes.length > 0 ? (
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {processes.map((process) => (
+            <ProcessRow key={process.id} process={process} />
           ))}
-        </div>
+        </ul>
+      ) : filter.trim() ? (
+        <EmptyState
+          title={t("components.list.noMatches.title")}
+          description={t("components.list.noMatches.description", {
+            query: filter.trim(),
+          })}
+        />
+      ) : (
+        <EmptyState
+          icon={<IconChecklist />}
+          title={t("team.processes.empty.title")}
+          description={t("team.processes.empty.description")}
+          action={createButton}
+        />
       )}
 
       <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
