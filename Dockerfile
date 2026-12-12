@@ -1,14 +1,21 @@
 # syntax=docker/dockerfile:1
 
+# Node and Alpine versions must match: the runtime image copies the Node
+# binary out of the official node:*-alpine image into a plain Alpine image
+# (no npm, npx, yarn or corepack in the final image).
 ARG NODE_VERSION=22
+ARG ALPINE_VERSION=3.23
 
 # ---------------------------------------------------------------------------
-# base: shared runtime packages (OpenSSL is required by the Prisma engines)
+# node: official Node image, used for building and as source of the binary
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION}-slim AS base
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS node
+
+# ---------------------------------------------------------------------------
+# base: build base (OpenSSL is required to detect/load the Prisma engines)
+# ---------------------------------------------------------------------------
+FROM node AS base
+RUN apk add --no-cache openssl
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
   CHECKPOINT_DISABLE=1 \
@@ -18,13 +25,13 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 # deps: install all dependencies (incl. dev) for the build
 # ---------------------------------------------------------------------------
 FROM base AS deps
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ \
-  && rm -rf /var/lib/apt/lists/*
+# Fallback toolchain for native modules without a prebuilt musl binary.
+RUN apk add --no-cache python3 make g++
 COPY package.json package-lock.json ./
 # `postinstall` runs `prisma generate`, which needs the schema.
 COPY prisma/schema.prisma ./prisma/schema.prisma
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --no-audit --no-fund
 
 # ---------------------------------------------------------------------------
 # builder: build the Next.js standalone server and the seed script
@@ -35,7 +42,7 @@ COPY . .
 ENV SKIP_ENV_VALIDATION=1
 # The seed is bundled to plain JS (no tsx at runtime). Native modules stay
 # external (e.g. @node-rs/argon2); the @node-rs directory is created so the
-# COPY in the runner also works while no such module is installed.
+# COPY in the app stage also works while no such module is installed.
 RUN npm run build \
   && npm run db:seed:build \
   && mkdir -p node_modules/@node-rs
@@ -47,26 +54,24 @@ RUN npm run build \
 FROM base AS prisma-cli
 WORKDIR /opt/prisma-cli
 COPY package-lock.json /tmp/package-lock.json
-RUN PRISMA_VERSION="$(node -p "require('/tmp/package-lock.json').packages['node_modules/prisma'].version")" \
+RUN --mount=type=cache,target=/root/.npm \
+  PRISMA_VERSION="$(node -p "require('/tmp/package-lock.json').packages['node_modules/prisma'].version")" \
   && echo '{"name":"tasca-prisma-cli","private":true}' > package.json \
-  && npm install --omit=dev --no-audit --no-fund "prisma@${PRISMA_VERSION}" \
-  && npm cache clean --force \
+  && npm install --omit=dev --no-audit --no-fund --no-package-lock "prisma@${PRISMA_VERSION}" \
+  && find . \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.md' \) -type f -delete \
   && rm /tmp/package-lock.json
 
 # ---------------------------------------------------------------------------
-# runner: only the standalone output, static assets, Prisma schema/migrations,
-# the Prisma CLI and the compiled seed
+# app: assemble everything that ends up in /app in one directory, so files
+# are not duplicated across layers (the standalone output already contains
+# parts of node_modules) and unused files can be pruned
 # ---------------------------------------------------------------------------
-FROM base AS runner
-ENV NODE_ENV=production \
-  PORT=3000 \
-  HOSTNAME=0.0.0.0
+FROM base AS app
+WORKDIR /out
 
-COPY --from=prisma-cli /opt/prisma-cli /opt/prisma-cli
-
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
-COPY --from=builder --chown=node:node /app/.next/standalone ./
-COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
 # Prisma client + query engine (also used by the seed and the entrypoint)
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
@@ -76,8 +81,40 @@ COPY --from=builder /app/node_modules/@node-rs ./node_modules/@node-rs
 COPY --from=builder /app/prisma/schema.prisma ./prisma/schema.prisma
 COPY --from=builder /app/prisma/migrations ./prisma/migrations
 COPY --from=builder /app/dist/seed.mjs ./dist/seed.mjs
+COPY --chmod=0755 docker-entrypoint.sh ./docker-entrypoint.sh
 
-COPY --chmod=0755 docker-entrypoint.sh /app/docker-entrypoint.sh
+# Prune what is never loaded at runtime:
+# - sharp/libvips: only used by the Next.js image optimizer, which is
+#   disabled (`images.unoptimized` in next.config.js)
+# - Prisma runtimes for edge/wasm/react-native and their WASM engines (the
+#   Node library engine in node_modules/.prisma/client is used instead)
+# - source maps and type declarations
+RUN rm -rf node_modules/sharp node_modules/@img \
+  && cd node_modules/@prisma/client/runtime \
+  && rm -f edge*.js wasm*.js react-native.js query_engine_bg.* query_compiler_bg.* \
+  && cd /out \
+  && find . \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.wasm' \) -type f -delete
+
+# ---------------------------------------------------------------------------
+# runner: plain Alpine + the Node binary, the Prisma CLI and the app
+# ---------------------------------------------------------------------------
+FROM alpine:${ALPINE_VERSION} AS runner
+RUN apk add --no-cache libstdc++ openssl \
+  && addgroup -g 1000 node \
+  && adduser -u 1000 -G node -s /bin/sh -D node
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+
+WORKDIR /app
+ENV NODE_ENV=production \
+  PORT=3000 \
+  HOSTNAME=0.0.0.0 \
+  NEXT_TELEMETRY_DISABLED=1 \
+  CHECKPOINT_DISABLE=1 \
+  PRISMA_HIDE_UPDATE_MESSAGE=1
+
+COPY --from=prisma-cli /opt/prisma-cli /opt/prisma-cli
+COPY --from=app --chown=node:node /out ./
 
 USER node
 

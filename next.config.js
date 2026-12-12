@@ -41,6 +41,8 @@ const config = {
   reactStrictMode: true,
   output: "standalone",
   poweredByHeader: false,
+  // next/image is not used; this keeps sharp/libvips out of the Docker image.
+  images: { unoptimized: true },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
