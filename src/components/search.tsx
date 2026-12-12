@@ -148,9 +148,9 @@ export default function SearchDropdown<TData extends Item>({
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-sm">
-      <div className="grid w-full grid-cols-4 items-center gap-4">
-        <Label id={labelId} htmlFor={inputId} className="text-right">
+    <div className="relative w-full">
+      <div className="grid w-full gap-1.5">
+        <Label id={labelId} htmlFor={inputId}>
           {label}
         </Label>
         <Input
@@ -177,7 +177,6 @@ export default function SearchDropdown<TData extends Item>({
             inputProps?.onBlur?.(e);
           }}
           onKeyDown={handleKeyDown}
-          className="col-span-3"
         />
       </div>
 
