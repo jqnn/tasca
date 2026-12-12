@@ -1,7 +1,7 @@
 import * as process from "node:process";
 
 import { PrismaClient } from "@prisma/client";
-import { sha256 } from "js-sha256";
+import { hash } from "@node-rs/argon2";
 
 const prisma = new PrismaClient();
 
@@ -31,7 +31,7 @@ async function createDemoUser(localAuthMethodId: number) {
     console.log("[SEED] Updating demo password.");
     await prisma.user.update({
       where: { userName: "demo" },
-      data: { password: hashPassword(demoPassword) },
+      data: { password: await hashPassword(demoPassword) },
     });
     console.log("[SEED] Updated demo password.");
 
@@ -46,7 +46,7 @@ async function createDemoUser(localAuthMethodId: number) {
     return;
   }
 
-  const hashedPassword = hashPassword(demoPassword);
+  const hashedPassword = await hashPassword(demoPassword);
   await prisma.user.create({
     data: {
       userName: "demo",
@@ -104,7 +104,7 @@ async function createAdminUser(localAuthMethodId: number) {
     console.log("[SEED] Updating admin password.");
     await prisma.user.update({
       where: { userName: "admin" },
-      data: { password: hashPassword(adminPassword) },
+      data: { password: await hashPassword(adminPassword) },
     });
     console.log("[SEED] Updated admin password.");
     return;
@@ -118,7 +118,7 @@ async function createAdminUser(localAuthMethodId: number) {
     return;
   }
 
-  const hashedPassword = hashPassword(adminPassword);
+  const hashedPassword = await hashPassword(adminPassword);
   await prisma.user.create({
     data: {
       userName: "admin",
@@ -131,8 +131,17 @@ async function createAdminUser(localAuthMethodId: number) {
   console.log("[SEED] Created default admin account.");
 }
 
-function hashPassword(password: string) {
-  return sha256(password);
+// Keep in sync with src/server/auth/argon2-options.ts. Not imported from
+// there because the Docker runner image does not ship src/.
+const ARGON2_OPTIONS = {
+  memoryCost: 19456,
+  timeCost: 2,
+  parallelism: 1,
+  outputLen: 32,
+};
+
+async function hashPassword(password: string) {
+  return hash(password, ARGON2_OPTIONS);
 }
 
 main()

@@ -1,30 +1,13 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
-import { Button } from "~/components/ui/button";
-import type { FormEvent } from "react";
 import * as React from "react";
-import { type Template } from "@prisma/client";
-import { api } from "~/trpc/react";
-import { showErrorToast } from "~/lib/utils";
-import { useSession } from "next-auth/react";
-import DialogInput from "~/components/dialogs/dialog-input";
-import { useTeam } from "~/context/TeamProvider";
-import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Label } from "~/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { notFound } from "next/navigation";
+import type { Template } from "@prisma/client";
+import { api } from "~/trpc/react";
+import { useTeam } from "~/context/TeamProvider";
+import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
+import { TextField } from "~/components/forms/text-field";
+import { SelectField } from "~/components/forms/select-field";
+import { createTemplateFormSchema } from "~/components/forms/schemas";
 
 export default function CreateTemplateDialog({
   open,
@@ -36,42 +19,7 @@ export default function CreateTemplateDialog({
   onCreate?: (template: Template) => void | null;
 }) {
   const t = useTranslations();
-
-  const handleConfirm = (e: FormEvent) => {
-    e.preventDefault();
-
-    createMutation.mutate(
-      {
-        teamId: team.team.id,
-        name: name,
-        description: description,
-        userId: session?.user?.id ?? "0",
-        signature: signature,
-      },
-      {
-        onSuccess: (data) => {
-          if (!onCreate) {
-            window.location.reload();
-            return;
-          }
-
-          onCreate(data);
-          setOpen(false);
-        },
-        onError: () => {
-          showErrorToast(t);
-        },
-      },
-    );
-  };
-
   const team = useTeam();
-  const [name, setName] = React.useState<string>("");
-  const [description, setDescription] = React.useState<string | null>(null);
-  const [signature, setSignature] = React.useState<boolean>(false);
-  const { data: session } = useSession();
-  if (session == null) return;
-
   const createMutation = api.template.create.useMutation();
 
   if (!team) {
@@ -79,55 +27,50 @@ export default function CreateTemplateDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Hinzufügen</DialogTitle>
-          <DialogDescription>Erstelle eine neue Vorlage.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleConfirm}>
-          <div className="grid w-full gap-4 py-4">
-            <DialogInput
-              id={"name"}
-              label={"Name"}
-              required={true}
-              setValue={setName}
-            />
-
-            <DialogInput
-              id={"description"}
-              label={"Beschreibung"}
-              setValue={setDescription}
-            />
-
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="role" className="text-right">
-                Unterschrift
-              </Label>
-              <div className={"col-span-3"}>
-                <Select
-                  required={true}
-                  onValueChange={(value) => setSignature(value == "true")}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Wird eine Unterschrift benötigt?" />
-                  </SelectTrigger>
-                  <SelectContent id={"role"}>
-                    <SelectItem value={"true"}>Ja</SelectItem>
-                    <SelectItem value={"false"}>Nein</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button type="submit" disabled={createMutation.isPending}>
-              Erstellen
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      setOpen={setOpen}
+      title={t("forms.template.title")}
+      description={t("forms.template.description")}
+      submitLabel={t("common.create")}
+      schema={createTemplateFormSchema}
+      defaultValues={{ name: "", description: "" }}
+      onSubmit={async (values) => {
+        const template = await createMutation.mutateAsync({
+          ...values,
+          teamId: team.team.id,
+        });
+        completeCreate(template, setOpen, onCreate);
+      }}
+    >
+      {({ control }) => (
+        <>
+          <TextField
+            control={control}
+            name="name"
+            label={t("common.name")}
+            required
+            maxLength={100}
+          />
+          <TextField
+            control={control}
+            name="description"
+            label={t("common.description")}
+            maxLength={1000}
+          />
+          <SelectField
+            control={control}
+            name="signature"
+            label={t("forms.template.signature")}
+            placeholder={t("forms.template.signaturePlaceholder")}
+            required
+            options={[
+              { value: "true", label: t("forms.yes") },
+              { value: "false", label: t("forms.no") },
+            ]}
+          />
+        </>
+      )}
+    </FormDialog>
   );
 }

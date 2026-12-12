@@ -55,15 +55,17 @@
   "mutation": {
     "loading": {
       "title": "Lädt...",
-      "description": "Das Element wird bearbeitet..."
+      "message": "Das Element wird bearbeitet..."
     },
     "success": {
       "title": "Erfolgreich",
-      "description": "Das Element wurde erfolgreich bearbeitet."
+      "message": "Das Element wurde erfolgreich bearbeitet."
     }
   },
   "dialog": {
     "title": "Bist du dir sicher?",
     "description": "Diese Änderung kann nicht rückgängig gemacht werden."
-  }
+  },
+  "loading": "Wird geladen…",
+  "logging-out": "Abmeldung läuft…"
 }

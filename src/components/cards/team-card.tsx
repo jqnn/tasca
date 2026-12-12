@@ -2,64 +2,51 @@
 
 import React from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   Card,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import type { Role, TeamRole } from "@prisma/client";
+import type { TeamListItem } from "~/types/api";
 
 interface PageProps {
-  team: {
-    TeamMember: {
-      joinedAt: Date;
-      role: TeamRole;
-      teamId: number;
-      userId: number;
-    }[];
-    createdBy: {
-      authMethodId: number;
-      createdAt: Date;
-      displayName: string | null;
-      id: number;
-      password: string | null;
-      role: Role;
-      userName: string;
-    } | null;
-  } & {
-    createdAt: Date;
-    createdById: number | null;
-    description: string | null;
-    id: number;
-    name: string;
-    personal: boolean;
-  };
+  team: TeamListItem;
 }
 
 export function TeamCardComponent({ team }: PageProps) {
-  const title = team.personal
-    ? team.createdBy
-      ? (team.createdBy.displayName ?? team.createdBy.userName)
-      : "Unbekannt"
-    : team.name;
+  const t = useTranslations();
+  const ownerName = team.createdBy
+    ? (team.createdBy.displayName ?? team.createdBy.userName)
+    : null;
+
+  const title = team.personal ? (ownerName ?? t("common.unknown")) : team.name;
 
   const description = team.personal ? (
     <>
-      <p>persönliches Projekt</p>
-      <p>Aufgaben - 0</p>
+      <p>{t("team.personal")}</p>
+      <p>{t("components.teamCard.tasks", { count: 0 })}</p>
     </>
   ) : (
     <>
       {team.description ? (
-        <p>Beschreibung - {team.description}</p>
+        <p>
+          {t("components.teamCard.description", {
+            description: team.description,
+          })}
+        </p>
       ) : (
-        <p>Mitglieder - {team.TeamMember.length}</p>
+        <p>
+          {t("components.teamCard.members", {
+            count: team.TeamMember.length,
+          })}
+        </p>
       )}
       <p>
-        Besitzer -&nbsp;
-        {team.createdBy &&
-          (team.createdBy.displayName ?? team.createdBy.userName)}
+        {t("components.teamCard.owner", {
+          owner: ownerName ?? t("common.unknown"),
+        })}
       </p>
     </>
   );
@@ -68,7 +55,9 @@ export function TeamCardComponent({ team }: PageProps) {
     <Link key={team.id} href={`/dashboard/teams/${team.id}/processes`}>
       <Card>
         <CardHeader>
-          <CardTitle>{title}</CardTitle>
+          <CardTitle>
+            <h2>{title}</h2>
+          </CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
       </Card>

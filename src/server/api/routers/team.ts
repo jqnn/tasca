@@ -1,68 +1,69 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
+import {
+  assertTeamRole,
+  createTRPCRouter,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
+import { TRPCError } from "@trpc/server";
+import { createTeamInput, idInput } from "~/lib/validators";
 
 export const teamRouter = createTRPCRouter({
-  findAll: publicProcedure
-    .input(z.object({ id: z.string() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.teamMember.findMany({
-        where: { userId: Number(input.id) },
-        include: {
-          team: {
-            include: {
-              createdBy: true,
-              TeamMember: true,
-            },
+  findAll: protectedProcedure.query(async ({ ctx }) => {
+    return ctx.db.teamMember.findMany({
+      where: { userId: ctx.user.id },
+      include: {
+        team: {
+          include: {
+            createdBy: { select: publicUserSelect },
+            TeamMember: true,
           },
         },
-      });
-    }),
+      },
+    });
+  }),
 
-  find: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.team.findUnique({
-        where: { id: input.id },
-        include: {
-          createdBy: true,
-          TeamMember: true,
-        },
-      });
-    }),
+  find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    await assertTeamRole(ctx, input.id);
+    return ctx.db.team.findUnique({
+      where: { id: input.id },
+      include: {
+        createdBy: { select: publicUserSelect },
+        TeamMember: true,
+      },
+    });
+  }),
 
-  create: publicProcedure
-    .input(
-      z.object({
-        name: z.string(),
-        description: z.string().nullable(),
-        userId: z.string(),
-      }),
-    )
+  create: protectedProcedure
+    .input(createTeamInput)
     .mutation(async ({ ctx, input }) => {
-      const project = await ctx.db.team.create({
-        data: {
-          name: input.name,
-          description: input.description,
-          createdById: Number(input.userId),
-        },
-      });
+      if (ctx.user.role === "USER") {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
 
-      if (!project) return null;
-      const user = await ctx.db.teamMember.create({
-        data: {
-          userId: project.createdById ?? 0,
-          teamId: project.id,
-          role: "OWNER",
-        },
-      });
+      const createdById = ctx.user.id;
+      return ctx.db.$transaction(async (tx) => {
+        const team = await tx.team.create({
+          data: {
+            name: input.name,
+            description: input.description,
+            createdById,
+          },
+        });
 
-      if (!user) return null;
-      return project;
+        await tx.teamMember.create({
+          data: {
+            userId: createdById,
+            teamId: team.id,
+            role: "OWNER",
+          },
+        });
+
+        return team;
+      });
     }),
 
-  delete: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      return ctx.db.team.delete({ where: { id: input.id } });
-    }),
+  delete: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    await assertTeamRole(ctx, input.id, "OWNER");
+    return ctx.db.team.delete({ where: { id: input.id } });
+  }),
 });

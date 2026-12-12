@@ -32,11 +32,68 @@ npm install
 
 Create a `.env` file in the project root and add the following variables:
 
-| **Variable**      | **Required** | Description                                            | Example                                      |
-|-------------------|:------------:|--------------------------------------------------------|----------------------------------------------|
-| `AUTH_SECRET`     |      ✅      | Key for encrypting session tokens                      | `super_secure_token`                         |
-| `DATABASE_URL`    |      ✅      | URL to connect to the database                         | `mysql://user:password@host:port/database`   |
-| `ADMIN_PASSWORD`  |      ❌      | Password for the admin account. Set on every restart.  | `super_secure_admin_password`                |
+| **Variable**       | **Required** | Description                                                                                                  | Example                                    |
+|--------------------|:------------:|--------------------------------------------------------------------------------------------------------------|--------------------------------------------|
+| `AUTH_SECRET`      |      ✅      | Key for encrypting session tokens. Generate with `openssl rand -base64 32`.                                   | `kq7…` (random, 32+ bytes)                 |
+| `DATABASE_URL`     |      ✅      | URL to connect to the database (URL-encode special characters in the password).                              | `mysql://user:password@host:port/database` |
+| `AUTH_URL`         |      ❌      | Public base URL of tasca. Recommended in production. `NEXTAUTH_URL` is accepted as a legacy alias.            | `https://tasca.example.com`                |
+| `AUTH_TRUST_HOST`  |      ❌      | Trust `X-Forwarded-*` headers of a reverse proxy.                                                             | `true`                                     |
+| `ADMIN_PASSWORD`   |      ❌      | Password of the `admin` account. Required to create it on first start; if set, it is reset on every start.   | `super_secure_admin_password`              |
+| `DEMO`             |      ❌      | Demo mode. ⚠️ `true` **deletes all users, teams and auth methods on every start** – public demo only!         | `false`                                    |
+| `DEMO_PASSWORD`    |      ❌      | Password of the `demo` account (only with `DEMO=true`).                                                       | `demo1234`                                 |
+| `MARIADB_PASSWORD` |  ✅ (Compose) | Only for `docker-compose.yml`: password of the MariaDB user; `DATABASE_URL` is built from it.               | output of `openssl rand -hex 24`           |
+
+#### 🗄️ Database schema & migrations
+
+The schema is managed with **Prisma Migrate** (`prisma/migrations`).
+
+| Command              | Purpose                                                                                       |
+|----------------------|-----------------------------------------------------------------------------------------------|
+| `npm run db:migrate` | Apply pending migrations (`prisma migrate deploy`). Safe for production.                       |
+| `npm run db:generate`| Create a new migration after changing `prisma/schema.prisma` (`prisma migrate dev`). Dev only. |
+| `npm run db:push`    | Sync the schema without a migration (`prisma db push`). **Development only** – never use it on a production database. |
+| `npm run db:seed`    | Create the local auth method and the `admin`/`demo` accounts.                                  |
+
+#### 🐳 Docker
+
+```bash
+cp .env.example .env   # set AUTH_SECRET, MARIADB_PASSWORD, ADMIN_PASSWORD (and AUTH_URL)
+docker compose up -d
+```
+
+On every start the container applies pending migrations (`prisma migrate deploy`, never drops data), runs the seed and then starts `node server.js`. Set `SKIP_MIGRATIONS=true` or `SKIP_SEED=true` to skip one of these steps.
+
+> **Reverse proxy:** tasca limits failed logins per user name and client IP. The client IP is read from `X-Forwarded-For` / `X-Real-IP`, so run tasca behind a reverse proxy that overwrites these headers; otherwise clients can spoof them and bypass the limit. The limit is kept in memory per instance.
+
+#### ⬆️ Upgrading an existing installation
+
+Older tasca images created the schema with `prisma db push --accept-data-loss` on every start. The current image uses migrations instead:
+
+1. **Back up the database** (e.g. `docker exec mariadb mariadb-dump -u tasca -p tasca > tasca.sql`).
+2. Update `.env`/`docker-compose.yml`: the compose file no longer contains default secrets, so `AUTH_SECRET` and `MARIADB_PASSWORD` must be set in `.env`. Keep `MARIADB_PASSWORD` equal to the password your existing database volume was initialised with (the old default was `passwort` – change it afterwards with `ALTER USER`).
+3. Check for duplicate rows, which would block the new unique constraints:
+
+   ```sql
+   SELECT instanceId, fieldId, COUNT(*) AS n FROM InstanceField GROUP BY instanceId, fieldId HAVING n > 1;
+   SELECT instanceId, taskId,  COUNT(*) AS n FROM InstanceTask  GROUP BY instanceId, taskId  HAVING n > 1;
+   ```
+
+   If rows are returned, review them and keep one row per pair, e.g. the newest one:
+
+   ```sql
+   DELETE a FROM InstanceField a JOIN InstanceField b ON a.instanceId = b.instanceId AND a.fieldId = b.fieldId AND a.id < b.id;
+   DELETE a FROM InstanceTask  a JOIN InstanceTask  b ON a.instanceId = b.instanceId AND a.taskId  = b.taskId  AND a.id < b.id;
+   ```
+
+4. Pull and start the new image. On the first start the entrypoint detects a database without migration history, marks the baseline migration as applied once (`prisma migrate resolve --applied 0_init`) and then runs `prisma migrate deploy`.
+
+Troubleshooting:
+
+- **Migration `…_updated_at_and_constraints` failed with "Subquery returns more than 1 row"** – duplicates exist (step 3). Nothing was changed. Remove the duplicates, then run
+  `docker compose run --rm --entrypoint "" web node /opt/prisma-cli/node_modules/prisma/build/index.js migrate resolve --rolled-back 20261211000000_updated_at_and_constraints --schema prisma/schema.prisma`
+  and start the container again.
+- **"The database has no migration history and does not match the baseline schema"** – the database was created by a very old tasca version. Start the last image without migrations once so it syncs the schema, then upgrade again.
+- Outside Docker, run the same steps manually: `npx prisma migrate resolve --applied 0_init` (only once, only for databases created with `db push`), then `npm run db:migrate`.
 
 ---
 
@@ -90,11 +147,68 @@ npm install
 
 Erstelle eine `.env`-Datei im Projektverzeichnis und füge folgende Variablen hinzu:
 
-| **Variable**      | **Erforderlich** | Beschreibung                                                        | Beispiel                                      |
-|-------------------|:----------------:|----------------------------------------------------------------------|----------------------------------------------|
-| `AUTH_SECRET`     |        ✅        | Schlüssel zur Verschlüsselung von Sitzungstokens                     | `super_sicherer_token`                        |
-| `DATABASE_URL`    |        ✅        | URL zur Verbindung mit der Datenbank                                 | `mysql://benutzer:passwort@host:port/dbname` |
-| `ADMIN_PASSWORD`  |        ❌        | Passwort für das Admin-Konto. Wird bei jedem Neustart gesetzt.       | `super_sicheres_admin_passwort`              |
+| **Variable**       | **Erforderlich** | Beschreibung                                                                                                        | Beispiel                                     |
+|--------------------|:----------------:|---------------------------------------------------------------------------------------------------------------------|----------------------------------------------|
+| `AUTH_SECRET`      |        ✅        | Schlüssel zur Verschlüsselung von Sitzungstokens. Erzeugen mit `openssl rand -base64 32`.                            | `kq7…` (zufällig, 32+ Bytes)                 |
+| `DATABASE_URL`     |        ✅        | URL zur Verbindung mit der Datenbank (Sonderzeichen im Passwort URL-kodieren).                                      | `mysql://benutzer:passwort@host:port/dbname` |
+| `AUTH_URL`         |        ❌        | Öffentliche Basis-URL von tasca. Für Produktion empfohlen. `NEXTAUTH_URL` wird als Alias akzeptiert.                 | `https://tasca.example.com`                  |
+| `AUTH_TRUST_HOST`  |        ❌        | `X-Forwarded-*`-Headern eines Reverse Proxys vertrauen.                                                              | `true`                                       |
+| `ADMIN_PASSWORD`   |        ❌        | Passwort für das `admin`-Konto. Zum Anlegen beim ersten Start nötig; wenn gesetzt, wird es bei jedem Start gesetzt. | `super_sicheres_admin_passwort`              |
+| `DEMO`             |        ❌        | Demo-Modus. ⚠️ `true` **löscht bei jedem Start alle Benutzer, Teams und Anmeldemethoden** – nur für öffentliche Demos! | `false`                                    |
+| `DEMO_PASSWORD`    |        ❌        | Passwort für das `demo`-Konto (nur mit `DEMO=true`).                                                                 | `demo1234`                                   |
+| `MARIADB_PASSWORD` |   ✅ (Compose)   | Nur für `docker-compose.yml`: Passwort des MariaDB-Benutzers; daraus wird `DATABASE_URL` gebaut.                     | Ausgabe von `openssl rand -hex 24`           |
+
+#### 🗄️ Datenbankschema & Migrationen
+
+Das Schema wird mit **Prisma Migrate** verwaltet (`prisma/migrations`).
+
+| Befehl               | Zweck                                                                                                      |
+|----------------------|------------------------------------------------------------------------------------------------------------|
+| `npm run db:migrate` | Ausstehende Migrationen anwenden (`prisma migrate deploy`). Für Produktion geeignet.                        |
+| `npm run db:generate`| Neue Migration nach Änderungen an `prisma/schema.prisma` erstellen (`prisma migrate dev`). Nur Entwicklung. |
+| `npm run db:push`    | Schema ohne Migration synchronisieren (`prisma db push`). **Nur für die Entwicklung** – nie auf einer Produktivdatenbank verwenden. |
+| `npm run db:seed`    | Lokale Anmeldemethode sowie `admin`-/`demo`-Konto anlegen.                                                  |
+
+#### 🐳 Docker
+
+```bash
+cp .env.example .env   # AUTH_SECRET, MARIADB_PASSWORD, ADMIN_PASSWORD (und AUTH_URL) setzen
+docker compose up -d
+```
+
+Bei jedem Start wendet der Container ausstehende Migrationen an (`prisma migrate deploy`, löscht nie Daten), führt den Seed aus und startet dann `node server.js`. Mit `SKIP_MIGRATIONS=true` bzw. `SKIP_SEED=true` lässt sich ein Schritt überspringen.
+
+> **Reverse Proxy:** tasca begrenzt fehlgeschlagene Logins pro Benutzername und Client-IP. Die IP wird aus `X-Forwarded-For` / `X-Real-IP` gelesen – tasca daher hinter einem Reverse Proxy betreiben, der diese Header überschreibt, sonst können Clients sie fälschen und das Limit umgehen. Das Limit wird pro Instanz im Speicher gehalten.
+
+#### ⬆️ Bestehende Installation aktualisieren
+
+Ältere tasca-Images haben das Schema bei jedem Start mit `prisma db push --accept-data-loss` erzeugt. Das aktuelle Image verwendet stattdessen Migrationen:
+
+1. **Datenbank sichern** (z. B. `docker exec mariadb mariadb-dump -u tasca -p tasca > tasca.sql`).
+2. `.env`/`docker-compose.yml` anpassen: Die Compose-Datei enthält keine Standard-Secrets mehr, `AUTH_SECRET` und `MARIADB_PASSWORD` müssen in `.env` gesetzt werden. `MARIADB_PASSWORD` muss dem Passwort entsprechen, mit dem das bestehende Datenbank-Volume initialisiert wurde (bisheriger Standard: `passwort` – danach per `ALTER USER` ändern).
+3. Auf doppelte Einträge prüfen, die die neuen Unique-Constraints blockieren würden:
+
+   ```sql
+   SELECT instanceId, fieldId, COUNT(*) AS n FROM InstanceField GROUP BY instanceId, fieldId HAVING n > 1;
+   SELECT instanceId, taskId,  COUNT(*) AS n FROM InstanceTask  GROUP BY instanceId, taskId  HAVING n > 1;
+   ```
+
+   Falls Zeilen zurückkommen, diese prüfen und pro Paar nur eine Zeile behalten, z. B. die neueste:
+
+   ```sql
+   DELETE a FROM InstanceField a JOIN InstanceField b ON a.instanceId = b.instanceId AND a.fieldId = b.fieldId AND a.id < b.id;
+   DELETE a FROM InstanceTask  a JOIN InstanceTask  b ON a.instanceId = b.instanceId AND a.taskId  = b.taskId  AND a.id < b.id;
+   ```
+
+4. Neues Image ziehen und starten. Beim ersten Start erkennt der Entrypoint eine Datenbank ohne Migrationshistorie, markiert die Basis-Migration einmalig als angewendet (`prisma migrate resolve --applied 0_init`) und führt anschließend `prisma migrate deploy` aus.
+
+Fehlerbehebung:
+
+- **Migration `…_updated_at_and_constraints` schlägt mit „Subquery returns more than 1 row“ fehl** – es gibt Duplikate (Schritt 3). Es wurde nichts verändert. Duplikate entfernen, dann
+  `docker compose run --rm --entrypoint "" web node /opt/prisma-cli/node_modules/prisma/build/index.js migrate resolve --rolled-back 20261211000000_updated_at_and_constraints --schema prisma/schema.prisma`
+  ausführen und den Container neu starten.
+- **„The database has no migration history and does not match the baseline schema“** – die Datenbank stammt von einer sehr alten tasca-Version. Einmal das letzte Image ohne Migrationen starten, damit es das Schema synchronisiert, danach erneut aktualisieren.
+- Ohne Docker dieselben Schritte manuell ausführen: `npx prisma migrate resolve --applied 0_init` (nur einmal und nur bei mit `db push` erstellten Datenbanken), danach `npm run db:migrate`.
 
 ---
 

@@ -36,20 +36,23 @@ export function TeamProcessesTable() {
       },
     );
 
+  // Load the next page once a sentinel below the list approaches the viewport.
+  const sentinelRef = React.useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onScroll = () => {
-      if (
-        window.innerHeight + window.scrollY >=
-          document.body.offsetHeight - 300 &&
-        hasNextPage &&
-        !isFetchingNextPage
-      ) {
-        fetchNextPage().catch(console.error);
-      }
-    };
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !hasNextPage || isFetchingNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          fetchNextPage().catch(console.error);
+        }
+      },
+      { rootMargin: "0px 0px 300px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [status, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const { data: session } = useSession();
   if (!session) {
@@ -99,6 +102,9 @@ export function TeamProcessesTable() {
           ))}
         </div>
       )}
+
+      <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+      {isFetchingNextPage && <Spinner />}
 
       {showModal && (
         <CreateTaskByTemplateDialog

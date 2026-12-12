@@ -1,21 +1,63 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
-import { Role } from "@prisma/client";
-import { hashPassword } from "~/lib/utils";
+import { TRPCError } from "@trpc/server";
+import {
+  adminProcedure,
+  createTRPCRouter,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
+import { hashPassword } from "~/server/auth/password";
+import {
+  createUserInput,
+  idInput,
+  searchUsersInput,
+  updateUserRoleInput,
+  userExistsInput,
+} from "~/lib/validators";
+import { isUniqueViolation } from "~/server/api/prisma-errors";
 
 export const userRouter = createTRPCRouter({
-  findAll: publicProcedure.query(async ({ ctx }) => {
-    return ctx.db.user.findMany();
+  // Full user directory for the admin area; the invite dialog uses `search`.
+  // Only non-secret fields are returned.
+  findAll: adminProcedure.query(async ({ ctx }) => {
+    return ctx.db.user.findMany({
+      select: {
+        ...publicUserSelect,
+        role: true,
+        authMethodId: true,
+        createdAt: true,
+      },
+    });
   }),
 
-  find: publicProcedure
-    .input(z.object({ id: z.number() }))
+  find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    return ctx.db.user.findUnique({
+      where: { id: input.id },
+      select: publicUserSelect,
+    });
+  }),
+
+  /**
+   * Server-side user lookup (e.g. for the invite dialog) so clients do not
+   * need to download the whole user table. Never returns secrets.
+   */
+  search: protectedProcedure
+    .input(searchUsersInput)
     .query(async ({ ctx, input }) => {
-      return ctx.db.user.findUnique({ where: { id: input.id } });
+      return ctx.db.user.findMany({
+        where: {
+          OR: [
+            { userName: { contains: input.query } },
+            { displayName: { contains: input.query } },
+          ],
+        },
+        select: publicUserSelect,
+        orderBy: { userName: "asc" },
+        take: input.take,
+      });
     }),
 
-  exists: publicProcedure
-    .input(z.object({ userName: z.string() }))
+  exists: adminProcedure
+    .input(userExistsInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.user
         .findFirst({ where: { userName: input.userName } })
@@ -24,73 +66,71 @@ export const userRouter = createTRPCRouter({
         });
     }),
 
-  create: publicProcedure
-    .input(
-      z.object({
-        userName: z.string(),
-        displayName: z.string(),
-        role: z.nativeEnum(Role),
-        authMethod: z.number(),
-        password: z.string().nullable(),
-      }),
-    )
+  create: adminProcedure
+    .input(createUserInput)
     .mutation(async ({ ctx, input }) => {
-      const user = await ctx.db.user.create({
-        data: {
-          userName: input.userName,
-          displayName: input.displayName,
-          role: input.role,
-          authMethodId: input.authMethod,
-          password: input.password && hashPassword(input.password),
-        },
-      });
+      // hash outside the transaction: argon2 is deliberately slow
+      const password = input.password && (await hashPassword(input.password));
+      try {
+        return await ctx.db.$transaction(async (tx) => {
+          const user = await tx.user.create({
+            data: {
+              userName: input.userName,
+              displayName: input.displayName,
+              role: input.role,
+              authMethodId: input.authMethod,
+              password,
+            },
+          });
 
-      if (!user) return null;
-      const team = await ctx.db.team.create({
-        data: {
-          name: input.userName,
-          createdById: Number(user.id),
-          personal: true,
-        },
-      });
+          const team = await tx.team.create({
+            data: {
+              name: input.userName,
+              createdById: user.id,
+              personal: true,
+            },
+          });
 
-      if (!team) return null;
-      const teamMember = await ctx.db.teamMember.create({
-        data: {
-          userId: team.createdById ?? 0,
-          teamId: team.id,
-          role: "OWNER",
-        },
-      });
+          await tx.teamMember.create({
+            data: {
+              userId: user.id,
+              teamId: team.id,
+              role: "OWNER",
+            },
+          });
 
-      if (!teamMember) return null;
-      return user;
+          return user;
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "A user with this user name already exists.",
+            cause: error,
+          });
+        }
+        throw error;
+      }
     }),
 
-  delete: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      await ctx.db.team.deleteMany({
+  delete: adminProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    return ctx.db.$transaction(async (tx) => {
+      await tx.team.deleteMany({
         where: {
           AND: [{ createdById: input.id }, { personal: true }],
         },
       });
-      return ctx.db.user.deleteMany({ where: { id: input.id } });
-    }),
+      return tx.user.deleteMany({ where: { id: input.id } });
+    });
+  }),
 
-  getRole: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.user
-        .findUnique({ where: { id: input.id } })
-        .then((user) => {
-          if (!user) return "USER";
-          return user.role;
-        });
-    }),
+  // Role of the calling user, freshly loaded from the database by protectedProcedure.
+  getRole: protectedProcedure.query(({ ctx }) => {
+    return ctx.user.role;
+  }),
 
-  updateRole: publicProcedure
-    .input(z.object({ id: z.number(), role: z.nativeEnum(Role) }))
+  updateRole: adminProcedure
+    .input(updateUserRoleInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.user.update({
         where: { id: input.id },

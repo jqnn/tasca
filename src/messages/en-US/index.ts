@@ -4,12 +4,18 @@ import teamLocale from "./team.json";
 import loginLocale from "./login.json";
 import errorsLocale from "./errors.json";
 import signatureLocale from "./signature.json";
+import formsLocale from "./forms.json";
+import componentsLocale from "./components.json";
 
-export default {
+const messages = {
   common: commonLocale,
   user: userLocale,
   team: teamLocale,
   login: loginLocale,
   errors: errorsLocale,
   signature: signatureLocale,
+  forms: formsLocale,
+  components: componentsLocale,
 };
+
+export default messages;

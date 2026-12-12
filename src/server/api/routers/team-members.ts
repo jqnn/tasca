@@ -1,22 +1,48 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  assertTeamRole,
+  createTRPCRouter,
+  getMemberRole,
+  getTeamRole,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { TeamRole } from "@prisma/client";
+import {
+  id,
+  idInput,
+  teamMemberKeyInput,
+  updateTeamMemberRoleInput,
+} from "~/lib/validators";
 
 export const teamMemberRouter = createTRPCRouter({
-  findAll: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.teamMember.findMany({
-        where: { teamId: Number(input.id) },
-        include: {
-          user: true,
-        },
-      });
-    }),
+  findAll: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    await assertTeamRole(ctx, input.id);
+    return ctx.db.teamMember.findMany({
+      where: { teamId: input.id },
+      include: {
+        user: { select: publicUserSelect },
+      },
+    });
+  }),
 
-  remove: publicProcedure
-    .input(z.object({ userId: z.number(), teamId: z.number() }))
+  remove: protectedProcedure
+    .input(teamMemberKeyInput)
     .mutation(async ({ ctx, input }) => {
+      // members may leave a team themselves; owners may remove other members.
+      // The owner can never be removed (the team has to be deleted instead).
+      const callerRole = await assertTeamRole(ctx, input.teamId);
+      if (input.userId !== ctx.user.id && callerRole !== "OWNER") {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+      const targetRole =
+        input.userId === ctx.user.id
+          ? callerRole
+          : await getMemberRole(ctx.db, input.userId, input.teamId);
+      if (targetRole === "OWNER") {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+
       return ctx.db.teamMember.deleteMany({
         where: {
           AND: [{ userId: input.userId }, { teamId: input.teamId }],
@@ -24,15 +50,20 @@ export const teamMemberRouter = createTRPCRouter({
       });
     }),
 
-  updateRole: publicProcedure
-    .input(
-      z.object({
-        userId: z.number(),
-        teamId: z.number(),
-        role: z.nativeEnum(TeamRole),
-      }),
-    )
+  updateRole: protectedProcedure
+    .input(updateTeamMemberRoleInput)
     .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId, "OWNER");
+      // ownership cannot be granted or taken away via role updates
+      const targetRole = await getMemberRole(
+        ctx.db,
+        input.userId,
+        input.teamId,
+      );
+      if (input.role === "OWNER" || !targetRole || targetRole === "OWNER") {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+
       return ctx.db.teamMember.updateMany({
         where: {
           AND: [{ userId: input.userId }, { teamId: input.teamId }],
@@ -43,24 +74,10 @@ export const teamMemberRouter = createTRPCRouter({
       });
     }),
 
-  isMember: publicProcedure
-    .input(z.object({ userId: z.number(), teamId: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return (
-        (await ctx.db.teamMember.findUnique({
-          where: {
-            userId_teamId: {
-              userId: input.userId,
-              teamId: input.teamId,
-            },
-          },
-        })) != null
-      );
-    }),
-
-  isMemberMutation: publicProcedure
-    .input(z.object({ userId: z.number(), teamId: z.number() }))
+  isMemberMutation: protectedProcedure
+    .input(teamMemberKeyInput)
     .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId);
       return (
         (await ctx.db.teamMember.findUnique({
           where: {
@@ -73,21 +90,10 @@ export const teamMemberRouter = createTRPCRouter({
       );
     }),
 
-  getRole: publicProcedure
-    .input(z.object({ userId: z.number(), teamId: z.number() }))
+  // Role of the calling user in the given team, or null if not a member.
+  getRole: protectedProcedure
+    .input(z.object({ teamId: id }))
     .query(async ({ ctx, input }) => {
-      return ctx.db.teamMember
-        .findUnique({
-          where: {
-            userId_teamId: {
-              userId: input.userId,
-              teamId: input.teamId,
-            },
-          },
-        })
-        .then((member) => {
-          if (!member) return null;
-          return member.role;
-        });
+      return getTeamRole(ctx, input.teamId);
     }),
 });

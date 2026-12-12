@@ -55,15 +55,17 @@
   "mutation": {
     "loading": {
       "title": "Loading...",
-      "description": "The item is being edited..."
+      "message": "The item is being edited..."
     },
     "success": {
       "title": "Success",
-      "description": "The item was successfully edited."
+      "message": "The item was successfully edited."
     }
   },
   "dialog": {
     "title": "Are you sure?",
     "description": "This change cannot be undone."
-  }
+  },
+  "loading": "Loading…",
+  "logging-out": "Logging out…"
 }

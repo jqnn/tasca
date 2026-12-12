@@ -1,18 +1,23 @@
-"use client";
-
-import React from "react";
-import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
-import { TeamProjectsTable } from "~/app/dashboard/teams/[id]/(users)/projects/projects-table";
+import { getTranslations } from "next-intl/server";
+import { api, HydrateClient } from "~/trpc/server";
+import { parseRouteId } from "~/app/dashboard/teams/[id]/team-data";
 import { ChildrenHeader, SiteTitle } from "~/components/ui/site-header";
-import { useTranslations } from "next-intl";
+import { TeamProjectsTable } from "~/app/dashboard/teams/[id]/(users)/projects/projects-table";
 
-export default function TeamProcessesPage() {
-  const t = useTranslations();
-  const team = useTeam();
-  if (!team) {
-    return notFound();
+export default async function TeamProjectsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const [t, { id }] = await Promise.all([getTranslations(), params]);
+  const teamId = parseRouteId(id);
+  if (teamId === null) {
+    notFound();
   }
+
+  // Must match the initial input used by TeamProjectsTable.
+  void api.teamProjects.findAll.prefetch({ teamId, completed: false });
 
   return (
     <>
@@ -20,7 +25,9 @@ export default function TeamProcessesPage() {
         <SiteTitle title={t("team.navigation.projects")} />
       </ChildrenHeader>
 
-      <TeamProjectsTable />
+      <HydrateClient>
+        <TeamProjectsTable />
+      </HydrateClient>
     </>
   );
 }

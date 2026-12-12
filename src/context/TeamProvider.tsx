@@ -1,6 +1,6 @@
 "use client";
 
-import type { Role, TeamRole } from "@prisma/client";
+import type { TeamRole } from "@prisma/client";
 import { createContext, type ReactNode, useContext } from "react";
 
 type TeamData = {
@@ -11,12 +11,8 @@ type TeamData = {
     userId: number;
   }[];
   createdBy: {
-    authMethodId: number;
-    createdAt: Date;
     displayName: string | null;
     id: number;
-    password: string | null;
-    role: Role;
     userName: string;
   } | null;
   createdAt: Date;

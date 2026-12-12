@@ -14,9 +14,12 @@ import { useSession } from "next-auth/react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import { IconLogout, IconTrash } from "@tabler/icons-react";
-import { DeleteDialog } from "~/components/dialogs/delete-dialog";
-import { DeleteDialog as DeleteMemberDialog } from "~/components/dialogs/delete-team-member-dialog";
+import {
+  ConfirmDeleteDialog as DeleteDialog,
+  ConfirmDeleteDialog as DeleteMemberDialog,
+} from "~/components/dialogs/delete-dialog";
 import { useTranslations } from "next-intl";
+import { useTeam } from "~/context/TeamProvider";
 
 interface PageProps {
   teamId: number;
@@ -26,6 +29,8 @@ export function TeamNavigationComponent({ teamId }: PageProps) {
   const t = useTranslations();
   const router = useRouter();
   const [showModal, setShowModal] = React.useState(false);
+  // provided by the team layout (loaded on the server)
+  const { userRole: role } = useTeam();
   const { data: session } = useSession();
   if (!session) {
     router.push("/");
@@ -35,10 +40,10 @@ export function TeamNavigationComponent({ teamId }: PageProps) {
   const deleteMutation = api.team.delete.useMutation();
   const removeMutation = api.teamMember.remove.useMutation();
 
-  const [role] = api.teamMember.getRole.useSuspenseQuery({
-    userId: Number(session.user?.id),
-    teamId: teamId,
-  });
+  const leaveOrDeleteLabel =
+    role !== "OWNER"
+      ? t("components.navigation.leaveTeam")
+      : t("components.navigation.deleteTeam");
 
   return (
     <NavigationMenu className={"ml-auto"}>
@@ -84,8 +89,17 @@ export function TeamNavigationComponent({ teamId }: PageProps) {
         )}
 
         <NavigationMenuItem>
-          <Button variant={"destructive"} onClick={() => setShowModal(true)}>
-            {role !== "OWNER" ? <IconLogout /> : <IconTrash />}
+          <Button
+            variant={"destructive"}
+            onClick={() => setShowModal(true)}
+            aria-label={leaveOrDeleteLabel}
+            title={leaveOrDeleteLabel}
+          >
+            {role !== "OWNER" ? (
+              <IconLogout aria-hidden="true" />
+            ) : (
+              <IconTrash aria-hidden="true" />
+            )}
           </Button>
         </NavigationMenuItem>
       </NavigationMenuList>

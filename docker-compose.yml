@@ -1,46 +1,63 @@
+# Required variables are read from a `.env` file next to this file (see
+# `.env.example`, section "Docker Compose"). Compose refuses to start if one
+# of them is missing. Generate secrets with:
+#   openssl rand -base64 32   # AUTH_SECRET
+#   openssl rand -hex 24      # MARIADB_PASSWORD (hex: safe inside DATABASE_URL)
+
 services:
   mariadb:
-    image: mariadb:latest
+    image: mariadb:11
     container_name: mariadb
     restart: unless-stopped
     environment:
-      MARIADB_RANDOM_ROOT_PASSWORD: 1
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
       MARIADB_DATABASE: tasca
       MARIADB_USER: tasca
-      MARIADB_PASSWORD: passwort
-#    ports:
-#      - "3306:3306"
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in .env}
+    # ports:
+    #   - "3306:3306"
     volumes:
       - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   web:
     image: ghcr.io/jqnn/tasca:latest
     container_name: web
     restart: unless-stopped
     depends_on:
-      - mariadb
+      mariadb:
+        condition: service_healthy
     environment:
-      AUTH_SECRET: "abcdefghijklmnopqrstuvwxyz1234567890"
-      ADMIN_PASSWORD: "passwort"
-      DATABASE_URL: "mysql://tasca:passwort@mariadb/tasca"
-      NEXTAUTH_URL: http://127.0.0.1:3000/
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env (openssl rand -base64 32)}
+      AUTH_URL: ${AUTH_URL:-}
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+      DATABASE_URL: mysql://tasca:${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in .env}@mariadb:3306/tasca
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO: ${DEMO:-false}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     ports:
       - "3000:3000"
 
 # Optional
 #  phpmyadmin:
-#    image: phpmyadmin:latest
+#    image: phpmyadmin:5
 #    container_name: phpmyadmin
 #    restart: unless-stopped
 #    environment:
 #      PMA_HOST: mariadb
 #      PMA_PORT: 3306
 #      PMA_USER: tasca
-#      PMA_PASSWORD: passwort
+#      PMA_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in .env}
 #    ports:
 #      - "8080:80"
 #    depends_on:
-#      - mariadb
+#      mariadb:
+#        condition: service_healthy
 
 volumes:
   mariadb_data:

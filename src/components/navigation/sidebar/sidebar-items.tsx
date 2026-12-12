@@ -11,17 +11,18 @@ import {
 } from "~/components/ui/sidebar";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import type { MessageKey } from "~/lib/i18n";
 
 export function SidebarItems({
   items,
   title = null,
 }: {
-  items: {
-    title: string;
+  items: readonly {
+    title: MessageKey;
     url: string;
     icon?: Icon;
   }[];
-  title?: string | null;
+  title?: MessageKey | null;
 }) {
   const t = useTranslations();
 
@@ -32,14 +33,14 @@ export function SidebarItems({
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
           {items.map((item) => (
-            <Link key={item.title} href={item.url}>
-              <SidebarMenuItem>
-                <SidebarMenuButton>
-                  {item.icon && <item.icon />}
+            <SidebarMenuItem key={item.title}>
+              <SidebarMenuButton asChild>
+                <Link href={item.url}>
+                  {item.icon && <item.icon aria-hidden="true" />}
                   <span>{t(item.title)}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </Link>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           ))}
         </SidebarMenu>
       </SidebarGroupContent>

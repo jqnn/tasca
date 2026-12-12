@@ -1,12 +1,30 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import {
+  assertResourceRole,
+  assertTeamRole,
+  createTRPCRouter,
+  getMemberRole,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
 import { InstanceStatus } from "@prisma/client";
+import {
+  createProjectInput,
+  createProjectTaskInput,
+  findProjectsInput,
+  idInput,
+  isProjectComplete,
+  updateProjectStateInput,
+  updateProjectTaskEditorInput,
+  updateProjectTaskStateInput,
+} from "~/lib/validators";
 
 export const teamProjectsRouter = createTRPCRouter({
-  findAll: publicProcedure
-    .input(z.object({ teamId: z.number(), completed: z.boolean() }))
+  findAll: protectedProcedure
+    .input(findProjectsInput)
     .query(async ({ ctx, input }) => {
       const { teamId } = input;
+      await assertTeamRole(ctx, teamId);
 
       const where = input.completed
         ? { teamId }
@@ -17,46 +35,38 @@ export const teamProjectsRouter = createTRPCRouter({
       });
     }),
 
-  find: publicProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.project.findUnique({
-        where: { id: Number(input.id) },
-        include: {
-          ProjectTask: true,
+  find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    await assertResourceRole(ctx, "project", input.id);
+    return ctx.db.project.findUnique({
+      where: { id: input.id },
+      include: {
+        ProjectTask: {
+          include: {
+            editor: { select: publicUserSelect },
+          },
         },
-      });
-    }),
+      },
+    });
+  }),
 
-  create: publicProcedure
-    .input(
-      z.object({
-        name: z.string(),
-        description: z.string().optional(),
-        userId: z.string(),
-        teamId: z.number(),
-      }),
-    )
+  create: protectedProcedure
+    .input(createProjectInput)
     .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId);
       return ctx.db.project.create({
         data: {
           name: input.name,
           description: input.description,
-          createdById: Number(input.userId),
+          createdById: ctx.user.id,
           teamId: input.teamId,
         },
       });
     }),
 
-  createTask: publicProcedure
-    .input(
-      z.object({
-        task: z.string(),
-        description: z.string(),
-        projectId: z.number(),
-      }),
-    )
+  createTask: protectedProcedure
+    .input(createProjectTaskInput)
     .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "project", input.projectId);
       return ctx.db.projectTask.create({
         data: {
           task: input.task,
@@ -66,27 +76,57 @@ export const teamProjectsRouter = createTRPCRouter({
       });
     }),
 
-  updateProjectState: publicProcedure
-    .input(z.object({ id: z.number(), value: z.nativeEnum(InstanceStatus) }))
+  updateProjectState: protectedProcedure
+    .input(updateProjectStateInput)
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.project.update({
-        where: { id: input.id },
-        data: { status: input.value },
+      await assertResourceRole(ctx, "project", input.id);
+      return ctx.db.$transaction(async (tx) => {
+        const project = await tx.project.findUnique({
+          where: { id: input.id },
+          select: { ProjectTask: { select: { status: true } } },
+        });
+
+        if (!project) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+
+        if (
+          input.value === InstanceStatus.COMPLETED &&
+          !isProjectComplete(project)
+        ) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+              "All tasks must be completed before the project can be completed.",
+          });
+        }
+
+        return tx.project.update({
+          where: { id: input.id },
+          data: { status: input.value },
+        });
       });
     }),
 
-  updateState: publicProcedure
-    .input(z.object({ id: z.number(), value: z.boolean() }))
+  updateState: protectedProcedure
+    .input(updateProjectTaskStateInput)
     .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "projectTask", input.id);
       return ctx.db.projectTask.update({
         where: { id: input.id },
         data: { status: input.value ? "COMPLETED" : "OPEN" },
       });
     }),
 
-  updateTaskEditor: publicProcedure
-    .input(z.object({ id: z.number(), editorId: z.number() }))
+  updateTaskEditor: protectedProcedure
+    .input(updateProjectTaskEditorInput)
     .mutation(async ({ ctx, input }) => {
+      const teamId = await assertResourceRole(ctx, "projectTask", input.id);
+      // the new editor has to be a member of the same team
+      if (!(await getMemberRole(ctx.db, input.editorId, teamId))) {
+        throw new TRPCError({ code: "BAD_REQUEST" });
+      }
+
       return ctx.db.projectTask.update({
         where: { id: input.id },
         data: {

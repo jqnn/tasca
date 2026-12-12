@@ -1,32 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
 import Spinner from "~/components/ui/spinner";
 import { Button } from "~/components/ui/button";
-import CreateTeamDialog from "~/app/dashboard/teams/(dialogs)/create-project";
+import CreateTeamDialog from "~/app/dashboard/teams/(dialogs)/create-team";
 import { TeamCardComponent } from "~/components/cards/team-card";
 import { useTranslations } from "next-intl";
 
 export function TeamList() {
   const t = useTranslations();
   const [showCreating, setShowCreating] = React.useState(false);
-
   const router = useRouter();
-  const { data: session } = useSession();
-  if (!session) {
-    router.push("/");
-    return;
-  }
 
-  const { data: role, status: roleStatus } = api.user.getRole.useQuery({
-    id: Number(session.user.id),
-  });
-  const { data: teams, status } = api.team.findAll.useQuery({
-    id: session.user.id,
-  });
+  const { data: role, status: roleStatus } = api.user.getRole.useQuery();
+  const { data: teams, status } = api.team.findAll.useQuery();
 
   if (status !== "success" || roleStatus !== "success") {
     return <Spinner />;

@@ -1,27 +1,13 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
-import { Label } from "~/components/ui/label";
-import { Button } from "~/components/ui/button";
-import type { FormEvent } from "react";
 import * as React from "react";
-import { type AuthMethod, Role, type User } from "@prisma/client";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { api } from "~/trpc/react";
-import { beautifyRole, showErrorToast, showToast } from "~/lib/utils";
-import DialogInput from "~/components/dialogs/dialog-input";
 import { useTranslations } from "next-intl";
+import { AuthMethodType, Role, type User } from "@prisma/client";
+import { api } from "~/trpc/react";
+import { beautifyRole } from "~/lib/utils";
+import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
+import { TextField } from "~/components/forms/text-field";
+import { PasswordField } from "~/components/forms/password-field";
+import { SelectField } from "~/components/forms/select-field";
+import { createUserFormSchema } from "~/components/forms/schemas";
 
 export default function CreateUserDialog({
   open,
@@ -30,175 +16,108 @@ export default function CreateUserDialog({
 }: {
   open: boolean;
   setOpen: (open: boolean) => void;
-  onCreate?: (user: User) => void | null;
+  onCreate?: (user: Omit<User, "password">) => void | null;
 }) {
   const t = useTranslations();
-
-  const handleConfirm = (e: FormEvent) => {
-    e.preventDefault();
-
-    if (authMethod == null) {
-      showErrorToast(t);
-      return;
-    }
-
-    existsMutation.mutate(
-      { userName: userName },
-      {
-        onSuccess: (exists) => {
-          if (exists) {
-            showToast(
-              "Fehler",
-              "Ein Benutzer mit diesem Benutzernamen existiert bereits.",
-            );
-            return;
-          }
-
-          createMutation.mutate(
-            {
-              userName: userName,
-              password: password,
-              displayName: displayName,
-              role: role,
-              authMethod: authMethod.id,
-            },
-            {
-              onSuccess: (data) => {
-                if (!data) {
-                  showErrorToast(t);
-                  return;
-                }
-
-                if (!onCreate) {
-                  window.location.reload();
-                  return;
-                }
-
-                onCreate(data);
-                setOpen(false);
-              },
-              onError: () => {
-                showErrorToast(t);
-              },
-            },
-          );
-        },
-      },
-    );
-  };
-
-  const [userName, setUserName] = React.useState<string>("");
-  const [password, setPassword] = React.useState<string | null>(null);
-  const [displayName, setDisplayName] = React.useState<string>("");
-  const [role, setRole] = React.useState<Role>("USER");
-  const [authMethod, setAuthMethod] = React.useState<AuthMethod | null>(null);
-
   const existsMutation = api.user.exists.useMutation();
   const createMutation = api.user.create.useMutation();
+  const { data: authMethods, status } = api.authMethod.findAll.useQuery();
 
-  const { data } = api.authMethod.findAll.useQuery();
-  if (!data) return;
+  const isLocalMethod = React.useCallback(
+    (id: number) =>
+      authMethods?.find((method) => method.id === id)?.type ===
+      AuthMethodType.LOCAL,
+    [authMethods],
+  );
+  const schema = React.useMemo(
+    () => createUserFormSchema(isLocalMethod),
+    [isLocalMethod],
+  );
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Hinzufügen</DialogTitle>
-          <DialogDescription>Erstelle einen neuen Benutzer.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleConfirm}>
-          <div className="grid w-full gap-4 py-4">
-            <DialogInput
-              id={"userName"}
-              label={"Benutzername"}
-              required={true}
-              setValue={setUserName}
-              min={4}
+    <FormDialog
+      open={open}
+      setOpen={setOpen}
+      title={t("forms.user.title")}
+      description={t("forms.user.description")}
+      submitLabel={t("common.create")}
+      schema={schema}
+      defaultValues={{
+        userName: "",
+        displayName: "",
+        role: Role.USER,
+        authMethod: "",
+        password: "",
+      }}
+      submitDisabled={status !== "success"}
+      onSubmit={async (values, form) => {
+        const exists = await existsMutation.mutateAsync({
+          userName: values.userName,
+        });
+        if (exists) {
+          form.setError("userName", { message: t("forms.user.exists") });
+          return;
+        }
+
+        const user = await createMutation.mutateAsync(values);
+        if (!user) throw new Error("User could not be created");
+        completeCreate(user, setOpen, onCreate);
+      }}
+    >
+      {({ control, watch }) => (
+        <>
+          <TextField
+            control={control}
+            name="userName"
+            label={t("forms.user.userName")}
+            description={t("forms.user.userNameHint")}
+            required
+            autoComplete="off"
+            maxLength={64}
+          />
+          <TextField
+            control={control}
+            name="displayName"
+            label={t("forms.user.displayName")}
+            required
+            autoComplete="off"
+            maxLength={100}
+          />
+          <SelectField
+            control={control}
+            name="role"
+            label={t("forms.user.role")}
+            placeholder={t("forms.user.rolePlaceholder")}
+            required
+            options={Object.values(Role).map((role) => ({
+              value: role,
+              label: beautifyRole(t, role),
+            }))}
+          />
+          <SelectField
+            control={control}
+            name="authMethod"
+            label={t("forms.user.authMethod")}
+            placeholder={t("forms.user.authMethodPlaceholder")}
+            required
+            loading={status === "pending"}
+            options={(authMethods ?? []).map((method) => ({
+              value: method.id.toString(),
+              label: method.description,
+            }))}
+          />
+          {isLocalMethod(Number(watch("authMethod"))) && (
+            <PasswordField
+              control={control}
+              name="password"
+              label={t("forms.user.password")}
+              description={t("forms.user.passwordHint")}
+              required
+              maxLength={256}
             />
-
-            <DialogInput
-              id={"displayName"}
-              label={"Anzeigename"}
-              required={true}
-              setValue={setDisplayName}
-              min={4}
-            />
-
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="role" className="text-right">
-                Rolle
-              </Label>
-              <div className={"col-span-3"}>
-                <Select
-                  required={true}
-                  onValueChange={(value) => setRole(value as Role)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Wähle eine Rolle" />
-                  </SelectTrigger>
-                  <SelectContent id={"role"}>
-                    {Object.values(Role).map((role) => (
-                      <SelectItem key={role} value={role}>
-                        {beautifyRole(t, role)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="method" className="text-right">
-                Methode
-              </Label>
-              <div className={"col-span-3"}>
-                <Select
-                  required={true}
-                  onValueChange={(value) => {
-                    const method = data.find((e) => e.id === Number(value));
-                    if (!method) {
-                      setAuthMethod(null);
-                      return;
-                    }
-                    setAuthMethod(method);
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Wähle eine Methode" />
-                  </SelectTrigger>
-                  <SelectContent id={"method"}>
-                    {data.map((method) => (
-                      <SelectItem key={method.id} value={method.id.toString()}>
-                        {method.description}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {authMethod && authMethod.type == "LOCAL" && (
-              <DialogInput
-                id={"password"}
-                label={"Passwort"}
-                required={true}
-                setValue={setPassword}
-                type={"password"}
-                min={8}
-              />
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="submit"
-              disabled={existsMutation.isPending || createMutation.isPending}
-            >
-              Erstellen
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          )}
+        </>
+      )}
+    </FormDialog>
   );
 }

@@ -1,0 +1,98 @@
+{
+  "submitting": "Wird gespeichert...",
+  "required": "erforderlich",
+  "select": {
+    "placeholder": "Option wählen",
+    "loading": "Lädt..."
+  },
+  "yes": "Ja",
+  "no": "Nein",
+  "validation": {
+    "required": "Dieses Feld ist erforderlich.",
+    "tooShort": "Mindestens {min} Zeichen.",
+    "tooLong": "Höchstens {max} Zeichen.",
+    "tooSmall": "Muss mindestens {min} sein.",
+    "tooBig": "Darf höchstens {max} sein.",
+    "notANumber": "Bitte gib eine Zahl ein.",
+    "notAnInteger": "Bitte gib eine ganze Zahl ein.",
+    "invalidFormat": "Das Format ist ungültig.",
+    "invalidOption": "Bitte wähle eine gültige Option.",
+    "invalid": "Der Wert ist ungültig."
+  },
+  "team": {
+    "title": "Team erstellen",
+    "description": "Erstelle ein neues Team.",
+    "name": "Teamname"
+  },
+  "user": {
+    "title": "Benutzer erstellen",
+    "description": "Erstelle einen neuen Benutzer.",
+    "userName": "Benutzername",
+    "userNameHint": "3–64 Zeichen: Buchstaben, Ziffern, „.“, „_“, „@“ und „-“.",
+    "displayName": "Anzeigename",
+    "role": "Rolle",
+    "rolePlaceholder": "Wähle eine Rolle",
+    "authMethod": "Methode",
+    "authMethodPlaceholder": "Wähle eine Methode",
+    "password": "Passwort",
+    "passwordHint": "8–256 Zeichen.",
+    "exists": "Ein Benutzer mit diesem Benutzernamen existiert bereits."
+  },
+  "authMethod": {
+    "title": "Authentifizierungsmethode erstellen",
+    "description": "Erstelle eine neue Authentifizierungsmethode.",
+    "type": "Typ",
+    "typePlaceholder": "Wähle einen Typ",
+    "name": "Beschreibung",
+    "controller": "Controller",
+    "baseDN": "Basis-DN",
+    "suffix": "Suffix",
+    "userDN": "Benutzer-DN",
+    "uidAttribute": "UID-Attribut",
+    "securityType": "Sicherheitstyp",
+    "securityTypePlaceholder": "Wähle einen Sicherheitstyp",
+    "port": "Port",
+    "userName": "Benutzername",
+    "userNamePlaceholder": "Domänen-Benutzername",
+    "password": "Passwort",
+    "passwordPlaceholder": "Domänen-Passwort",
+    "exists": "Eine Authentifizierungsmethode mit dieser Beschreibung existiert bereits."
+  },
+  "project": {
+    "title": "Projekt erstellen",
+    "description": "Erstelle ein neues Projekt."
+  },
+  "projectTask": {
+    "title": "Aufgabe erstellen",
+    "description": "Erstelle eine neue Aufgabe für dieses Projekt.",
+    "task": "Aufgabe"
+  },
+  "process": {
+    "title": "Prozess erstellen",
+    "description": "Erstelle einen Prozess aus einer Vorlage.",
+    "template": "Vorlage",
+    "templatePlaceholder": "Wähle eine Vorlage"
+  },
+  "template": {
+    "title": "Vorlage erstellen",
+    "description": "Erstelle eine neue Vorlage.",
+    "signature": "Unterschrift",
+    "signaturePlaceholder": "Wird eine Unterschrift benötigt?"
+  },
+  "templateField": {
+    "title": "Feld hinzufügen",
+    "description": "Füge ein neues Feld hinzu.",
+    "fieldType": "Typ",
+    "fieldTypePlaceholder": "Wähle einen Feldtyp"
+  },
+  "templateTask": {
+    "title": "Aufgabe hinzufügen",
+    "description": "Füge eine neue Aufgabe hinzu.",
+    "task": "Aufgabe"
+  },
+  "invite": {
+    "title": "Einladung",
+    "description": "Lade einen Benutzer zu diesem Team ein.",
+    "user": "Benutzer"
+  }
+}

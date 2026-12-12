@@ -1,22 +1,18 @@
-/* eslint-disable */
-
+import type { Messages } from "next-intl";
 import { getRequestConfig } from "next-intl/server";
 import { headers } from "next/headers";
+import { type Locale, resolveLocale } from "./locale";
 
-export const locales = ["en-US", "de-DE"] as const;
-export const defaultLocale = "en-US";
+export { defaultLocale, locales, type Locale } from "./locale";
+
+const messageLoaders = {
+  "en-US": () => import("~/messages/en-US"),
+  "de-DE": () => import("~/messages/de-DE"),
+} satisfies Record<Locale, () => Promise<{ default: Messages }>>; // a locale missing keys fails to compile
 
 export default getRequestConfig(async () => {
-  const preferredLanguage = (await headers()).get("accept-language");
-  const userLocale = preferredLanguage
-    ? preferredLanguage.split(",")[0]
-    : "en-US";
-  const findLocale =
-    locales.find((value) => value == userLocale) ?? defaultLocale;
-  const locale = String(findLocale);
+  const locale = resolveLocale((await headers()).get("accept-language"));
+  const { default: messages } = await messageLoaders[locale]();
 
-  return {
-    locale,
-    messages: (await import(`~/messages/${locale}/index.ts`)).default,
-  };
+  return { locale, messages };
 });
