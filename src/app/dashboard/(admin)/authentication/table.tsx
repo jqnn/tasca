@@ -7,7 +7,7 @@ import { api, type RouterOutputs } from "~/trpc/react";
 import CreateAuthenticationMethodDialog from "~/app/dashboard/(admin)/authentication/(dialogs)/create-auth-method";
 import { DataTable } from "~/components/table/data-table";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
-import { centeredColumn, centeredDataColumn } from "~/components/table/table";
+import { textColumn, dataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import Spinner from "~/components/ui/spinner";
 import { useTranslations } from "next-intl";
@@ -24,11 +24,9 @@ export default function AuthenticationMethodsTable() {
 
   const columns = React.useMemo<ColumnDef<AuthMethodRow>[]>(
     () => [
-      centeredColumn("description", t("common.description")),
-      centeredColumn("type", t("common.type")),
-      centeredDataColumn(t("common.user"), (method) =>
-        String(method._count.User),
-      ),
+      textColumn("description", t("common.description")),
+      textColumn("type", t("common.type")),
+      dataColumn(t("common.user"), (method) => String(method._count.User)),
       TableActions(
         t("common.table.actions"),
         null,
@@ -47,6 +45,8 @@ export default function AuthenticationMethodsTable() {
     <DataTable
       data={data}
       columns={columns}
+      title={t("common.sidebar.authMethods")}
+      description={t("user.admin.authMethods")}
       onButtonClick={() => setCreateOpen(true)}
     >
       {createOpen && (

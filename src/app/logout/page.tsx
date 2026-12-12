@@ -29,9 +29,9 @@ export default function LogoutPage() {
     >
       <div
         aria-hidden="true"
-        className="border-primary size-10 animate-spin rounded-full border-4 border-solid border-t-transparent"
+        className="border-primary/25 border-t-primary size-7 animate-spin rounded-full border-[3px] border-solid"
       />
-      <p className="text-muted-foreground">{t("logging-out")}</p>
+      <p className="text-muted-foreground text-sm">{t("logging-out")}</p>
     </div>
   );
 }

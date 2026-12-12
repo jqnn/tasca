@@ -33,7 +33,7 @@ function TableActionButtons({
   const remove = deleteLabel ?? t("delete");
 
   return (
-    <div className={"flex flex-row justify-center gap-2"}>
+    <div className="flex flex-row justify-end gap-1">
       {onEditClick && (
         <Button
           type="button"
@@ -77,7 +77,7 @@ export default function TableActions<TData extends RowData>(
 ) {
   return {
     accessorKey: "actions",
-    header: () => <div className={"text-center"}>{title}</div>,
+    header: () => <span className="sr-only">{title}</span>,
     cell: ({ row }: { row: Row<TData> }) => {
       const value = row.original;
       if (value === undefined || value === null) {

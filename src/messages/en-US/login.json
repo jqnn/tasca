@@ -3,5 +3,22 @@
   "userName": "Username",
   "password": "Password",
   "submit": "Sign In",
-  "error": "The username or password is incorrect. Please check your entries and try again."
+  "error": "The username or password is incorrect. Please check your entries and try again.",
+  "subtitle": "Sign in with your user account.",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "tagline": "Recurring work, ticked off step by step.",
+  "footnote": "From a new workstation to monthly server maintenance: pick a template, tick off the tasks, complete.",
+  "sample": {
+    "title": "Set up workstation",
+    "subtitle": "PC-0142",
+    "status": "Open",
+    "steps": {
+      "one": "Check hardware for damage",
+      "two": "Roll out Windows image",
+      "three": "Join device to domain",
+      "four": "Install standard software",
+      "five": "Hand over to employee"
+    }
+  }
 }

@@ -3,5 +3,22 @@
   "userName": "Benutzername",
   "password": "Passwort",
   "submit": "Anmelden",
-  "error": "Der Benutzername oder das Passwort ist inkorrekt. Bitte überprüfen Sie Ihre Eingaben und versuchen Sie es erneut."
+  "error": "Benutzername oder Passwort ist falsch. Prüfe deine Eingaben und versuche es erneut.",
+  "subtitle": "Melde dich mit deinem Benutzerkonto an.",
+  "showPassword": "Passwort anzeigen",
+  "hidePassword": "Passwort verbergen",
+  "tagline": "Wiederkehrende Abläufe, Schritt für Schritt abgehakt.",
+  "footnote": "Vom neuen Arbeitsplatz bis zur monatlichen Serverwartung: Vorlage wählen, Aufgaben abhaken, abschließen.",
+  "sample": {
+    "title": "Arbeitsplatz-PC einrichten",
+    "subtitle": "PC-0142",
+    "status": "Offen",
+    "steps": {
+      "one": "Hardware auf Schäden prüfen",
+      "two": "Windows-Image ausrollen",
+      "three": "Gerät in Domäne aufnehmen",
+      "four": "Standardsoftware installieren",
+      "five": "Übergabe an Mitarbeiter/in"
+    }
+  }
 }

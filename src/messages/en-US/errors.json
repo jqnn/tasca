@@ -1,7 +1,8 @@
 {
   "404": {
-    "message": "Oops! The page you are looking for could not be found.",
-    "home": "Back to the start page"
+    "message": "This page doesn’t exist or has moved.",
+    "home": "Go to start page",
+    "title": "Page not found"
   },
   "unexpected": {
     "title": "Unexpected Error",

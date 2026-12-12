@@ -32,6 +32,10 @@ export const teamProjectsRouter = createTRPCRouter({
 
       return ctx.db.project.findMany({
         where,
+        include: {
+          // only the statuses, for the progress shown in the list
+          ProjectTask: { select: { status: true } },
+        },
       });
     }),
 

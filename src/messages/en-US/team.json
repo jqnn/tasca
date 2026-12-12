@@ -25,12 +25,8 @@
     }
   },
   "common": {
-    "process": "Process",
-    "project": "Project",
     "task": "Task",
-    "editedAt": "Edited on",
-    "editor": "Editor",
-    "mark-as-done": "Mark as done"
+    "editor": "Editor"
   },
   "field": {
     "label": "Label",
@@ -47,15 +43,11 @@
     }
   },
   "filter": {
-    "process": "Find processes",
-    "project": "Find projects"
+    "process": "Search processes",
+    "project": "Search projects"
   },
   "mark-as-done": {
     "process": {
-      "loading": {
-        "title": "Complete",
-        "message": "The process is being marked as completed..."
-      },
       "success": {
         "title": "Completed",
         "message": "The process has been marked as completed."
@@ -63,10 +55,6 @@
       "not-done": "Not all tasks and fields of this process have been completed."
     },
     "project": {
-      "loading": {
-        "title": "Complete",
-        "message": "The project is being marked as completed..."
-      },
       "success": {
         "title": "Completed",
         "message": "The project has been marked as completed."
@@ -75,10 +63,6 @@
     }
   },
   "update-editor": {
-    "loading": {
-      "title": "Editor",
-      "message": "The task's editor is being updated..."
-    },
     "success": {
       "title": "Editor",
       "message": "The task's editor has been updated."
@@ -93,5 +77,65 @@
       "title": "Role",
       "message": "The user's role has been updated."
     }
+  },
+  "list": {
+    "new": "New team",
+    "description": "Pick a team to open its processes and projects.",
+    "personal": "Your personal space",
+    "onlyYou": "Just you",
+    "empty": {
+      "title": "Not in a team yet",
+      "description": "Once someone invites you, the team shows up here. Pending invites are listed under “Invites”."
+    }
+  },
+  "processes": {
+    "new": "New process",
+    "description": "Checklists that are being worked through.",
+    "noDetails": "No details yet",
+    "empty": {
+      "title": "No open processes",
+      "description": "Start a process from a template and tick off its tasks one by one."
+    }
+  },
+  "projects": {
+    "new": "New project",
+    "description": "One-off undertakings whose tasks are shared out in the team.",
+    "noTasks": "No tasks yet",
+    "empty": {
+      "title": "No open projects",
+      "description": "Create a project to share out tasks in the team."
+    }
+  },
+  "process": {
+    "details": "Details",
+    "detailsHint": "Changes are saved automatically.",
+    "tasks": "Tasks",
+    "doneAt": "done {date}",
+    "startedBy": "Started by {name} on {date}.",
+    "completedAt": "Completed on {date}.",
+    "remainingTasks": "{count, plural, one {# task open} other {# tasks open}}",
+    "emptyFields": "{count, plural, one {# field empty} other {# fields empty}}",
+    "ready": "Everything is done. The process can be completed.",
+    "complete": "Complete process"
+  },
+  "project": {
+    "addTask": "Add task",
+    "ready": "All tasks are done. The project can be completed.",
+    "complete": "Complete project",
+    "empty": {
+      "title": "No tasks yet",
+      "description": "Add the first task and assign it to someone in the team."
+    }
+  },
+  "templates": {
+    "new": "New template",
+    "description": "Templates define which details and tasks a process has.",
+    "empty": "No templates yet. Create the first one so your team can start processes.",
+    "needsSignature": "Processes from this template are signed.",
+    "delete": "Delete template",
+    "addField": "Add field"
+  },
+  "members": {
+    "description": "Decide who is in the team and who may maintain templates."
   }
 }

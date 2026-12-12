@@ -1,6 +1,9 @@
-import { LoginForm } from "~/components/login-form";
-import { auth } from "~/server/auth";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
+import { LoginForm } from "~/components/login-form";
+import { LoginIllustration } from "~/components/login-illustration";
+import { BrandLogo } from "~/components/brand/brand-mark";
+import { auth } from "~/server/auth";
 
 export default async function LoginPage() {
   const session = await auth();
@@ -8,13 +11,31 @@ export default async function LoginPage() {
     redirect("/dashboard/teams");
   }
 
-  return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <h1 className={"p-4 text-center text-xl font-bold"}>tasca</h1>
+  const t = await getTranslations("login");
 
-        <LoginForm />
-      </div>
+  return (
+    <div className="grid min-h-svh w-full lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <aside className="bg-sidebar relative hidden flex-col justify-between overflow-hidden border-r p-10 lg:flex xl:p-14">
+        <BrandLogo markClassName="size-8" />
+
+        <div className="flex flex-col gap-10">
+          <p className="font-display max-w-md text-4xl leading-[1.1] font-semibold tracking-tight text-balance xl:text-5xl">
+            {t("tagline")}
+          </p>
+          <LoginIllustration />
+        </div>
+
+        <p className="text-muted-foreground max-w-sm text-sm">
+          {t("footnote")}
+        </p>
+      </aside>
+
+      <main className="flex flex-col items-center justify-center px-6 py-12 sm:px-10">
+        <div className="w-full max-w-sm">
+          <BrandLogo className="mb-10 lg:hidden" markClassName="size-8" />
+          <LoginForm />
+        </div>
+      </main>
     </div>
   );
 }

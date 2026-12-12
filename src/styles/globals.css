@@ -3,202 +3,244 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme {
-    --font-sans: ui-sans-serif, system-ui, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-}
-
-@theme inline {
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 4px);
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-secondary: var(--secondary);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-destructive: var(--destructive);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-    --color-chart-1: var(--chart-1);
-    --color-chart-2: var(--chart-2);
-    --color-chart-3: var(--chart-3);
-    --color-chart-4: var(--chart-4);
-    --color-chart-5: var(--chart-5);
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
-}
-
+/*
+ * tasca design tokens
+ *
+ * The palette borrows from inspection tags on a workshop floor: petrol marks
+ * what is done (primary actions, ticked tasks), amber marks what is still open.
+ * Everything else stays in cool, slightly green greys so those two signals
+ * carry the meaning.
+ */
 :root {
-    --background: oklch(1.00 0 0);
-    --foreground: oklch(0.19 0.01 248.51);
-    --card: oklch(0.98 0.00 197.14);
-    --card-foreground: oklch(0.19 0.01 248.51);
-    --popover: oklch(1.00 0 0);
-    --popover-foreground: oklch(0.19 0.01 248.51);
-    --primary: oklch(0.50 0.14 278.78);
-    --primary-foreground: oklch(1.00 0 0);
-    --secondary: oklch(0.19 0.01 248.51);
-    --secondary-foreground: oklch(1.00 0 0);
-    --muted: oklch(0.92 0.00 286.37);
-    --muted-foreground: oklch(0.19 0.01 248.51);
-    --accent: oklch(0.94 0.02 250.85);
-    --accent-foreground: oklch(0.50 0.14 278.78);
-    --destructive: oklch(0.62 0.24 25.77);
-    --destructive-foreground: oklch(1.00 0 0);
-    --border: oklch(0.93 0.01 231.66);
-    --input: oklch(0.98 0.00 228.78);
-    --ring: oklch(0.50 0.14 278.78);
-    --chart-1: oklch(0.67 0.16 245.00);
-    --chart-2: oklch(0.69 0.16 160.35);
-    --chart-3: oklch(0.82 0.16 82.53);
-    --chart-4: oklch(0.71 0.18 151.71);
-    --chart-5: oklch(0.59 0.22 10.58);
-    --sidebar: oklch(0.98 0.00 197.14);
-    --sidebar-foreground: oklch(0.19 0.01 248.51);
-    --sidebar-primary: oklch(0.50 0.14 278.78);
-    --sidebar-primary-foreground: oklch(1.00 0 0);
-    --sidebar-accent: oklch(0.94 0.02 250.85);
-    --sidebar-accent-foreground: oklch(0.61 0.16 278.84);
-    --sidebar-border: oklch(0.93 0.01 238.52);
-    --sidebar-ring: oklch(0.50 0.14 278.78);
-    --font-sans: Montserrat, sans-serif;
-    --font-serif: Montserrat, sans-serif;
-    --font-mono: Montserrat, sans-serif;
-    --radius: 0.5rem;
-    --shadow-2xs: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-xs: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-sm: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 1px 2px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 1px 2px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-md: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 2px 4px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-lg: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 4px 6px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-xl: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 8px 10px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-2xl: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00);
+  --radius: 0.5rem;
+
+  --background: #ffffff;
+  --foreground: #17201c;
+  --card: #ffffff;
+  --card-foreground: #17201c;
+  --popover: #ffffff;
+  --popover-foreground: #17201c;
+
+  --primary: #0d6b63;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2ef;
+  --secondary-foreground: #17201c;
+  --muted: #f2f5f3;
+  --muted-foreground: #56625d;
+  --accent: #e3efea;
+  --accent-foreground: #0a4f49;
+  --destructive: #c2362b;
+  --destructive-foreground: #ffffff;
+
+  /* open / pending work */
+  --signal: #c98a12;
+  --signal-foreground: #7a4f05;
+  --signal-soft: #fbf1dc;
+
+  --border: #dde3df;
+  --input: #cbd4cf;
+  --ring: #0d6b63;
+
+  --chart-1: #0d6b63;
+  --chart-2: #c98a12;
+  --chart-3: #4f7cac;
+  --chart-4: #7a8f86;
+  --chart-5: #c2362b;
+
+  --sidebar: #eef2ef;
+  --sidebar-foreground: #17201c;
+  --sidebar-primary: #0d6b63;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dfe7e2;
+  --sidebar-accent-foreground: #0a3f3a;
+  --sidebar-border: #dde3df;
+  --sidebar-ring: #0d6b63;
+
+  --shadow-color: 150 20% 12%;
 }
 
 .dark {
-    --background: oklch(0 0 0);
-    --foreground: oklch(0.93 0.00 228.79);
-    --card: oklch(0.21 0.01 274.53);
-    --card-foreground: oklch(0.89 0 0);
-    --popover: oklch(0 0 0);
-    --popover-foreground: oklch(0.93 0.00 228.79);
-    --primary: oklch(0.50 0.14 278.78);
-    --primary-foreground: oklch(1.00 0 0);
-    --secondary: oklch(0.96 0.00 219.53);
-    --secondary-foreground: oklch(0.19 0.01 248.51);
-    --muted: oklch(0.21 0 0);
-    --muted-foreground: oklch(0.56 0.01 247.97);
-    --accent: oklch(0.19 0.03 242.55);
-    --accent-foreground: oklch(0.61 0.16 278.84);
-    --destructive: oklch(0.62 0.24 25.77);
-    --destructive-foreground: oklch(1.00 0 0);
-    --border: oklch(0.27 0.00 248.00);
-    --input: oklch(0.30 0.03 244.82);
-    --ring: oklch(0.50 0.14 278.78);
-    --chart-1: oklch(0.67 0.16 245.00);
-    --chart-2: oklch(0.69 0.16 160.35);
-    --chart-3: oklch(0.82 0.16 82.53);
-    --chart-4: oklch(0.71 0.18 151.71);
-    --chart-5: oklch(0.59 0.22 10.58);
-    --sidebar: oklch(0.21 0.01 274.53);
-    --sidebar-foreground: oklch(0.89 0 0);
-    --sidebar-primary: oklch(0.50 0.14 278.78);
-    --sidebar-primary-foreground: oklch(1.00 0 0);
-    --sidebar-accent: oklch(0.19 0.03 242.55);
-    --sidebar-accent-foreground: oklch(0.61 0.16 278.84);
-    --sidebar-border: oklch(0.38 0.02 240.59);
-    --sidebar-ring: oklch(0.50 0.14 278.78);
-    --font-sans: Montserrat, sans-serif;
-    --font-serif: Montserrat, sans-serif;
-    --font-mono: Montserrat, sans-serif;
-    --radius: 0.5rem;
-    --shadow-2xs: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-xs: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-sm: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 1px 2px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 1px 2px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-md: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 2px 4px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-lg: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 4px 6px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-xl: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00), 0px 8px 10px -1px hsl(202.82 89.12% 53.14% / 0.00);
-    --shadow-2xl: 0px 2px 0px 0px hsl(202.82 89.12% 53.14% / 0.00);
+  --background: #121916;
+  --foreground: #e4eae7;
+  --card: #172019;
+  --card-foreground: #e4eae7;
+  --popover: #18221e;
+  --popover-foreground: #e4eae7;
+
+  --primary: #45b5a6;
+  --primary-foreground: #04201c;
+  --secondary: #1f2a26;
+  --secondary-foreground: #e4eae7;
+  --muted: #1b2521;
+  --muted-foreground: #98a6a0;
+  --accent: #1d302b;
+  --accent-foreground: #9fe0d5;
+  --destructive: #e5574b;
+  --destructive-foreground: #ffffff;
+
+  --signal: #e9aa3c;
+  --signal-foreground: #f2c26a;
+  --signal-soft: #2c2415;
+
+  --border: #26332e;
+  --input: #34443d;
+  --ring: #45b5a6;
+
+  --chart-1: #45b5a6;
+  --chart-2: #e9aa3c;
+  --chart-3: #7ea6d4;
+  --chart-4: #98a6a0;
+  --chart-5: #e5574b;
+
+  --sidebar: #0d1311;
+  --sidebar-foreground: #e4eae7;
+  --sidebar-primary: #45b5a6;
+  --sidebar-primary-foreground: #04201c;
+  --sidebar-accent: #1b2622;
+  --sidebar-accent-foreground: #e4eae7;
+  --sidebar-border: #1e2925;
+  --sidebar-ring: #45b5a6;
+
+  --shadow-color: 0 0% 0%;
 }
 
 @theme inline {
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-secondary: var(--secondary);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-destructive: var(--destructive);
-    --color-destructive-foreground: var(--destructive-foreground);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-    --color-chart-1: var(--chart-1);
-    --color-chart-2: var(--chart-2);
-    --color-chart-3: var(--chart-3);
-    --color-chart-4: var(--chart-4);
-    --color-chart-5: var(--chart-5);
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
-    --font-sans: var(--font-sans);
-    --font-mono: var(--font-mono);
-    --font-serif: var(--font-serif);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-signal-soft: var(--signal-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-    --shadow-2xs: var(--shadow-2xs);
-    --shadow-xs: var(--shadow-xs);
-    --shadow-sm: var(--shadow-sm);
-    --shadow: var(--shadow);
-    --shadow-md: var(--shadow-md);
-    --shadow-lg: var(--shadow-lg);
-    --shadow-xl: var(--shadow-xl);
-    --shadow-2xl: var(--shadow-2xl);
+  --shadow-xs: 0 1px 2px 0 hsl(var(--shadow-color) / 0.05);
+  --shadow-sm:
+    0 1px 2px 0 hsl(var(--shadow-color) / 0.06),
+    0 1px 3px 0 hsl(var(--shadow-color) / 0.04);
+  --shadow-md:
+    0 4px 8px -2px hsl(var(--shadow-color) / 0.08),
+    0 2px 4px -2px hsl(var(--shadow-color) / 0.05);
+  --shadow-lg:
+    0 12px 24px -6px hsl(var(--shadow-color) / 0.12),
+    0 4px 8px -4px hsl(var(--shadow-color) / 0.06);
+  --shadow-xl:
+    0 20px 40px -12px hsl(var(--shadow-color) / 0.18),
+    0 8px 16px -8px hsl(var(--shadow-color) / 0.08);
+}
+
+/*
+ * Archivo is a variable font with a width axis. Headings use a narrower cut
+ * so long German compounds ("Authentifizierungsmethoden") still fit, and so
+ * titles read like the stamped headings of a work order.
+ */
+@utility font-display {
+  font-variation-settings: "wdth" 80;
+  letter-spacing: -0.012em;
 }
 
 @layer base {
-    * {
-        @apply border-border outline-ring/50;
-    }
+  * {
+    @apply border-border outline-ring/50;
+  }
 
-    body {
-        @apply bg-background text-foreground;
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-primary/20;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
+  }
+}
+
+/* Sign-in illustration: the sample checklist ticks itself off once on load. */
+@keyframes tick-fill {
+  from {
+    background-color: transparent;
+    border-color: var(--input);
+  }
+  to {
+    background-color: var(--primary);
+    border-color: var(--primary);
+  }
+}
+
+@keyframes tick-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tick-text {
+  to {
+    color: var(--muted-foreground);
+  }
+}
+
+@utility animate-tick-fill {
+  animation: tick-fill 220ms ease-out both;
+}
+
+@utility animate-tick-mark {
+  animation: tick-mark 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@utility animate-tick-text {
+  animation: tick-text 220ms ease-out both;
 }

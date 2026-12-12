@@ -1,6 +1,7 @@
 import "~/styles/globals.css";
 
-import { type Metadata } from "next";
+import { type Metadata, type Viewport } from "next";
+import { Archivo } from "next/font/google";
 
 import { TRPCReactProvider } from "~/trpc/react";
 import type { ReactNode } from "react";
@@ -10,9 +11,27 @@ import { getLocale } from "next-intl/server";
 import { NextIntlClientProvider } from "next-intl";
 import { ThemeProvider } from "next-themes";
 
+// Variable font incl. the width axis, used for the condensed headings.
+const archivo = Archivo({
+  subsets: ["latin", "latin-ext"],
+  axes: ["wdth"],
+  display: "swap",
+  variable: "--font-archivo",
+});
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eef2ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1311" },
+  ],
+};
+
 export const metadata: Metadata = {
-  title: "tasca",
-  description: "Task-Management",
+  title: {
+    default: "tasca",
+    template: "%s – tasca",
+  },
+  description: "Checklisten für wiederkehrende Abläufe",
   icons: {
     icon: [
       {
@@ -48,7 +67,7 @@ export const metadata: Metadata = {
       {
         rel: "mask-icon",
         url: "/favicon.svg",
-        color: "#5bbad5",
+        color: "#0d6b63",
       },
     ],
   },
@@ -61,9 +80,14 @@ export default async function RootLayout({
   const locale = await getLocale();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
-      <body>
-        <ThemeProvider attribute={"class"} defaultTheme={"system"} enableSystem>
+    <html lang={locale} className={archivo.variable} suppressHydrationWarning>
+      <body className="font-sans">
+        <ThemeProvider
+          attribute={"class"}
+          defaultTheme={"system"}
+          enableSystem
+          disableTransitionOnChange
+        >
           <NextIntlClientProvider>
             <TRPCReactProvider>
               <TooltipProvider>{children}</TooltipProvider>

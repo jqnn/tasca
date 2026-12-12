@@ -8,8 +8,10 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "~/components/ui/sidebar";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { MessageKey } from "~/lib/i18n";
 
@@ -25,23 +27,37 @@ export function SidebarItems({
   title?: MessageKey | null;
 }) {
   const t = useTranslations();
+  const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
 
   return (
     <SidebarGroup>
       {title && <SidebarGroupLabel>{t(title)}</SidebarGroupLabel>}
 
-      <SidebarGroupContent className="flex flex-col gap-2">
+      <SidebarGroupContent>
         <SidebarMenu>
-          {items.map((item) => (
-            <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton asChild>
-                <Link href={item.url}>
-                  {item.icon && <item.icon aria-hidden="true" />}
-                  <span>{t(item.title)}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {items.map((item) => {
+            const active =
+              pathname === item.url || pathname.startsWith(`${item.url}/`);
+            return (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={active}
+                  tooltip={t(item.title)}
+                >
+                  <Link
+                    href={item.url}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => isMobile && setOpenMobile(false)}
+                  >
+                    {item.icon && <item.icon aria-hidden="true" />}
+                    <span>{t(item.title)}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>

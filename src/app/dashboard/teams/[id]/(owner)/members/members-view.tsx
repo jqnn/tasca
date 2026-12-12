@@ -4,7 +4,7 @@ import React from "react";
 import TeamMembersTable from "~/app/dashboard/teams/[id]/(owner)/members/members-table";
 import TeamInvitesTable from "~/app/dashboard/teams/[id]/(owner)/members/invites-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { ChildrenHeader, SiteTitle } from "~/components/ui/site-header";
+import { PageHeader } from "~/components/ui/site-header";
 import { useTranslations } from "next-intl";
 
 export default function TeamMembersView() {
@@ -16,12 +16,10 @@ export default function TeamMembersView() {
 
   return (
     <>
-      <ChildrenHeader>
-        <SiteTitle title={tab == "members" ? members : invites} />
-      </ChildrenHeader>
+      <PageHeader title={members} description={t("team.members.description")} />
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <TabsList className="w-full">
+        <TabsList className="mb-2">
           <TabsTrigger value="members">{members}</TabsTrigger>
           <TabsTrigger value="invites">{invites}</TabsTrigger>
         </TabsList>

@@ -84,6 +84,7 @@ export const instanceRouter = createTRPCRouter({
       where: { id: input.id },
       include: {
         template: true,
+        createdBy: { select: publicUserSelect },
         Signature: true,
         InstanceField: {
           include: {

@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toast } from "sonner";
 import type {
+  FieldType,
   InstanceStatus,
   ProjectTask,
   Role,
@@ -38,6 +39,10 @@ export function beautifyInstanceStatus(
   return t(
     `common.statuses.${status.toLowerCase() as Lowercase<InstanceStatus>}`,
   );
+}
+
+export function beautifyFieldType(t: TranslationFunction, type: FieldType) {
+  return t(`common.fieldTypes.${type.toLowerCase() as Lowercase<FieldType>}`);
 }
 
 export function beautifyRole(t: TranslationFunction, role: Role) {

@@ -1,12 +1,10 @@
 {
   "text": "Signature",
   "clear": "Clear",
-  "updating": {
-    "title": "Updating",
-    "message": "The signature is being updated..."
-  },
   "updated": {
     "title": "Updated",
     "message": "The signature has been updated."
-  }
+  },
+  "save": "Save signature",
+  "signed": "Signature at the time of completion."
 }

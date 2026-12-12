@@ -20,12 +20,14 @@ import {
 } from "~/components/ui/select";
 import { beautifyTeamRole, showErrorToast, showToast } from "~/lib/utils";
 import { isEnumValue } from "~/lib/enum";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
+import { Button } from "~/components/ui/button";
 
 type MemberRow = RouterOutputs["teamMember"]["findAll"][number];
 
 export default function TeamMembersTable() {
   const t = useTranslations();
+  const format = useFormatter();
   const team = useTeam();
   const teamId = team.team.id;
   const utils = api.useUtils();
@@ -65,27 +67,23 @@ export default function TeamMembersTable() {
     () => [
       {
         accessorKey: "userId",
-        header: () => <div className="text-center">{t("common.user")}</div>,
+        header: () => <div>{t("common.user")}</div>,
         cell: ({ row }) => (
-          <div className={"text-center"}>
+          <div className="font-medium">
             {row.original.user.displayName ?? row.original.user.userName}
           </div>
         ),
       },
       {
         accessorKey: "role",
-        header: () => <div className="text-center">{t("common.role")}</div>,
+        header: () => <div>{t("common.role")}</div>,
         cell: ({ row }) => {
           if (row.original.role == "OWNER") {
-            return (
-              <div className={"text-center"}>
-                {beautifyTeamRole(t, row.original.role)}
-              </div>
-            );
+            return <div>{beautifyTeamRole(t, row.original.role)}</div>;
           }
 
           return (
-            <div className={"flex flex-row justify-center gap-2"}>
+            <div>
               <Select
                 value={row.original.role}
                 onValueChange={(value) => {
@@ -97,7 +95,11 @@ export default function TeamMembersTable() {
                   });
                 }}
               >
-                <SelectTrigger className="w-1/2">
+                <SelectTrigger
+                  size="sm"
+                  className="w-40"
+                  aria-label={t("common.role")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -117,38 +119,44 @@ export default function TeamMembersTable() {
       },
       {
         accessorKey: "joinedAt",
-        header: () => <div className="text-center">{t("team.joinedAt")}</div>,
+        header: () => <div>{t("team.joinedAt")}</div>,
         cell: ({ row }) => (
-          <div className="text-center">
-            {row.original.joinedAt.toLocaleString()}
+          <div className="text-muted-foreground tabular-nums">
+            {format.dateTime(row.original.joinedAt, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
           </div>
         ),
       },
       {
         accessorKey: "actions",
         header: () => (
-          <div className={"text-center"}>{t("common.table.actions")}</div>
+          <span className="sr-only">{t("common.table.actions")}</span>
         ),
         cell: ({ row }) => {
           const original = row.original;
-          const isDisabled = original.role == "OWNER";
-          const disabledStyle = isDisabled ? "text-muted" : "";
+          const label = t("components.tableActions.removeMember");
 
           return (
-            <div className={"flex flex-row justify-center gap-2"}>
-              <IconTrash
-                className={`hover:cursor-pointer ${disabledStyle}`}
-                onClick={() => {
-                  if (isDisabled) return;
-                  setDeleteId(original.userId);
-                }}
-              />
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={label}
+                title={label}
+                disabled={original.role == "OWNER"}
+                onClick={() => setDeleteId(original.userId)}
+              >
+                <IconTrash aria-hidden="true" />
+              </Button>
             </div>
           );
         },
       },
     ],
-    [t, updateRole],
+    [t, format, updateRole],
   );
 
   if (!team) {

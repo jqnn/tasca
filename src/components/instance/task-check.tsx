@@ -3,9 +3,7 @@
 import * as React from "react";
 import { api } from "~/trpc/react";
 import { showErrorToast } from "~/lib/utils";
-import type { InstanceStatus, InstanceTask, ProjectTask } from "@prisma/client";
-import { Checkbox } from "~/components/ui/checkbox";
-import type { CheckedState } from "@radix-ui/react-checkbox";
+import type { InstanceStatus } from "@prisma/client";
 import { useTranslations } from "next-intl";
 
 /**
@@ -22,77 +20,67 @@ function useSyncedStatus(status: InstanceStatus) {
   return [current, setCurrent] as const;
 }
 
-export function TaskCheck({
-  instance,
-  disabled,
-}: {
-  instance: InstanceTask;
-  disabled: boolean;
+/**
+ * Checked state of a process task. Ticking updates the UI right away and
+ * rolls back if the server rejects the change.
+ */
+export function useInstanceTaskCheck(task: {
+  id: number;
+  instanceId: number;
+  status: InstanceStatus;
 }) {
-  const t = useTranslations();
-  const utils = api.useUtils();
-  const [status, setStatus] = useSyncedStatus(instance.status);
-
-  const updateMutation = api.instance.updateState.useMutation({
-    onError: () => {
-      showErrorToast(t);
-    },
-    onSuccess: (data) => {
-      setStatus(data.status);
-      void utils.instance.find.invalidate({ id: instance.instanceId });
-    },
-  });
-
-  const handleCheckedChange = (value: CheckedState) => {
-    const checked = value as boolean;
-
-    updateMutation.mutate({
-      id: instance.id,
-      value: checked,
-    });
-  };
-
-  return (
-    <div className={"flex justify-center"}>
-      <Checkbox
-        checked={status == "COMPLETED"}
-        disabled={disabled}
-        onCheckedChange={handleCheckedChange}
-      />
-    </div>
-  );
-}
-
-export function ProjectTaskCheck({ task }: { task: ProjectTask }) {
   const t = useTranslations();
   const utils = api.useUtils();
   const [status, setStatus] = useSyncedStatus(task.status);
 
-  const updateMutation = api.teamProjects.updateState.useMutation({
+  const { mutate } = api.instance.updateState.useMutation({
     onError: () => {
+      setStatus(task.status);
       showErrorToast(t);
     },
     onSuccess: (data) => {
       setStatus(data.status);
+    },
+    onSettled: () => {
+      void utils.instance.find.invalidate({ id: task.instanceId });
+    },
+  });
+
+  const setChecked = (checked: boolean) => {
+    setStatus(checked ? "COMPLETED" : "OPEN");
+    mutate({ id: task.id, value: checked });
+  };
+
+  return [status === "COMPLETED", setChecked] as const;
+}
+
+/** Checked state of a project task, with the same optimistic behaviour. */
+export function useProjectTaskCheck(task: {
+  id: number;
+  projectId: number;
+  status: InstanceStatus;
+}) {
+  const t = useTranslations();
+  const utils = api.useUtils();
+  const [status, setStatus] = useSyncedStatus(task.status);
+
+  const { mutate } = api.teamProjects.updateState.useMutation({
+    onError: () => {
+      setStatus(task.status);
+      showErrorToast(t);
+    },
+    onSuccess: (data) => {
+      setStatus(data.status);
+    },
+    onSettled: () => {
       void utils.teamProjects.find.invalidate({ id: task.projectId });
     },
   });
 
-  const handleCheckedChange = (value: CheckedState) => {
-    const checked = value as boolean;
-
-    updateMutation.mutate({
-      id: task.id,
-      value: checked,
-    });
+  const setChecked = (checked: boolean) => {
+    setStatus(checked ? "COMPLETED" : "OPEN");
+    mutate({ id: task.id, value: checked });
   };
 
-  return (
-    <div className={"flex justify-center"}>
-      <Checkbox
-        checked={status == "COMPLETED"}
-        onCheckedChange={handleCheckedChange}
-      />
-    </div>
-  );
+  return [status === "COMPLETED", setChecked] as const;
 }

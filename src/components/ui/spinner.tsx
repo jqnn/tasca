@@ -18,7 +18,7 @@ export default function Spinner({ label, className }: SpinnerProps) {
     >
       <div
         aria-hidden="true"
-        className="border-primary size-10 animate-spin rounded-full border-4 border-solid border-t-transparent"
+        className="border-primary/25 border-t-primary size-7 animate-spin rounded-full border-[3px] border-solid"
       />
       <span className="sr-only">{label ?? t("loading")}</span>
     </div>

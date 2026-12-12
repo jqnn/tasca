@@ -8,7 +8,7 @@ import { SidebarComponent } from "~/components/navigation/sidebar/sidebar";
 import { api } from "~/trpc/server";
 
 export const metadata: Metadata = {
-  title: "tasca | Dashboard",
+  title: "Dashboard",
 };
 
 export default async function DashboardLayout({
@@ -30,15 +30,7 @@ export default async function DashboardLayout({
     <SessionProvider session={session}>
       <SidebarProvider>
         <SidebarComponent variant="inset" role={role} />
-        <SidebarInset>
-          <div className="flex flex-1 flex-col">
-            <div className="@container/main flex flex-1 flex-col gap-2">
-              <div className="flex flex-col gap-4 p-4 md:gap-6 md:py-6">
-                {children}
-              </div>
-            </div>
-          </div>
-        </SidebarInset>
+        <SidebarInset className="@container/main">{children}</SidebarInset>
       </SidebarProvider>
     </SessionProvider>
   );

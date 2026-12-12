@@ -8,12 +8,12 @@ import { Role } from "@prisma/client";
 import { DataTable } from "~/components/table/data-table";
 import CreateUserDialog from "~/app/dashboard/(admin)/users/(dialogs)/create-user";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
-import { centeredColumn, centeredDataColumn } from "~/components/table/table";
+import { textColumn, dataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import { beautifyRole, showErrorToast, showToast } from "~/lib/utils";
 import { isEnumValue } from "~/lib/enum";
 import Spinner from "~/components/ui/spinner";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   Select,
   SelectContent,
@@ -26,6 +26,7 @@ type UserRow = RouterOutputs["user"]["findAll"][number];
 
 export default function UsersTable() {
   const t = useTranslations();
+  const format = useFormatter();
   const utils = api.useUtils();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
@@ -59,15 +60,15 @@ export default function UsersTable() {
 
   const columns = React.useMemo<ColumnDef<UserRow>[]>(
     () => [
-      centeredColumn("userName", t("user.userName")),
-      centeredColumn("displayName", t("user.displayName")),
-      centeredDataColumn(t("common.role"), (user) => {
+      textColumn("userName", t("user.userName")),
+      textColumn("displayName", t("user.displayName")),
+      dataColumn(t("common.role"), (user) => {
         if (user.userName == "admin") {
           return beautifyRole(t, user.role);
         }
 
         return (
-          <div className={"flex flex-row justify-center gap-2"}>
+          <div>
             <Select
               value={user.role}
               onValueChange={(value) => {
@@ -78,7 +79,11 @@ export default function UsersTable() {
                 });
               }}
             >
-              <SelectTrigger className="w-1/2">
+              <SelectTrigger
+                size="sm"
+                className="w-40"
+                aria-label={t("common.role")}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -94,8 +99,8 @@ export default function UsersTable() {
           </div>
         );
       }),
-      centeredColumn("createdAt", t("common.createdAt"), (value) =>
-        value.toLocaleString(),
+      textColumn("createdAt", t("common.createdAt"), (value) =>
+        format.dateTime(value, { dateStyle: "medium", timeStyle: "short" }),
       ),
       TableActions(
         t("common.table.actions"),
@@ -104,7 +109,7 @@ export default function UsersTable() {
         (value) => value.userName == "admin",
       ),
     ],
-    [t, updateRole],
+    [t, format, updateRole],
   );
 
   if (status !== "success") {
@@ -115,6 +120,9 @@ export default function UsersTable() {
     <DataTable
       data={data}
       columns={columns}
+      title={t("common.sidebar.users")}
+      description={t("user.admin.users")}
+      buttonText={t("user.admin.newUser")}
       onButtonClick={() => setCreateOpen(true)}
     >
       {createOpen && (

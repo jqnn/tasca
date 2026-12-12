@@ -1,0 +1,81 @@
+"use client";
+
+import Link from "next/link";
+import { IconChevronRight } from "@tabler/icons-react";
+import { useTranslations } from "next-intl";
+import type { ProcessListItem } from "~/types/api";
+import { TickStrip } from "~/components/ui/tick-strip";
+import { StatusBadge } from "~/components/ui/status-badge";
+
+/** The first field identifies a process best (e.g. the hostname). */
+export function processTitle(process: ProcessListItem) {
+  const first = [...process.InstanceField].sort(
+    (a, b) => a.field.order - b.field.order,
+  )[0];
+  const value = first?.value.trim();
+  return value ? { label: first!.field.label, value } : null;
+}
+
+export function processCreator(process: ProcessListItem) {
+  return process.createdBy
+    ? (process.createdBy.displayName ?? process.createdBy.userName)
+    : null;
+}
+
+/** One process in the register: what, who, and how far along. */
+export function ProcessRow({ process }: { process: ProcessListItem }) {
+  const t = useTranslations();
+  const identity = processTitle(process);
+  const creator = processCreator(process) ?? t("common.unknown");
+  const total = process.InstanceTask.length;
+  const done = process.InstanceTask.filter(
+    (task) => task.status === "COMPLETED",
+  ).length;
+
+  return (
+    <li>
+      <Link
+        href={`/dashboard/teams/${process.teamId}/processes/${process.id}`}
+        className="group hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3.5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_9rem_minmax(8rem,13rem)_1rem]"
+      >
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate font-medium">
+              {identity ? identity.value : process.template.name}
+            </p>
+            {process.status === "COMPLETED" && (
+              <StatusBadge status={process.status} />
+            )}
+          </div>
+          <p className="text-muted-foreground truncate text-sm">
+            {identity ? process.template.name : t("team.processes.noDetails")}
+          </p>
+        </div>
+
+        <p className="text-muted-foreground hidden truncate text-sm sm:block">
+          {creator}
+        </p>
+
+        <div className="flex items-center gap-3">
+          <TickStrip
+            done={done}
+            total={total}
+            label={t("components.progress.tasks", { done, total })}
+            className="flex-1"
+          />
+          <span
+            aria-hidden="true"
+            className="text-muted-foreground w-9 shrink-0 text-right text-xs tabular-nums"
+          >
+            {done}/{total}
+          </span>
+        </div>
+
+        <IconChevronRight
+          aria-hidden="true"
+          className="text-muted-foreground/60 group-hover:text-foreground hidden size-4 transition-colors sm:block"
+        />
+      </Link>
+    </li>
+  );
+}

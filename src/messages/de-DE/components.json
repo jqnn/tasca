@@ -5,24 +5,50 @@
   },
   "tableActions": {
     "edit": "Bearbeiten",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "removeMember": "Aus Team entfernen"
   },
   "teamCard": {
-    "tasks": "Aufgaben - {count}",
-    "description": "Beschreibung - {description}",
-    "members": "Mitglieder - {count}",
-    "owner": "Besitzer - {owner}"
+    "members": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+    "owner": "Besitzer: {owner}"
   },
   "navigation": {
     "home": "tasca – zu den Teams",
     "deleteTeam": "Team löschen",
-    "leaveTeam": "Team verlassen"
+    "leaveTeam": "Team verlassen",
+    "team": "Team-Bereiche",
+    "teamActions": "Team-Aktionen",
+    "manageMembers": "Mitglieder verwalten"
   },
   "templates": {
     "fields": "Felder",
     "tasks": "Aufgaben"
   },
   "signature": {
-    "canvas": "Unterschriftenfeld. Unterschreibe mit der Maus, einem Stift oder dem Finger."
+    "canvas": "Unterschreibe im Feld mit Maus, Stift oder Finger und speichere die Unterschrift."
+  },
+  "list": {
+    "open": "Offen",
+    "all": "Alle",
+    "scope": "Anzeigen",
+    "noMatches": {
+      "title": "Keine Treffer",
+      "description": "Nichts passt zu „{query}“. Prüfe die Schreibweise oder suche nach etwas anderem."
+    }
+  },
+  "progress": {
+    "tasks": "{done} von {total} Aufgaben erledigt"
+  },
+  "userMenu": {
+    "theme": "Darstellung",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "Wie System"
+  },
+  "field": {
+    "saving": "Speichert…",
+    "saved": "Gespeichert",
+    "error": "Nicht gespeichert",
+    "required": "Noch leer"
   }
 }

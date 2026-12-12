@@ -7,7 +7,7 @@ import type { TemplateTask } from "@prisma/client";
 import { SortableDataTable } from "~/components/table/sortable-table";
 import { api } from "~/trpc/react";
 import { showErrorToast, showToast } from "~/lib/utils";
-import { centeredColumn } from "~/components/table/table";
+import { textColumn } from "~/components/table/table";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TableActions from "~/components/table/table-actions";
 import CreateTemplateTaskDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-task";
@@ -50,8 +50,8 @@ export default function TemplateTaskTable({
 
   const columns = React.useMemo<ColumnDef<TemplateTask>[]>(
     () => [
-      centeredColumn("task", t("team.common.task")),
-      centeredColumn("description", t("common.description")),
+      textColumn("task", t("team.common.task")),
+      textColumn("description", t("common.description")),
       TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
     ],
     [t],
@@ -62,6 +62,7 @@ export default function TemplateTaskTable({
       <SortableDataTable
         data={tableData}
         columns={columns}
+        buttonText={t("team.project.addTask")}
         onButtonClick={() => setCreateOpen(true)}
         onSaveButtonClick={(data) => {
           updateTaskOrder.mutate({

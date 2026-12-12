@@ -7,17 +7,18 @@ import { api, type RouterOutputs } from "~/trpc/react";
 import { DataTable } from "~/components/table/data-table";
 import CreateTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/create-template";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
-import { centeredColumn, centeredDataColumn } from "~/components/table/table";
+import { textColumn, dataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import Spinner from "~/components/ui/spinner";
 import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 
 type TemplateRow = RouterOutputs["template"]["findAll"][number];
 
 export default function TeamTemplatesTable() {
   const t = useTranslations();
+  const format = useFormatter();
   const team = useTeam();
   const teamId = team.team.id;
   const utils = api.useUtils();
@@ -30,24 +31,24 @@ export default function TeamTemplatesTable() {
 
   const columns = React.useMemo<ColumnDef<TemplateRow>[]>(
     () => [
-      centeredColumn(
+      textColumn(
         "name",
         t("common.name"),
         null,
         `/dashboard/teams/${teamId}/templates/:id`,
       ),
-      centeredColumn("description", t("common.description")),
-      centeredDataColumn(t("common.creator"), (template) =>
+      textColumn("description", t("common.description")),
+      dataColumn(t("common.creator"), (template) =>
         template.createdBy
           ? (template.createdBy.displayName ?? template.createdBy.userName)
           : t("common.unknown"),
       ),
-      centeredColumn("createdAt", t("common.createdAt"), (value) =>
-        value.toLocaleString(),
+      textColumn("createdAt", t("common.createdAt"), (value) =>
+        format.dateTime(value, { dateStyle: "medium", timeStyle: "short" }),
       ),
       TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
     ],
-    [t, teamId],
+    [t, format, teamId],
   );
 
   if (!team) {
@@ -62,6 +63,10 @@ export default function TeamTemplatesTable() {
     <DataTable
       data={data}
       columns={columns}
+      title={t("team.navigation.templates")}
+      description={t("team.templates.description")}
+      buttonText={t("team.templates.new")}
+      emptyText={t("team.templates.empty")}
       onButtonClick={() => setShowModal(true)}
     >
       {showModal && (

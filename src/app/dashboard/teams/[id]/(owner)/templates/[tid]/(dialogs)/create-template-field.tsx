@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
+import { beautifyFieldType } from "~/lib/utils";
 import { FieldType, type TemplateField } from "@prisma/client";
 import { api } from "~/trpc/react";
 import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
@@ -64,7 +65,7 @@ export default function CreateTemplateFieldDialog({
             required
             options={Object.values(FieldType).map((type) => ({
               value: type,
-              label: type,
+              label: beautifyFieldType(t, type),
             }))}
           />
         </>

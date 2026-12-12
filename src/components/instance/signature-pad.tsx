@@ -19,7 +19,6 @@ export default function SignaturePad({
 }: PageProps) {
   const t = useTranslations();
   const { resolvedTheme } = useTheme();
-  const headingId = useId();
   const descriptionId = useId();
   const sigCanvasRef = useRef<SignatureCanvas>(null);
   const penColor = resolvedTheme === "dark" ? "white" : "black";
@@ -50,32 +49,36 @@ export default function SignaturePad({
   };
 
   return (
-    <div className={"mt-8 flex w-full flex-col"}>
-      <h2 id={headingId} className={"font-semibold"}>
-        {t("signature.text")}
-      </h2>
-      <p id={descriptionId} className="sr-only">
-        {t("components.signature.canvas")}
+    <div className="flex w-full flex-col gap-3">
+      <p id={descriptionId} className="text-muted-foreground text-sm">
+        {disabled ? t("signature.signed") : t("components.signature.canvas")}
       </p>
-      <SignatureCanvas
-        ref={sigCanvasRef}
-        penColor={penColor}
-        canvasProps={{
-          height: 400,
-          className: "w-full border rounded-md",
-          role: "img",
-          "aria-labelledby": headingId,
-          "aria-describedby": descriptionId,
-          "aria-disabled": disabled || undefined,
-        }}
-      />
+      <div className="bg-card relative overflow-hidden rounded-lg border">
+        {/* signing line, drawn behind the transparent canvas */}
+        <div
+          aria-hidden="true"
+          className="border-foreground/25 pointer-events-none absolute inset-x-8 bottom-14 border-b border-dashed"
+        />
+        <SignatureCanvas
+          ref={sigCanvasRef}
+          penColor={penColor}
+          canvasProps={{
+            height: 400,
+            className: "relative block w-full touch-none",
+            role: "img",
+            "aria-label": t("signature.text"),
+            "aria-describedby": descriptionId,
+            "aria-disabled": disabled || undefined,
+          }}
+        />
+      </div>
       {!disabled && (
-        <div className="mt-2 ml-auto space-x-2">
-          <Button onClick={clear} variant={"destructive"}>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={clear} variant={"outline"}>
             {t("signature.clear")}
           </Button>
-          <Button onClick={save} variant={"default"}>
-            {t("common.save")}
+          <Button onClick={save} variant={"secondary"}>
+            {t("signature.save")}
           </Button>
         </div>
       )}

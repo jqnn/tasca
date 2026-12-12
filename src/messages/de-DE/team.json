@@ -25,12 +25,8 @@
     }
   },
   "common": {
-    "process": "Prozess",
-    "project": "Projekt",
     "task": "Aufgabe",
-    "editedAt": "Bearbeitet am",
-    "editor": "Bearbeiter",
-    "mark-as-done": "Als Fertig markieren"
+    "editor": "Bearbeiter"
   },
   "field": {
     "label": "Bezeichnung",
@@ -47,15 +43,11 @@
     }
   },
   "filter": {
-    "process": "Prozesse finden",
-    "project": "Projekte finden"
+    "process": "Prozesse durchsuchen",
+    "project": "Projekte durchsuchen"
   },
   "mark-as-done": {
     "process": {
-      "loading": {
-        "title": "Beenden",
-        "message": "Der Prozess wird als Beendet markiert..."
-      },
       "success": {
         "title": "Beendet",
         "message": "Der Prozess wurde als Beendet markiert."
@@ -63,10 +55,6 @@
       "not-done": "Es wurden noch nicht alle Aufgaben und Felder dieses Prozesses erledigt."
     },
     "project": {
-      "loading": {
-        "title": "Beenden",
-        "message": "Das Projekt wird als Beendet markiert..."
-      },
       "success": {
         "title": "Beendet",
         "message": "Das Projekt wurde als Beendet markiert."
@@ -75,10 +63,6 @@
     }
   },
   "update-editor": {
-    "loading": {
-      "title": "Bearbeiter",
-      "message": "Der Bearbeiter der Aufgabe wird aktualisiert..."
-    },
     "success": {
       "title": "Bearbeiter",
       "message": "Der Bearbeiter der Aufgabe wurde aktualisiert."
@@ -93,5 +77,65 @@
       "title": "Rolle",
       "message": "Die Rolle des Benutzers wurde aktualisert."
     }
+  },
+  "list": {
+    "new": "Neues Team",
+    "description": "Wähle ein Team, um seine Prozesse und Projekte zu öffnen.",
+    "personal": "Dein persönlicher Bereich",
+    "onlyYou": "Nur für dich",
+    "empty": {
+      "title": "Noch in keinem Team",
+      "description": "Sobald dich jemand einlädt, erscheint das Team hier. Offene Einladungen findest du unter „Einladungen“."
+    }
+  },
+  "processes": {
+    "new": "Neuer Prozess",
+    "description": "Checklisten, die gerade abgearbeitet werden.",
+    "noDetails": "Noch keine Angaben",
+    "empty": {
+      "title": "Keine offenen Prozesse",
+      "description": "Starte einen Prozess aus einer Vorlage und hake die Aufgaben Schritt für Schritt ab."
+    }
+  },
+  "projects": {
+    "new": "Neues Projekt",
+    "description": "Einmalige Vorhaben, deren Aufgaben im Team verteilt werden.",
+    "noTasks": "Noch keine Aufgaben",
+    "empty": {
+      "title": "Keine offenen Projekte",
+      "description": "Lege ein Projekt an, um Aufgaben im Team zu verteilen."
+    }
+  },
+  "process": {
+    "details": "Angaben",
+    "detailsHint": "Änderungen werden automatisch gespeichert.",
+    "tasks": "Aufgaben",
+    "doneAt": "erledigt {date}",
+    "startedBy": "Gestartet von {name} am {date}.",
+    "completedAt": "Abgeschlossen am {date}.",
+    "remainingTasks": "{count, plural, one {# Aufgabe offen} other {# Aufgaben offen}}",
+    "emptyFields": "{count, plural, one {# Feld leer} other {# Felder leer}}",
+    "ready": "Alles erledigt. Der Prozess kann abgeschlossen werden.",
+    "complete": "Prozess abschließen"
+  },
+  "project": {
+    "addTask": "Aufgabe hinzufügen",
+    "ready": "Alle Aufgaben erledigt. Das Projekt kann abgeschlossen werden.",
+    "complete": "Projekt abschließen",
+    "empty": {
+      "title": "Noch keine Aufgaben",
+      "description": "Füge die erste Aufgabe hinzu und weise sie jemandem im Team zu."
+    }
+  },
+  "templates": {
+    "new": "Neue Vorlage",
+    "description": "Vorlagen legen fest, welche Angaben und Aufgaben ein Prozess hat.",
+    "empty": "Noch keine Vorlagen. Lege die erste an, damit dein Team Prozesse starten kann.",
+    "needsSignature": "Prozesse aus dieser Vorlage werden unterschrieben.",
+    "delete": "Vorlage löschen",
+    "addField": "Feld hinzufügen"
+  },
+  "members": {
+    "description": "Lege fest, wer im Team ist und wer Vorlagen pflegen darf."
   }
 }

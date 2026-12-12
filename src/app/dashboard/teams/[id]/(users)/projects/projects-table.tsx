@@ -2,74 +2,85 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { IconFolder, IconPlus } from "@tabler/icons-react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
-import Spinner from "~/components/ui/spinner";
 import { useTeam } from "~/context/TeamProvider";
-import { ProjectCardComponent } from "~/components/cards/project-card";
+import { ProjectRow } from "~/components/cards/project-row";
 import CreateProjectDialog from "~/app/dashboard/teams/[id]/(users)/projects/(dialogs)/create-project";
-import { Switch } from "~/components/ui/switch";
-import { Label } from "~/components/ui/label";
-import { useTranslations } from "next-intl";
-import { Input } from "~/components/ui/input";
+import { PageHeader } from "~/components/ui/site-header";
+import { EmptyState } from "~/components/ui/empty-state";
+import {
+  ListSkeleton,
+  ListToolbar,
+  type ListScope,
+  matchesQuery,
+} from "~/components/list-toolbar";
 
 export function TeamProjectsTable() {
   const t = useTranslations();
   const team = useTeam();
   const [showModal, setShowModal] = React.useState(false);
-  const [showComplete, setShowComplete] = React.useState(false);
+  const [scope, setScope] = React.useState<ListScope>("open");
   const [filter, setFilter] = React.useState("");
 
   const router = useRouter();
 
-  const { data: projects, status } = api.teamProjects.findAll.useQuery({
+  const { data, status } = api.teamProjects.findAll.useQuery({
     teamId: team.team.id,
-    completed: showComplete,
+    completed: scope === "all",
   });
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
+  const projects = (data ?? []).filter((project) =>
+    matchesQuery(filter, project.name, project.description),
+  );
+
+  const createButton = (
+    <Button onClick={() => setShowModal(true)}>
+      <IconPlus aria-hidden="true" />
+      {t("team.projects.new")}
+    </Button>
+  );
 
   return (
-    <div className={"w-full"}>
-      <div className="flex items-center pb-4">
-        <Button
-          variant="outline"
-          className="mr-auto"
-          onClick={() => setShowModal(true)}
-        >
-          {t("common.create")}
-        </Button>
+    <div className="w-full">
+      <PageHeader
+        title={t("team.navigation.projects")}
+        description={t("team.projects.description")}
+        actions={createButton}
+      />
 
-        <div className="flex items-center p-4">
-          <Input
-            className="max-w-md"
-            placeholder={t("team.filter.project")}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </div>
+      <ListToolbar
+        search={filter}
+        onSearchChange={setFilter}
+        searchPlaceholder={t("team.filter.project")}
+        scope={scope}
+        onScopeChange={setScope}
+      />
 
-        <div className="flex items-center space-x-2">
-          <Switch
-            checked={showComplete}
-            onCheckedChange={setShowComplete}
-            id="completed"
-          />
-          <Label htmlFor="completed">{t("common.show-finished")}</Label>
-        </div>
-      </div>
-
-      {projects && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {projects
-            .filter((project) =>
-              project.name.toLowerCase().includes(filter.toLowerCase()),
-            )
-            .map((project) => (
-              <ProjectCardComponent key={project.id} project={project} />
-            ))}
-        </div>
+      {status !== "success" ? (
+        <ListSkeleton />
+      ) : projects.length > 0 ? (
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {projects.map((project) => (
+            <ProjectRow key={project.id} project={project} />
+          ))}
+        </ul>
+      ) : filter.trim() ? (
+        <EmptyState
+          title={t("components.list.noMatches.title")}
+          description={t("components.list.noMatches.description", {
+            query: filter.trim(),
+          })}
+        />
+      ) : (
+        <EmptyState
+          icon={<IconFolder />}
+          title={t("team.projects.empty.title")}
+          description={t("team.projects.empty.description")}
+          action={createButton}
+        />
       )}
 
       {showModal && (
