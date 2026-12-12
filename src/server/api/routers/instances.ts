@@ -32,6 +32,20 @@ function assertOpen(instance: { status: InstanceStatus } | null | undefined) {
   }
 }
 
+/** What a process row in a list needs: identity, creator and progress. */
+export const processListInclude = {
+  template: { select: { id: true, name: true } },
+  createdBy: { select: publicUserSelect },
+  InstanceField: {
+    select: {
+      id: true,
+      value: true,
+      field: { select: { label: true, order: true } },
+    },
+  },
+  InstanceTask: { select: { id: true, status: true } },
+} as const;
+
 /** Selects the parent process' status of a field, task or signature. */
 const instanceStatusSelect = {
   instance: { select: { status: true } },
@@ -54,18 +68,7 @@ export const instanceRouter = createTRPCRouter({
         cursor: input.cursor ? { id: input.cursor } : undefined,
         skip: input.cursor ? 1 : 0,
         orderBy: { id: "asc" },
-        include: {
-          template: { select: { id: true, name: true } },
-          createdBy: { select: publicUserSelect },
-          InstanceField: {
-            select: {
-              id: true,
-              value: true,
-              field: { select: { label: true, order: true } },
-            },
-          },
-          InstanceTask: { select: { id: true, status: true } },
-        },
+        include: processListInclude,
       });
 
       let nextCursor: typeof input.cursor | null = null;

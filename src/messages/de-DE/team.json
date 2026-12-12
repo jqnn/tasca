@@ -3,6 +3,7 @@
   "sentAt": "Gesendet am",
   "joinedAt": "Beigetreten am",
   "navigation": {
+    "overview": "Übersicht",
     "processes": "Prozesse",
     "projects": "Projekte",
     "templates": "Vorlagen",
@@ -137,5 +138,37 @@
   },
   "members": {
     "description": "Lege fest, wer im Team ist und wer Vorlagen pflegen darf."
+  },
+  "overview": {
+    "description": "Das Wichtigste im Team auf einen Blick.",
+    "figures": "Kennzahlen",
+    "stats": {
+      "openProcesses": "Offene Prozesse",
+      "stale": "{count} seit über {days} Tagen offen",
+      "noneStale": "Keiner hängt fest",
+      "completed": "Abgeschlossen",
+      "lastDays": "in den letzten {days} Tagen",
+      "openProjects": "Offene Projekte",
+      "openTasks": "{count, plural, =0 {keine offenen Aufgaben} one {# offene Aufgabe} other {# offene Aufgaben}}",
+      "myTasks": "Meine Aufgaben",
+      "unassigned": "{count, plural, one {# Aufgabe ohne Bearbeiter} other {# Aufgaben ohne Bearbeiter}}",
+      "allAssigned": "Alle Aufgaben zugewiesen"
+    },
+    "myTasks": {
+      "title": "Meine Aufgaben",
+      "empty": "Dir sind gerade keine offenen Aufgaben zugewiesen."
+    },
+    "more": "und {count} weitere",
+    "activity": {
+      "title": "Aktivität",
+      "description": "Prozesse pro Woche, letzte {weeks} Wochen",
+      "started": "Gestartet",
+      "completed": "Abgeschlossen",
+      "week": "Woche",
+      "weekOf": "Woche ab {date}"
+    },
+    "recentProcesses": "Zuletzt gestartete Prozesse",
+    "openProjects": "Offene Projekte",
+    "showAll": "Alle anzeigen"
   }
 }

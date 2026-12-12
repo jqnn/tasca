@@ -19,7 +19,7 @@ export function TeamCardComponent({ team }: { team: TeamListItem }) {
 
   return (
     <Link
-      href={`/dashboard/teams/${team.id}/processes`}
+      href={`/dashboard/teams/${team.id}/overview`}
       className="group bg-card hover:border-foreground/20 focus-visible:ring-ring/50 flex h-full flex-col rounded-xl border p-5 transition-colors outline-none focus-visible:ring-[3px]"
     >
       <div className="flex items-start justify-between gap-3">
