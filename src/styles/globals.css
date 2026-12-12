@@ -8,26 +8,26 @@
  *
  * The palette borrows from inspection tags on a workshop floor: petrol marks
  * what is done (primary actions, ticked tasks), amber marks what is still open.
- * Everything else stays in cool, slightly green greys so those two signals
- * carry the meaning.
+ * Everything else stays in warm, paper-like neutrals (light) and plain
+ * charcoal (dark) so those two signals carry the meaning.
  */
 :root {
   --radius: 0.5rem;
 
-  --background: #ffffff;
-  --foreground: #17201c;
-  --card: #ffffff;
-  --card-foreground: #17201c;
+  --background: #faf9f6;
+  --foreground: #1c1b18;
+  --card: #fffefc;
+  --card-foreground: #1c1b18;
   --popover: #ffffff;
-  --popover-foreground: #17201c;
+  --popover-foreground: #1c1b18;
 
   --primary: #0d6b63;
   --primary-foreground: #ffffff;
-  --secondary: #eef2ef;
-  --secondary-foreground: #17201c;
-  --muted: #f2f5f3;
-  --muted-foreground: #56625d;
-  --accent: #e3efea;
+  --secondary: #f0eee8;
+  --secondary-foreground: #1c1b18;
+  --muted: #f3f1ec;
+  --muted-foreground: #5f5b53;
+  --accent: #e4eeea;
   --accent-foreground: #0a4f49;
   --destructive: #c2362b;
   --destructive-foreground: #ffffff;
@@ -35,70 +35,70 @@
   /* open / pending work */
   --signal: #c98a12;
   --signal-foreground: #7a4f05;
-  --signal-soft: #fbf1dc;
+  --signal-soft: #f8eedb;
 
-  --border: #dde3df;
-  --input: #cbd4cf;
+  --border: #e3e0d8;
+  --input: #d1ccc2;
   --ring: #0d6b63;
 
   --chart-1: #0d6b63;
   --chart-2: #c98a12;
   --chart-3: #4f7cac;
-  --chart-4: #7a8f86;
+  --chart-4: #8a857a;
   --chart-5: #c2362b;
 
-  --sidebar: #eef2ef;
-  --sidebar-foreground: #17201c;
+  --sidebar: #f2f0ea;
+  --sidebar-foreground: #1c1b18;
   --sidebar-primary: #0d6b63;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dfe7e2;
+  --sidebar-accent: #e6e3db;
   --sidebar-accent-foreground: #0a3f3a;
-  --sidebar-border: #dde3df;
+  --sidebar-border: #e3e0d8;
   --sidebar-ring: #0d6b63;
 
-  --shadow-color: 150 20% 12%;
+  --shadow-color: 40 12% 12%;
 }
 
 .dark {
-  --background: #121916;
-  --foreground: #e4eae7;
-  --card: #172019;
-  --card-foreground: #e4eae7;
-  --popover: #18221e;
-  --popover-foreground: #e4eae7;
+  --background: #121212;
+  --foreground: #e8e6e3;
+  --card: #1a1a1a;
+  --card-foreground: #e8e6e3;
+  --popover: #1e1e1e;
+  --popover-foreground: #e8e6e3;
 
   --primary: #45b5a6;
   --primary-foreground: #04201c;
-  --secondary: #1f2a26;
-  --secondary-foreground: #e4eae7;
-  --muted: #1b2521;
-  --muted-foreground: #98a6a0;
-  --accent: #1d302b;
+  --secondary: #242424;
+  --secondary-foreground: #e8e6e3;
+  --muted: #1f1f1f;
+  --muted-foreground: #a19e98;
+  --accent: #1a2b28;
   --accent-foreground: #9fe0d5;
   --destructive: #e5574b;
   --destructive-foreground: #ffffff;
 
   --signal: #e9aa3c;
   --signal-foreground: #f2c26a;
-  --signal-soft: #2c2415;
+  --signal-soft: #2a2317;
 
-  --border: #26332e;
-  --input: #34443d;
+  --border: #2a2a2a;
+  --input: #3a3a3a;
   --ring: #45b5a6;
 
   --chart-1: #45b5a6;
   --chart-2: #e9aa3c;
   --chart-3: #7ea6d4;
-  --chart-4: #98a6a0;
+  --chart-4: #a19e98;
   --chart-5: #e5574b;
 
-  --sidebar: #0d1311;
-  --sidebar-foreground: #e4eae7;
+  --sidebar: #0d0d0d;
+  --sidebar-foreground: #e8e6e3;
   --sidebar-primary: #45b5a6;
   --sidebar-primary-foreground: #04201c;
-  --sidebar-accent: #1b2622;
-  --sidebar-accent-foreground: #e4eae7;
-  --sidebar-border: #1e2925;
+  --sidebar-accent: #1f1f1f;
+  --sidebar-accent-foreground: #e8e6e3;
+  --sidebar-border: #1e1e1e;
   --sidebar-ring: #45b5a6;
 
   --shadow-color: 0 0% 0%;

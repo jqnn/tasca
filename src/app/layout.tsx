@@ -21,8 +21,8 @@ const archivo = Archivo({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef2ef" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1311" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f0ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0d0d" },
   ],
 };
 
