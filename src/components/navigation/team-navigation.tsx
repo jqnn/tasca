@@ -32,6 +32,7 @@ export function TeamTabs({ teamId }: { teamId: number }) {
   const base = `/dashboard/teams/${teamId}`;
 
   const tabs = [
+    { href: `${base}/overview`, label: t("team.navigation.overview") },
     { href: `${base}/processes`, label: t("team.navigation.processes") },
     { href: `${base}/projects`, label: t("team.navigation.projects") },
     ...(role === "OWNER" || role === "ADMINISTRATOR"

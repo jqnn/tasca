@@ -3,6 +3,7 @@
   "sentAt": "Sent on",
   "joinedAt": "Joined on",
   "navigation": {
+    "overview": "Overview",
     "processes": "Processes",
     "projects": "Projects",
     "templates": "Templates",
@@ -137,5 +138,37 @@
   },
   "members": {
     "description": "Decide who is in the team and who may maintain templates."
+  },
+  "overview": {
+    "description": "What matters in this team at a glance.",
+    "figures": "Key figures",
+    "stats": {
+      "openProcesses": "Open processes",
+      "stale": "{count} open for over {days} days",
+      "noneStale": "None stuck",
+      "completed": "Completed",
+      "lastDays": "in the last {days} days",
+      "openProjects": "Open projects",
+      "openTasks": "{count, plural, =0 {no open tasks} one {# open task} other {# open tasks}}",
+      "myTasks": "My tasks",
+      "unassigned": "{count, plural, one {# task without assignee} other {# tasks without assignee}}",
+      "allAssigned": "All tasks assigned"
+    },
+    "myTasks": {
+      "title": "My tasks",
+      "empty": "No open tasks are assigned to you right now."
+    },
+    "more": "and {count} more",
+    "activity": {
+      "title": "Activity",
+      "description": "Processes per week, last {weeks} weeks",
+      "started": "Started",
+      "completed": "Completed",
+      "week": "Week",
+      "weekOf": "Week of {date}"
+    },
+    "recentProcesses": "Recently started processes",
+    "openProjects": "Open projects",
+    "showAll": "Show all"
   }
 }

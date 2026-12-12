@@ -373,6 +373,10 @@ describe("team-scoped resources", () => {
       "FORBIDDEN",
     );
     await expectCode(
+      callerFor(OUTSIDER).team.overview({ id: TEAM_A }),
+      "FORBIDDEN",
+    );
+    await expectCode(
       callerFor(OUTSIDER).teamProjects.find({ id: 12 }),
       "FORBIDDEN",
     );
