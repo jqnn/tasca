@@ -14,6 +14,7 @@ import {
   teamMemberKeyInput,
   updateTeamMemberRoleInput,
 } from "~/lib/validators";
+import { actorOf, audit } from "~/server/audit";
 
 export const teamMemberRouter = createTRPCRouter({
   findAll: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
@@ -43,11 +44,21 @@ export const teamMemberRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      return ctx.db.teamMember.deleteMany({
+      const result = await ctx.db.teamMember.deleteMany({
         where: {
           AND: [{ userId: input.userId }, { teamId: input.teamId }],
         },
       });
+      if (result.count > 0) {
+        await audit(ctx.db, {
+          action:
+            input.userId === ctx.user.id ? "MEMBER_LEFT" : "MEMBER_REMOVED",
+          actor: actorOf(ctx),
+          target: { userId: input.userId },
+          team: { id: input.teamId },
+        });
+      }
+      return result;
     }),
 
   updateRole: protectedProcedure
@@ -64,7 +75,7 @@ export const teamMemberRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      return ctx.db.teamMember.updateMany({
+      const result = await ctx.db.teamMember.updateMany({
         where: {
           AND: [{ userId: input.userId }, { teamId: input.teamId }],
         },
@@ -72,6 +83,16 @@ export const teamMemberRouter = createTRPCRouter({
           role: input.role,
         },
       });
+      if (result.count > 0 && targetRole !== input.role) {
+        await audit(ctx.db, {
+          action: "MEMBER_ROLE_CHANGED",
+          actor: actorOf(ctx),
+          target: { userId: input.userId },
+          team: { id: input.teamId },
+          details: { from: targetRole, to: input.role },
+        });
+      }
+      return result;
     }),
 
   isMemberMutation: protectedProcedure

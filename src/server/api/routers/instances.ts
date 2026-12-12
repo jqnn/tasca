@@ -18,6 +18,7 @@ import {
   updateInstanceValueInput,
   updateSignatureInput,
 } from "~/lib/validators";
+import { actorOf, audit } from "~/server/audit";
 
 function assertOpen(instance: { status: InstanceStatus } | null | undefined) {
   if (!instance) {
@@ -115,7 +116,8 @@ export const instanceRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      return ctx.db.$transaction(async (tx) => {
+      let templateName: string | null = null;
+      const created = await ctx.db.$transaction(async (tx) => {
         const template = await tx.template.findUnique({
           where: { id: input.templateId },
           include: {
@@ -127,6 +129,7 @@ export const instanceRouter = createTRPCRouter({
         // re-checked inside the transaction in case the template was
         // deleted or moved concurrently
         if (!template || template.teamId !== input.teamId) return null;
+        templateName = template.name;
 
         const instance = await tx.instanceTemplate.create({
           data: {
@@ -165,17 +168,36 @@ export const instanceRouter = createTRPCRouter({
 
         return instance;
       });
+      if (created) {
+        await audit(ctx.db, {
+          action: "PROCESS_CREATED",
+          actor: actorOf(ctx),
+          target: { id: created.id, name: templateName },
+          team: { id: created.teamId },
+        });
+      }
+      return created;
     }),
 
   updateInstanceState: protectedProcedure
     .input(updateInstanceStateInput)
     .mutation(async ({ ctx, input }) => {
       await assertResourceRole(ctx, "instance", input.id);
-      return ctx.db.$transaction(async (tx) => {
+      // filled inside the transaction, read for the audit entry afterwards
+      const previous: {
+        current: {
+          status: InstanceStatus;
+          teamId: number;
+          name: string;
+        } | null;
+      } = { current: null };
+      const updated = await ctx.db.$transaction(async (tx) => {
         const instance = await tx.instanceTemplate.findUnique({
           where: { id: input.id },
           select: {
             status: true,
+            teamId: true,
+            template: { select: { name: true } },
             InstanceTask: { select: { status: true } },
             InstanceField: { select: { value: true } },
           },
@@ -184,6 +206,11 @@ export const instanceRouter = createTRPCRouter({
         if (!instance) {
           throw new TRPCError({ code: "NOT_FOUND" });
         }
+        previous.current = {
+          status: instance.status,
+          teamId: instance.teamId,
+          name: instance.template?.name ?? "",
+        };
 
         if (input.value === InstanceStatus.COMPLETED) {
           if (!isInstanceComplete(instance)) {
@@ -211,6 +238,19 @@ export const instanceRouter = createTRPCRouter({
           data: { status: input.value, closedAt: null },
         });
       });
+      const before = previous.current;
+      if (before && before.status !== updated.status) {
+        await audit(ctx.db, {
+          action:
+            updated.status === InstanceStatus.COMPLETED
+              ? "PROCESS_COMPLETED"
+              : "PROCESS_REOPENED",
+          actor: actorOf(ctx),
+          target: { id: updated.id, name: before.name || null },
+          team: { id: before.teamId },
+        });
+      }
+      return updated;
     }),
 
   updateValue: protectedProcedure

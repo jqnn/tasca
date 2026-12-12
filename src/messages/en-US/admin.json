@@ -1,0 +1,121 @@
+{
+  "dashboard": {
+    "title": "Overview",
+    "description": "Usage, teams and recent activity across this tasca instance."
+  },
+  "kpi": {
+    "users": "Users",
+    "usersHint": "{count, plural, =0 {No new users} one {# new} other {# new}} in the last 30 days",
+    "activeUsers": "Active users",
+    "activeUsersHint": "Signed in during the last 7 days",
+    "teams": "Teams",
+    "teamsHint": "{count, plural, one {plus # personal team} other {plus # personal teams}}",
+    "openProcesses": "Open processes",
+    "openProcessesHint": "{count} completed in total",
+    "openProjects": "Open projects",
+    "openProjectsHint": "{count} completed in total",
+    "logins": "Sign-ins (24 h)",
+    "loginsHint": "{count, plural, =0 {No failed attempts} one {# failed attempt} other {# failed attempts}}",
+    "templates": "Templates",
+    "templatesHint": "{count, plural, =0 {No pending invitations} one {# pending invitation} other {# pending invitations}}",
+    "duration": "Avg. process duration",
+    "durationHint": "Processes completed in the last 30 days",
+    "durationEmpty": "No completed processes yet",
+    "durationValue": {
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "days": "{count, plural, one {# day} other {# days}}"
+    }
+  },
+  "activity": {
+    "title": "Process activity",
+    "description": "Processes started and completed per day, last 30 days (UTC).",
+    "created": "Started",
+    "completed": "Completed",
+    "day": "{date}: {created} started, {completed} completed",
+    "summary": "{created} started and {completed} completed in the last 30 days."
+  },
+  "users": {
+    "title": "Users & sign-in",
+    "byRole": "By role",
+    "authMethods": "Authentication methods",
+    "count": "{count, plural, one {# user} other {# users}}",
+    "unencrypted": "unencrypted"
+  },
+  "health": {
+    "title": "Needs attention",
+    "allGood": "Nothing needs attention right now.",
+    "failedLogins": "{count, plural, one {# failed sign-in} other {# failed sign-ins}} in the last 24 hours.",
+    "unencrypted": "“{name}” connects to the directory without TLS or SSL.",
+    "singleAdmin": "There is only one administrator. Add a second one so the instance stays manageable.",
+    "stale": "{count, plural, one {# process has} other {# processes have}} been open for more than {days} days.",
+    "invites": "{count, plural, one {# invitation is} other {# invitations are}} still pending."
+  },
+  "teams": {
+    "title": "Teams",
+    "description": "Members, content and last activity of every team.",
+    "scope": "Teams to show",
+    "shared": "Shared",
+    "all": "Incl. personal",
+    "search": "Search teams or owners",
+    "personal": "Personal",
+    "columns": {
+      "team": "Team",
+      "owner": "Owner",
+      "members": "Members",
+      "templates": "Templates",
+      "processes": "Processes",
+      "projects": "Projects",
+      "lastActivity": "Last activity"
+    },
+    "openDone": "{open} open · {completed} done",
+    "invites": "{count, plural, one {# invite pending} other {# invites pending}}",
+    "noActivity": "No activity",
+    "empty": "No teams yet."
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Sign-ins, administrative changes and team activity, newest first.",
+    "search": "Search users, objects or teams",
+    "category": "Category",
+    "categories": {
+      "all": "All",
+      "auth": "Sign-in",
+      "users": "Users",
+      "teams": "Teams",
+      "content": "Content"
+    },
+    "empty": "No entries yet. Events are recorded from now on.",
+    "noMatches": "No entries match the filter.",
+    "loadMore": "Load more",
+    "someone": "Someone",
+    "unknown": "unknown",
+    "change": "{from} → {to}",
+    "actions": {
+      "LOGIN_SUCCEEDED": "<b>{actor}</b> signed in",
+      "LOGIN_FAILED": "Failed sign-in as <b>{actor}</b>",
+      "USER_CREATED": "<b>{actor}</b> created the user <b>{target}</b>",
+      "USER_DELETED": "<b>{actor}</b> deleted the user <b>{target}</b>",
+      "USER_ROLE_CHANGED": "<b>{actor}</b> changed the role of <b>{target}</b>",
+      "AUTH_METHOD_CREATED": "<b>{actor}</b> added the authentication method <b>{target}</b>",
+      "AUTH_METHOD_DELETED": "<b>{actor}</b> deleted the authentication method <b>{target}</b>",
+      "TEAM_CREATED": "<b>{actor}</b> created the team <b>{target}</b>",
+      "TEAM_DELETED": "<b>{actor}</b> deleted the team <b>{target}</b>",
+      "MEMBER_INVITED": "<b>{actor}</b> invited <b>{target}</b>",
+      "INVITE_ACCEPTED": "<b>{actor}</b> accepted an invitation",
+      "INVITE_DECLINED": "<b>{actor}</b> declined an invitation",
+      "INVITE_REVOKED": "<b>{actor}</b> revoked the invitation of <b>{target}</b>",
+      "MEMBER_REMOVED": "<b>{actor}</b> removed <b>{target}</b>",
+      "MEMBER_LEFT": "<b>{actor}</b> left the team",
+      "MEMBER_ROLE_CHANGED": "<b>{actor}</b> changed the team role of <b>{target}</b>",
+      "TEMPLATE_CREATED": "<b>{actor}</b> created the template <b>{target}</b>",
+      "TEMPLATE_DELETED": "<b>{actor}</b> deleted the template <b>{target}</b>",
+      "PROCESS_CREATED": "<b>{actor}</b> started a <b>{target}</b> process",
+      "PROCESS_COMPLETED": "<b>{actor}</b> completed a <b>{target}</b> process",
+      "PROCESS_REOPENED": "<b>{actor}</b> reopened a <b>{target}</b> process",
+      "PROJECT_CREATED": "<b>{actor}</b> created the project <b>{target}</b>",
+      "PROJECT_COMPLETED": "<b>{actor}</b> completed the project <b>{target}</b>",
+      "PROJECT_REOPENED": "<b>{actor}</b> reopened the project <b>{target}</b>"
+    }
+  }
+}

@@ -6,6 +6,7 @@ import {
 } from "~/lib/validators";
 import { withConflict } from "~/server/api/prisma-errors";
 import { assertAuthMethodAllowedInDemo } from "~/server/demo/guard";
+import { actorOf, audit } from "~/server/audit";
 
 export const authMethodRouter = createTRPCRouter({
   findAll: adminProcedure.query(async ({ ctx }) => {
@@ -35,7 +36,7 @@ export const authMethodRouter = createTRPCRouter({
     .input(createAuthMethodInput)
     .mutation(async ({ ctx, input }) => {
       assertAuthMethodAllowedInDemo(input.type);
-      return withConflict(
+      const authMethod = await withConflict(
         () =>
           ctx.db.authMethod.create({
             data: {
@@ -54,9 +55,31 @@ export const authMethodRouter = createTRPCRouter({
           }),
         "An authentication method with this description already exists.",
       );
+      await audit(ctx.db, {
+        action: "AUTH_METHOD_CREATED",
+        actor: actorOf(ctx),
+        target: { id: authMethod.id, name: authMethod.description },
+        details: { type: authMethod.type },
+      });
+      return authMethod;
     }),
 
   delete: adminProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-    return ctx.db.authMethod.deleteMany({ where: { id: input.id } });
+    const target = await ctx.db.authMethod.findUnique({
+      where: { id: input.id },
+      select: { description: true, type: true },
+    });
+    const result = await ctx.db.authMethod.deleteMany({
+      where: { id: input.id },
+    });
+    if (result.count > 0) {
+      await audit(ctx.db, {
+        action: "AUTH_METHOD_DELETED",
+        actor: actorOf(ctx),
+        target: { id: input.id, name: target?.description ?? null },
+        details: target ? { type: target.type } : undefined,
+      });
+    }
+    return result;
   }),
 });

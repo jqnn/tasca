@@ -16,3 +16,4 @@ export * from "./template";
 export * from "./template-field";
 export * from "./template-task";
 export * from "./user";
+export * from "./admin";

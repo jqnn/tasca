@@ -23,6 +23,7 @@ model User {
   TeamInvites      TeamInvite[]
   Project          Project[]
   ProjectTask      ProjectTask[]
+  AuditLog         AuditLog[]
 }
 
 model AuthMethod {
@@ -188,6 +189,29 @@ model ProjectTask {
   projectId   Int
   project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   updatedAt   DateTime       @updatedAt
+}
+
+/// Append-only record of security-relevant and administrative events, shown in
+/// the admin dashboard. Names are stored as snapshots so entries stay readable
+/// after the actor, target or team has been deleted.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now())
+  /// One of AUDIT_ACTIONS in src/server/audit.ts.
+  action     String   @db.VarChar(64)
+  actorId    Int?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName  String?
+  targetId   Int?
+  targetName String?
+  /// Team the event belongs to. No foreign key: entries outlive the team.
+  teamId     Int?
+  teamName   String?
+  details    Json?
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([teamId, createdAt])
 }
 
 enum TeamRole {

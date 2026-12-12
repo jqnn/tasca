@@ -1,0 +1,121 @@
+{
+  "dashboard": {
+    "title": "Übersicht",
+    "description": "Nutzung, Teams und aktuelle Aktivität dieser tasca-Instanz."
+  },
+  "kpi": {
+    "users": "Benutzer",
+    "usersHint": "{count, plural, =0 {Keine neuen Benutzer} one {# neu} other {# neu}} in den letzten 30 Tagen",
+    "activeUsers": "Aktive Benutzer",
+    "activeUsersHint": "In den letzten 7 Tagen angemeldet",
+    "teams": "Teams",
+    "teamsHint": "{count, plural, one {zzgl. # persönliches Team} other {zzgl. # persönliche Teams}}",
+    "openProcesses": "Offene Prozesse",
+    "openProcessesHint": "{count} insgesamt abgeschlossen",
+    "openProjects": "Offene Projekte",
+    "openProjectsHint": "{count} insgesamt abgeschlossen",
+    "logins": "Anmeldungen (24 h)",
+    "loginsHint": "{count, plural, =0 {Keine Fehlversuche} one {# Fehlversuch} other {# Fehlversuche}}",
+    "templates": "Vorlagen",
+    "templatesHint": "{count, plural, =0 {Keine offenen Einladungen} one {# offene Einladung} other {# offene Einladungen}}",
+    "duration": "Ø Prozessdauer",
+    "durationHint": "In den letzten 30 Tagen abgeschlossene Prozesse",
+    "durationEmpty": "Noch keine abgeschlossenen Prozesse",
+    "durationValue": {
+      "minutes": "{count} Min.",
+      "hours": "{count} Std.",
+      "days": "{count, plural, one {# Tag} other {# Tage}}"
+    }
+  },
+  "activity": {
+    "title": "Prozessaktivität",
+    "description": "Gestartete und abgeschlossene Prozesse pro Tag, letzte 30 Tage (UTC).",
+    "created": "Gestartet",
+    "completed": "Abgeschlossen",
+    "day": "{date}: {created} gestartet, {completed} abgeschlossen",
+    "summary": "{created} gestartet und {completed} abgeschlossen in den letzten 30 Tagen."
+  },
+  "users": {
+    "title": "Benutzer & Anmeldung",
+    "byRole": "Nach Rolle",
+    "authMethods": "Authentifizierungsmethoden",
+    "count": "{count, plural, one {# Benutzer} other {# Benutzer}}",
+    "unencrypted": "unverschlüsselt"
+  },
+  "health": {
+    "title": "Handlungsbedarf",
+    "allGood": "Aktuell gibt es nichts zu tun.",
+    "failedLogins": "{count, plural, one {# fehlgeschlagene Anmeldung} other {# fehlgeschlagene Anmeldungen}} in den letzten 24 Stunden.",
+    "unencrypted": "„{name}“ verbindet sich ohne TLS oder SSL mit dem Verzeichnis.",
+    "singleAdmin": "Es gibt nur einen Administrator. Lege einen zweiten an, damit die Instanz verwaltbar bleibt.",
+    "stale": "{count, plural, one {# Prozess ist} other {# Prozesse sind}} seit mehr als {days} Tagen offen.",
+    "invites": "{count, plural, one {# Einladung ist} other {# Einladungen sind}} noch offen."
+  },
+  "teams": {
+    "title": "Teams",
+    "description": "Mitglieder, Inhalte und letzte Aktivität aller Teams.",
+    "scope": "Angezeigte Teams",
+    "shared": "Gemeinsame",
+    "all": "Inkl. persönliche",
+    "search": "Teams oder Besitzer suchen",
+    "personal": "Persönlich",
+    "columns": {
+      "team": "Team",
+      "owner": "Besitzer",
+      "members": "Mitglieder",
+      "templates": "Vorlagen",
+      "processes": "Prozesse",
+      "projects": "Projekte",
+      "lastActivity": "Letzte Aktivität"
+    },
+    "openDone": "{open} offen · {completed} erledigt",
+    "invites": "{count, plural, one {# Einladung offen} other {# Einladungen offen}}",
+    "noActivity": "Keine Aktivität",
+    "empty": "Noch keine Teams."
+  },
+  "audit": {
+    "title": "Audit-Log",
+    "description": "Anmeldungen, administrative Änderungen und Teamaktivität, neueste zuerst.",
+    "search": "Benutzer, Objekte oder Teams suchen",
+    "category": "Kategorie",
+    "categories": {
+      "all": "Alle",
+      "auth": "Anmeldung",
+      "users": "Benutzer",
+      "teams": "Teams",
+      "content": "Inhalte"
+    },
+    "empty": "Noch keine Einträge. Ereignisse werden ab jetzt protokolliert.",
+    "noMatches": "Keine Einträge passen zum Filter.",
+    "loadMore": "Mehr laden",
+    "someone": "Jemand",
+    "unknown": "unbekannt",
+    "change": "{from} → {to}",
+    "actions": {
+      "LOGIN_SUCCEEDED": "<b>{actor}</b> hat sich angemeldet",
+      "LOGIN_FAILED": "Fehlgeschlagene Anmeldung als <b>{actor}</b>",
+      "USER_CREATED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> angelegt",
+      "USER_DELETED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> gelöscht",
+      "USER_ROLE_CHANGED": "<b>{actor}</b> hat die Rolle von <b>{target}</b> geändert",
+      "AUTH_METHOD_CREATED": "<b>{actor}</b> hat die Authentifizierungsmethode <b>{target}</b> hinzugefügt",
+      "AUTH_METHOD_DELETED": "<b>{actor}</b> hat die Authentifizierungsmethode <b>{target}</b> gelöscht",
+      "TEAM_CREATED": "<b>{actor}</b> hat das Team <b>{target}</b> erstellt",
+      "TEAM_DELETED": "<b>{actor}</b> hat das Team <b>{target}</b> gelöscht",
+      "MEMBER_INVITED": "<b>{actor}</b> hat <b>{target}</b> eingeladen",
+      "INVITE_ACCEPTED": "<b>{actor}</b> hat eine Einladung angenommen",
+      "INVITE_DECLINED": "<b>{actor}</b> hat eine Einladung abgelehnt",
+      "INVITE_REVOKED": "<b>{actor}</b> hat die Einladung von <b>{target}</b> zurückgezogen",
+      "MEMBER_REMOVED": "<b>{actor}</b> hat <b>{target}</b> entfernt",
+      "MEMBER_LEFT": "<b>{actor}</b> hat das Team verlassen",
+      "MEMBER_ROLE_CHANGED": "<b>{actor}</b> hat die Teamrolle von <b>{target}</b> geändert",
+      "TEMPLATE_CREATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> erstellt",
+      "TEMPLATE_DELETED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> gelöscht",
+      "PROCESS_CREATED": "<b>{actor}</b> hat einen Prozess <b>{target}</b> gestartet",
+      "PROCESS_COMPLETED": "<b>{actor}</b> hat einen Prozess <b>{target}</b> abgeschlossen",
+      "PROCESS_REOPENED": "<b>{actor}</b> hat einen Prozess <b>{target}</b> wieder geöffnet",
+      "PROJECT_CREATED": "<b>{actor}</b> hat das Projekt <b>{target}</b> erstellt",
+      "PROJECT_COMPLETED": "<b>{actor}</b> hat das Projekt <b>{target}</b> abgeschlossen",
+      "PROJECT_REOPENED": "<b>{actor}</b> hat das Projekt <b>{target}</b> wieder geöffnet"
+    }
+  }
+}

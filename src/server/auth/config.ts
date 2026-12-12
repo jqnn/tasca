@@ -16,6 +16,7 @@ import {
   recordFailedLogin,
   resetFailedLogins,
 } from "~/server/auth/rate-limit";
+import { audit } from "~/server/audit";
 
 const credentialsSchema = z.object({
   username: z.string().min(1).max(255),
@@ -131,9 +132,18 @@ export const authConfig = {
         const user = await verifyCredentials(userName, password);
         if (!user) {
           recordFailedLogin(rateLimitKey);
+          // Only the attempted user name is kept, never the password.
+          await audit(db, {
+            action: "LOGIN_FAILED",
+            actor: { id: null, name: userName },
+          });
           return null;
         }
         resetFailedLogins(rateLimitKey);
+        await audit(db, {
+          action: "LOGIN_SUCCEEDED",
+          actor: { id: user.id, name: user.userName },
+        });
 
         return {
           id: user.id.toString(),

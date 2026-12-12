@@ -10,6 +10,7 @@ import {
   findTemplatesInput,
   idInput,
 } from "~/lib/validators";
+import { actorOf, audit } from "~/server/audit";
 
 export const templateRouter = createTRPCRouter({
   findAll: protectedProcedure
@@ -42,7 +43,7 @@ export const templateRouter = createTRPCRouter({
     .input(createTemplateInput)
     .mutation(async ({ ctx, input }) => {
       await assertTeamRole(ctx, input.teamId, "ADMINISTRATOR");
-      return ctx.db.template.create({
+      const template = await ctx.db.template.create({
         data: {
           teamId: input.teamId,
           name: input.name,
@@ -51,10 +52,24 @@ export const templateRouter = createTRPCRouter({
           needsSignature: input.signature,
         },
       });
+      await audit(ctx.db, {
+        action: "TEMPLATE_CREATED",
+        actor: actorOf(ctx),
+        target: { id: template.id, name: template.name },
+        team: { id: template.teamId },
+      });
+      return template;
     }),
 
   delete: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
-    return ctx.db.template.delete({ where: { id: input.id } });
+    const template = await ctx.db.template.delete({ where: { id: input.id } });
+    await audit(ctx.db, {
+      action: "TEMPLATE_DELETED",
+      actor: actorOf(ctx),
+      target: { id: template.id, name: template.name },
+      team: { id: template.teamId },
+    });
+    return template;
   }),
 });

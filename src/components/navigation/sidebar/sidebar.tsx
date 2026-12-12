@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   IconFolders,
+  IconLayoutDashboard,
   IconLock,
   IconMailOpened,
   IconUsers,
@@ -40,6 +41,11 @@ const data = {
     },
   ],
   navAdmin: [
+    {
+      title: "common.sidebar.overview",
+      url: "/dashboard/overview",
+      icon: IconLayoutDashboard,
+    },
     {
       title: "common.sidebar.users",
       url: "/dashboard/users",
