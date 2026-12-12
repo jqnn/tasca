@@ -26,8 +26,8 @@ export interface BaseFieldProps<
 }
 
 /**
- * Two-column dialog row: right-aligned label, control spanning three columns,
- * then the optional description and the field's validation message.
+ * Stacked dialog row: label (with optional required asterisk) above the
+ * control, followed by the optional description and the validation message.
  * Must be rendered inside a `FormField` render callback.
  */
 export function FieldRow({
@@ -42,8 +42,8 @@ export function FieldRow({
   children: React.ReactNode;
 }) {
   return (
-    <FormItem className="grid grid-cols-4 items-center gap-x-4 gap-y-1">
-      <FormLabel className="justify-end text-right">
+    <FormItem className="gap-1.5">
+      <FormLabel className="gap-1">
         {label}
         {required && (
           <span aria-hidden="true" className="text-destructive">
@@ -51,13 +51,11 @@ export function FieldRow({
           </span>
         )}
       </FormLabel>
-      <div className="col-span-3">{children}</div>
+      {children}
       {description && (
-        <FormDescription className="col-span-3 col-start-2 text-xs">
-          {description}
-        </FormDescription>
+        <FormDescription className="text-xs">{description}</FormDescription>
       )}
-      <FormMessage className="col-span-3 col-start-2" />
+      <FormMessage className="text-xs" />
     </FormItem>
   );
 }
