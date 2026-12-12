@@ -6,6 +6,15 @@ import {
 } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { createTeamInput, idInput } from "~/lib/validators";
+import { processListInclude } from "~/server/api/routers/instances";
+import {
+  OVERVIEW_ACTIVITY_WEEKS,
+  OVERVIEW_COMPLETED_DAYS,
+  OVERVIEW_LIST_LIMIT,
+  OVERVIEW_STALE_DAYS,
+} from "~/lib/team-overview";
+
+const DAY = 24 * 60 * 60 * 1000;
 
 export const teamRouter = createTRPCRouter({
   findAll: protectedProcedure.query(async ({ ctx }) => {
@@ -31,6 +40,108 @@ export const teamRouter = createTRPCRouter({
         TeamMember: true,
       },
     });
+  }),
+
+  /** Figures and short lists for the team's overview dashboard. */
+  overview: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    const teamId = input.id;
+    await assertTeamRole(ctx, teamId);
+
+    const now = Date.now();
+    const staleBefore = new Date(now - OVERVIEW_STALE_DAYS * DAY);
+    const completedSince = new Date(now - OVERVIEW_COMPLETED_DAYS * DAY);
+    // one extra week so the client can align the buckets to local weeks
+    const activitySince = new Date(
+      now - (OVERVIEW_ACTIVITY_WEEKS + 1) * 7 * DAY,
+    );
+
+    const openProcess = { teamId, status: "OPEN" as const };
+    const openProjectTask = {
+      status: "OPEN" as const,
+      project: { teamId, status: "OPEN" as const },
+    };
+    const myOpenTask = { ...openProjectTask, editorId: ctx.user.id };
+
+    const [
+      openProcesses,
+      staleProcesses,
+      completedProcesses,
+      openProjects,
+      openTasks,
+      unassignedTasks,
+      myTaskCount,
+      myTasks,
+      recentProcesses,
+      projects,
+      activity,
+    ] = await Promise.all([
+      ctx.db.instanceTemplate.count({ where: openProcess }),
+      ctx.db.instanceTemplate.count({
+        where: { ...openProcess, createdAt: { lt: staleBefore } },
+      }),
+      ctx.db.instanceTemplate.count({
+        where: {
+          teamId,
+          status: "COMPLETED",
+          closedAt: { gte: completedSince },
+        },
+      }),
+      ctx.db.project.count({ where: { teamId, status: "OPEN" } }),
+      ctx.db.projectTask.count({ where: openProjectTask }),
+      ctx.db.projectTask.count({
+        where: { ...openProjectTask, editorId: null },
+      }),
+      ctx.db.projectTask.count({ where: myOpenTask }),
+      ctx.db.projectTask.findMany({
+        where: myOpenTask,
+        orderBy: { updatedAt: "desc" },
+        take: OVERVIEW_LIST_LIMIT,
+        select: {
+          id: true,
+          task: true,
+          updatedAt: true,
+          project: { select: { id: true, name: true, teamId: true } },
+        },
+      }),
+      ctx.db.instanceTemplate.findMany({
+        where: openProcess,
+        orderBy: { createdAt: "desc" },
+        take: OVERVIEW_LIST_LIMIT,
+        include: processListInclude,
+      }),
+      ctx.db.project.findMany({
+        where: { teamId, status: "OPEN" },
+        orderBy: { id: "desc" },
+        take: OVERVIEW_LIST_LIMIT,
+        include: { ProjectTask: { select: { status: true } } },
+      }),
+      ctx.db.instanceTemplate.findMany({
+        where: {
+          teamId,
+          OR: [
+            { createdAt: { gte: activitySince } },
+            { closedAt: { gte: activitySince } },
+          ],
+        },
+        select: { createdAt: true, closedAt: true },
+      }),
+    ]);
+
+    return {
+      counts: {
+        openProcesses,
+        staleProcesses,
+        completedProcesses,
+        openProjects,
+        openTasks,
+        unassignedTasks,
+        myTasks: myTaskCount,
+      },
+      myTasks,
+      recentProcesses,
+      projects,
+      activity,
+    };
   }),
 
   create: protectedProcedure
