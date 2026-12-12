@@ -4,6 +4,7 @@ import { LoginForm } from "~/components/login-form";
 import { LoginIllustration } from "~/components/login-illustration";
 import { BrandLogo } from "~/components/brand/brand-mark";
 import { auth } from "~/server/auth";
+import { getDemoConfig } from "~/server/demo/config";
 
 export default async function LoginPage() {
   const session = await auth();
@@ -12,6 +13,7 @@ export default async function LoginPage() {
   }
 
   const t = await getTranslations("login");
+  const demo = getDemoConfig();
 
   return (
     <div className="grid min-h-svh w-full lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
@@ -33,7 +35,7 @@ export default async function LoginPage() {
       <main className="flex flex-col items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-sm">
           <BrandLogo className="mb-10 lg:hidden" markClassName="size-8" />
-          <LoginForm />
+          <LoginForm demoAccounts={demo.enabled ? demo.accounts : []} />
         </div>
       </main>
     </div>

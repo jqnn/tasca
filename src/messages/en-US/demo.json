@@ -1,0 +1,23 @@
+{
+  "badge": "Demo",
+  "login": {
+    "title": "Try the demo",
+    "description": "Sign in with a sample account, no registration needed.",
+    "signInAs": "Sign in as {userName}",
+    "manual": "or sign in manually",
+    "accounts": {
+      "demo": "Team member with sample teams, processes and projects",
+      "admin": "Administrator who also manages users and sign-in"
+    }
+  },
+  "sidebar": {
+    "title": "Demo mode",
+    "description": "Try anything: all changes are discarded at the next reset.",
+    "nextReset": "Next reset in {minutes, plural, =0 {less than a minute} one {# minute} other {# minutes}}",
+    "resetting": "Resetting demo data…",
+    "noReset": "Data is reset when the server restarts.",
+    "switchAccount": "Switch account"
+  },
+  "authMethods": "Directory connections (Active Directory, LDAP) cannot be added in the demo.",
+  "restricted": "This action is disabled in the demo."
+}

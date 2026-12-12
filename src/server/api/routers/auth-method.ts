@@ -5,6 +5,7 @@ import {
   idInput,
 } from "~/lib/validators";
 import { withConflict } from "~/server/api/prisma-errors";
+import { assertAuthMethodAllowedInDemo } from "~/server/demo/guard";
 
 export const authMethodRouter = createTRPCRouter({
   findAll: adminProcedure.query(async ({ ctx }) => {
@@ -33,6 +34,7 @@ export const authMethodRouter = createTRPCRouter({
   create: adminProcedure
     .input(createAuthMethodInput)
     .mutation(async ({ ctx, input }) => {
+      assertAuthMethodAllowedInDemo(input.type);
       return withConflict(
         () =>
           ctx.db.authMethod.create({

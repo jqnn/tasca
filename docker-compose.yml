@@ -40,6 +40,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       DEMO: ${DEMO:-false}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      DEMO_RESET_INTERVAL: ${DEMO_RESET_INTERVAL:-}
+      DEMO_LOCALE: ${DEMO_LOCALE:-}
     ports:
       - "3000:3000"
 

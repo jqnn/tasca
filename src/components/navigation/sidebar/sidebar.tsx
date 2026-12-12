@@ -24,6 +24,7 @@ import type { Role } from "@prisma/client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BrandLogo } from "~/components/brand/brand-mark";
+import { SidebarDemoNotice } from "~/components/navigation/sidebar/sidebar-demo-notice";
 
 const data = {
   navMain: [
@@ -54,8 +55,13 @@ const data = {
 
 export function SidebarComponent({
   role,
+  demo,
   ...props
-}: React.ComponentProps<typeof Sidebar> & { role: Role }) {
+}: React.ComponentProps<typeof Sidebar> & {
+  role: Role;
+  /** Set on demo instances. */
+  demo?: { resetIntervalMinutes: number } | null;
+}) {
   const t = useTranslations();
   const { data: session } = useSession();
   // The dashboard layout only renders for signed-in users.
@@ -90,6 +96,9 @@ export function SidebarComponent({
         )}
       </SidebarContent>
       <SidebarFooter>
+        {demo && (
+          <SidebarDemoNotice resetIntervalMinutes={demo.resetIntervalMinutes} />
+        )}
         <SidebarUser session={session} />
       </SidebarFooter>
     </Sidebar>

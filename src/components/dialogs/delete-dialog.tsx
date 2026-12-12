@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { showErrorToast, showToast } from "~/lib/utils";
+import { isDemoRestrictedError } from "~/lib/demo";
 import { useTranslations } from "next-intl";
 import { messageKey } from "~/lib/i18n";
 import {
@@ -77,8 +78,11 @@ export function ConfirmDeleteDialog<TInput>({
           t(messageKey(`${mutationMessages.success}.message`)),
         );
       },
-      onError: () => {
-        showErrorToast(t);
+      onError: (error) => {
+        showErrorToast(
+          t,
+          isDemoRestrictedError(error) ? "demo.restricted" : undefined,
+        );
       },
     });
   };

@@ -22,6 +22,7 @@ import {
 } from "~/components/ui/dialog";
 import { Form } from "~/components/ui/form";
 import { createZodErrorMap } from "~/components/forms/error-map";
+import { isDemoRestrictedError } from "~/lib/demo";
 
 /**
  * Throw from `onSubmit` to show a specific (already translated) message as
@@ -99,7 +100,9 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
         message:
           error instanceof FormSubmitError
             ? error.message
-            : t("errors.unexpected.message"),
+            : isDemoRestrictedError(error)
+              ? t("demo.restricted")
+              : t("errors.unexpected.message"),
       });
     }
   });

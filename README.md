@@ -39,8 +39,10 @@ Create a `.env` file in the project root and add the following variables:
 | `AUTH_URL`         |      ❌      | Public base URL of tasca. Recommended in production. `NEXTAUTH_URL` is accepted as a legacy alias.            | `https://tasca.example.com`                |
 | `AUTH_TRUST_HOST`  |      ❌      | Trust `X-Forwarded-*` headers of a reverse proxy.                                                             | `true`                                     |
 | `ADMIN_PASSWORD`   |      ❌      | Password of the `admin` account. Required to create it on first start; if set, it is reset on every start.   | `super_secure_admin_password`              |
-| `DEMO`             |      ❌      | Demo mode. ⚠️ `true` **deletes all users, teams and auth methods on every start** – public demo only!         | `false`                                    |
+| `DEMO`             |      ❌      | Demo mode. ⚠️ `true` **replaces all data with sample data on every start and every reset** – public demo only! See "Demo mode" below. | `false` |
 | `DEMO_PASSWORD`    |      ❌      | Password of the `demo` account (only with `DEMO=true`).                                                       | `demo1234`                                 |
+| `DEMO_RESET_INTERVAL` |   ❌      | Minutes between automatic resets of the demo data (only with `DEMO=true`, `0` = only on start).               | `60`                                       |
+| `DEMO_LOCALE`      |      ❌      | Language of the sample data: `en-US` or `de-DE` (only with `DEMO=true`).                                      | `en-US`                                    |
 | `MARIADB_PASSWORD` |  ✅ (Compose) | Only for `docker-compose.yml`: password of the MariaDB user; `DATABASE_URL` is built from it.               | output of `openssl rand -hex 24`           |
 
 #### 🗄️ Database schema & migrations
@@ -52,7 +54,7 @@ The schema is managed with **Prisma Migrate** (`prisma/migrations`).
 | `npm run db:migrate` | Apply pending migrations (`prisma migrate deploy`). Safe for production.                       |
 | `npm run db:generate`| Create a new migration after changing `prisma/schema.prisma` (`prisma migrate dev`). Dev only. |
 | `npm run db:push`    | Sync the schema without a migration (`prisma db push`). **Development only** – never use it on a production database. |
-| `npm run db:seed`    | Create the local auth method and the `admin`/`demo` accounts.                                  |
+| `npm run db:seed`    | Create the local auth method and the `admin` account (with `DEMO=true`: reset the demo data).  |
 
 #### 🐳 Docker
 
@@ -113,6 +115,15 @@ Try out **tasca** in your browser:
   Username: `demo`  
   Password: `demo1234`
 
+#### 🧪 Demo mode
+
+With `DEMO=true`, tasca runs as a public demo:
+
+- **Sample data:** three teams with templates, open and completed processes (incl. a signed handover), projects, members and pending invitations, plus the accounts `admin`, `demo` and three sample colleagues (who cannot sign in). The language is set with `DEMO_LOCALE`.
+- **Automatic reset:** all data is replaced on every start and every `DEMO_RESET_INTERVAL` minutes (aligned to the clock, e.g. every full hour). The `admin` and `demo` accounts and the sample teams keep their ids, so visitors stay signed in.
+- **One-click sign-in:** the login page shows the `demo` and `admin` accounts with their passwords. The sidebar shows a countdown to the next reset.
+- **Protected:** the `admin` and `demo` accounts cannot be deleted or have their role changed, and no AD/LDAP connections can be added (they would let visitors make the server connect to any host).
+
 ---
 
 ## 🇩🇪 | Deutsch
@@ -154,8 +165,10 @@ Erstelle eine `.env`-Datei im Projektverzeichnis und füge folgende Variablen hi
 | `AUTH_URL`         |        ❌        | Öffentliche Basis-URL von tasca. Für Produktion empfohlen. `NEXTAUTH_URL` wird als Alias akzeptiert.                 | `https://tasca.example.com`                  |
 | `AUTH_TRUST_HOST`  |        ❌        | `X-Forwarded-*`-Headern eines Reverse Proxys vertrauen.                                                              | `true`                                       |
 | `ADMIN_PASSWORD`   |        ❌        | Passwort für das `admin`-Konto. Zum Anlegen beim ersten Start nötig; wenn gesetzt, wird es bei jedem Start gesetzt. | `super_sicheres_admin_passwort`              |
-| `DEMO`             |        ❌        | Demo-Modus. ⚠️ `true` **löscht bei jedem Start alle Benutzer, Teams und Anmeldemethoden** – nur für öffentliche Demos! | `false`                                    |
+| `DEMO`             |        ❌        | Demo-Modus. ⚠️ `true` **ersetzt bei jedem Start und jedem Reset alle Daten durch Beispieldaten** – nur für öffentliche Demos! Siehe „Demo-Modus“ unten. | `false` |
 | `DEMO_PASSWORD`    |        ❌        | Passwort für das `demo`-Konto (nur mit `DEMO=true`).                                                                 | `demo1234`                                   |
+| `DEMO_RESET_INTERVAL` |     ❌        | Minuten zwischen zwei automatischen Resets der Demodaten (nur mit `DEMO=true`, `0` = nur beim Start).                | `60`                                         |
+| `DEMO_LOCALE`      |        ❌        | Sprache der Beispieldaten: `en-US` oder `de-DE` (nur mit `DEMO=true`).                                               | `de-DE`                                      |
 | `MARIADB_PASSWORD` |   ✅ (Compose)   | Nur für `docker-compose.yml`: Passwort des MariaDB-Benutzers; daraus wird `DATABASE_URL` gebaut.                     | Ausgabe von `openssl rand -hex 24`           |
 
 #### 🗄️ Datenbankschema & Migrationen
@@ -167,7 +180,7 @@ Das Schema wird mit **Prisma Migrate** verwaltet (`prisma/migrations`).
 | `npm run db:migrate` | Ausstehende Migrationen anwenden (`prisma migrate deploy`). Für Produktion geeignet.                        |
 | `npm run db:generate`| Neue Migration nach Änderungen an `prisma/schema.prisma` erstellen (`prisma migrate dev`). Nur Entwicklung. |
 | `npm run db:push`    | Schema ohne Migration synchronisieren (`prisma db push`). **Nur für die Entwicklung** – nie auf einer Produktivdatenbank verwenden. |
-| `npm run db:seed`    | Lokale Anmeldemethode sowie `admin`-/`demo`-Konto anlegen.                                                  |
+| `npm run db:seed`    | Lokale Anmeldemethode und `admin`-Konto anlegen (mit `DEMO=true`: Demodaten zurücksetzen).                  |
 
 #### 🐳 Docker
 
@@ -227,3 +240,12 @@ Teste **tasca** direkt im Browser:
 - 👤 **Demo-Benutzer:**  
   Benutzername: `demo`  
   Passwort: `demo1234`
+
+#### 🧪 Demo-Modus
+
+Mit `DEMO=true` läuft tasca als öffentliche Demo:
+
+- **Beispieldaten:** drei Teams mit Vorlagen, offenen und abgeschlossenen Prozessen (inkl. unterschriebener Übergabe), Projekten, Mitgliedern und offenen Einladungen, dazu die Konten `admin`, `demo` und drei Beispiel-Kolleg/innen (ohne Anmeldung). Die Sprache wird über `DEMO_LOCALE` gesetzt.
+- **Automatischer Reset:** alle Daten werden bei jedem Start und alle `DEMO_RESET_INTERVAL` Minuten ersetzt (an der Uhrzeit ausgerichtet, z. B. zu jeder vollen Stunde). `admin`, `demo` und die Beispielteams behalten ihre IDs, Besucher bleiben also angemeldet.
+- **Anmeldung per Klick:** die Login-Seite zeigt die Konten `demo` und `admin` mit Passwort. In der Seitenleiste läuft ein Countdown bis zum nächsten Reset.
+- **Geschützt:** die Konten `admin` und `demo` können weder gelöscht noch in ihrer Rolle geändert werden, und es lassen sich keine AD-/LDAP-Anbindungen anlegen (sonst könnten Besucher den Server beliebige Hosts ansprechen lassen).

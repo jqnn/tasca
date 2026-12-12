@@ -9,9 +9,24 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2Icon } from "lucide-react";
-import { IconAlertCircle, IconEye, IconEyeOff } from "@tabler/icons-react";
+import {
+  IconAlertCircle,
+  IconArrowRight,
+  IconEye,
+  IconEyeOff,
+  IconShieldCheck,
+  IconUser,
+} from "@tabler/icons-react";
+import type { DemoAccount } from "~/server/demo/config";
 
-export function LoginForm({ className, ...props }: ComponentProps<"div">) {
+export function LoginForm({
+  className,
+  demoAccounts = [],
+  ...props
+}: ComponentProps<"div"> & {
+  /** Sample accounts offered for one-click sign-in (demo mode only). */
+  demoAccounts?: DemoAccount[];
+}) {
   const t = useTranslations("login");
   const router = useRouter();
   const errorId = useId();
@@ -19,20 +34,22 @@ export function LoginForm({ className, ...props }: ComponentProps<"div">) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  // user name of the demo account being signed in, or "" for the form
+  const [pending, setPending] = useState<string | null>(null);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (pending) return;
+  const signInWith = async (
+    credentials: { username: string; password: string },
+    source: string,
+  ) => {
+    if (pending !== null) return;
 
-    setPending(true);
+    setPending(source);
     setError(null);
 
     try {
       const res = await signIn("credentials", {
         redirect: false,
-        username,
-        password,
+        ...credentials,
       });
 
       if (res?.error) {
@@ -44,8 +61,13 @@ export function LoginForm({ className, ...props }: ComponentProps<"div">) {
     } catch {
       setError(t("error"));
     } finally {
-      setPending(false);
+      setPending(null);
     }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void signInWith({ username, password }, "");
   };
 
   return (
@@ -57,9 +79,22 @@ export function LoginForm({ className, ...props }: ComponentProps<"div">) {
         <p className="text-muted-foreground text-sm">{t("subtitle")}</p>
       </div>
 
+      {demoAccounts.length > 0 && (
+        <DemoAccounts
+          accounts={demoAccounts}
+          pending={pending}
+          onSignIn={(account) =>
+            void signInWith(
+              { username: account.userName, password: account.password },
+              account.userName,
+            )
+          }
+        />
+      )}
+
       <form
         onSubmit={handleSubmit}
-        aria-busy={pending}
+        aria-busy={pending !== null}
         className="flex flex-col gap-5"
       >
         <div
@@ -130,14 +165,117 @@ export function LoginForm({ className, ...props }: ComponentProps<"div">) {
           type="submit"
           size="lg"
           className="mt-1 h-10 w-full"
-          disabled={pending}
+          disabled={pending !== null}
         >
-          {pending && (
+          {pending === "" && (
             <Loader2Icon className="animate-spin" aria-hidden="true" />
           )}
           {t("submit")}
         </Button>
       </form>
     </div>
+  );
+}
+
+function DemoAccounts({
+  accounts,
+  pending,
+  onSignIn,
+}: {
+  accounts: DemoAccount[];
+  pending: string | null;
+  onSignIn: (account: DemoAccount) => void;
+}) {
+  const t = useTranslations("demo");
+  const tLogin = useTranslations("login");
+
+  return (
+    <section
+      aria-labelledby="demo-accounts-title"
+      className="flex flex-col gap-4"
+    >
+      <div className="bg-accent/40 border-accent flex flex-col gap-3 rounded-xl border p-3">
+        <div className="flex flex-col gap-0.5 px-1 pt-1">
+          <h2
+            id="demo-accounts-title"
+            className="flex items-center gap-2 text-sm font-semibold"
+          >
+            {t("login.title")}
+            <span className="bg-primary text-primary-foreground rounded-full px-2 py-0.5 text-[0.6875rem] leading-none font-semibold tracking-wide uppercase">
+              {t("badge")}
+            </span>
+          </h2>
+          <p className="text-muted-foreground text-xs">
+            {t("login.description")}
+          </p>
+        </div>
+
+        <ul className="flex flex-col gap-2">
+          {accounts.map((account) => {
+            const isAdmin = account.userName === "admin";
+            const Icon = isAdmin ? IconShieldCheck : IconUser;
+            const busy = pending === account.userName;
+            return (
+              <li key={account.userName}>
+                <button
+                  type="button"
+                  onClick={() => onSignIn(account)}
+                  disabled={pending !== null}
+                  aria-label={t("login.signInAs", {
+                    userName: account.userName,
+                  })}
+                  aria-busy={busy}
+                  className="group bg-card hover:border-primary/40 focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg border p-3 text-left shadow-xs transition-colors outline-none hover:cursor-pointer focus-visible:ring-[3px] disabled:cursor-default disabled:opacity-70"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-md"
+                  >
+                    <Icon className="size-[1.125rem]" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-sm font-medium">
+                      {account.userName}
+                      <span className="text-muted-foreground font-normal">
+                        {" · "}
+                        <span className="sr-only">{tLogin("password")}: </span>
+                        <code className="font-mono text-xs">
+                          {account.password}
+                        </code>
+                      </span>
+                    </span>
+                    <span className="text-muted-foreground text-xs text-pretty">
+                      {isAdmin
+                        ? t("login.accounts.admin")
+                        : t("login.accounts.demo")}
+                    </span>
+                  </span>
+                  {busy ? (
+                    <Loader2Icon
+                      className="text-muted-foreground size-4 shrink-0 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <IconArrowRight
+                      className="text-muted-foreground group-hover:text-primary size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="text-muted-foreground flex items-center gap-3 text-xs"
+      >
+        <span className="bg-border h-px flex-1" />
+        {t("login.manual")}
+        <span className="bg-border h-px flex-1" />
+      </div>
+    </section>
   );
 }
