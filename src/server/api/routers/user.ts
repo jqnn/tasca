@@ -14,6 +14,7 @@ import {
   userExistsInput,
 } from "~/lib/validators";
 import { isUniqueViolation } from "~/server/api/prisma-errors";
+import { assertNotProtectedDemoUser } from "~/server/demo/guard";
 
 export const userRouter = createTRPCRouter({
   // Full user directory for the admin area; the invite dialog uses `search`.
@@ -114,6 +115,7 @@ export const userRouter = createTRPCRouter({
     }),
 
   delete: adminProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    await assertNotProtectedDemoUser(ctx.db, input.id);
     return ctx.db.$transaction(async (tx) => {
       await tx.team.deleteMany({
         where: {
@@ -132,6 +134,7 @@ export const userRouter = createTRPCRouter({
   updateRole: adminProcedure
     .input(updateUserRoleInput)
     .mutation(async ({ ctx, input }) => {
+      await assertNotProtectedDemoUser(ctx.db, input.id);
       return ctx.db.user.update({
         where: { id: input.id },
         data: { role: input.role },

@@ -2,6 +2,11 @@ import { PageBody, SiteHeader, SiteTitle } from "~/components/ui/site-header";
 import UsersTable from "~/app/dashboard/(admin)/users/table";
 import { getTranslations } from "next-intl/server";
 import { api, HydrateClient } from "~/trpc/server";
+import {
+  DEMO_ADMIN_USER_NAME,
+  isDemoMode,
+  PROTECTED_DEMO_USER_NAMES,
+} from "~/server/demo/config";
 
 // Access is restricted to ADMINISTRATORs by the (admin) layout.
 export default async function UsersPage() {
@@ -17,7 +22,13 @@ export default async function UsersPage() {
 
       <PageBody>
         <HydrateClient>
-          <UsersTable />
+          <UsersTable
+            protectedUserNames={
+              isDemoMode()
+                ? [...PROTECTED_DEMO_USER_NAMES]
+                : [DEMO_ADMIN_USER_NAME]
+            }
+          />
         </HydrateClient>
       </PageBody>
     </>

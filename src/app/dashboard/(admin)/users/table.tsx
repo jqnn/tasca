@@ -12,6 +12,7 @@ import { textColumn, dataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import { beautifyRole, showErrorToast, showToast } from "~/lib/utils";
 import { isEnumValue } from "~/lib/enum";
+import { isDemoRestrictedError } from "~/lib/demo";
 import Spinner from "~/components/ui/spinner";
 import { useFormatter, useTranslations } from "next-intl";
 import {
@@ -24,7 +25,12 @@ import {
 
 type UserRow = RouterOutputs["user"]["findAll"][number];
 
-export default function UsersTable() {
+export default function UsersTable({
+  protectedUserNames,
+}: {
+  /** Accounts whose role cannot be changed and that cannot be deleted. */
+  protectedUserNames: string[];
+}) {
   const t = useTranslations();
   const format = useFormatter();
   const utils = api.useUtils();
@@ -51,8 +57,11 @@ export default function UsersTable() {
         t("user.update.role.success.message"),
       );
     },
-    onError: () => {
-      showErrorToast(t);
+    onError: (error) => {
+      showErrorToast(
+        t,
+        isDemoRestrictedError(error) ? "demo.restricted" : undefined,
+      );
       void utils.user.findAll.invalidate();
     },
   });
@@ -63,7 +72,7 @@ export default function UsersTable() {
       textColumn("userName", t("user.userName")),
       textColumn("displayName", t("user.displayName")),
       dataColumn(t("common.role"), (user) => {
-        if (user.userName == "admin") {
+        if (protectedUserNames.includes(user.userName)) {
           return beautifyRole(t, user.role);
         }
 
@@ -106,10 +115,10 @@ export default function UsersTable() {
         t("common.table.actions"),
         null,
         (id) => setDeleteId(id),
-        (value) => value.userName == "admin",
+        (value) => protectedUserNames.includes(value.userName),
       ),
     ],
-    [t, format, updateRole],
+    [t, format, updateRole, protectedUserNames],
   );
 
   if (status !== "success") {

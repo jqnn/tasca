@@ -14,7 +14,12 @@ import { useTranslations } from "next-intl";
 
 type AuthMethodRow = RouterOutputs["authMethod"]["findAll"][number];
 
-export default function AuthenticationMethodsTable() {
+export default function AuthenticationMethodsTable({
+  demo = false,
+}: {
+  /** Directory auth methods cannot be created on demo instances. */
+  demo?: boolean;
+}) {
   const t = useTranslations();
   const utils = api.useUtils();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
@@ -46,8 +51,12 @@ export default function AuthenticationMethodsTable() {
       data={data}
       columns={columns}
       title={t("common.sidebar.authMethods")}
-      description={t("user.admin.authMethods")}
-      onButtonClick={() => setCreateOpen(true)}
+      description={
+        demo
+          ? `${t("user.admin.authMethods")} ${t("demo.authMethods")}`
+          : t("user.admin.authMethods")
+      }
+      onButtonClick={demo ? undefined : () => setCreateOpen(true)}
     >
       {createOpen && (
         <CreateAuthenticationMethodDialog

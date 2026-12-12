@@ -1,0 +1,23 @@
+{
+  "badge": "Demo",
+  "login": {
+    "title": "Demo ausprobieren",
+    "description": "Melde dich mit einem Beispielkonto an, ganz ohne Registrierung.",
+    "signInAs": "Als {userName} anmelden",
+    "manual": "oder manuell anmelden",
+    "accounts": {
+      "demo": "Teammitglied mit Beispielteams, -prozessen und -projekten",
+      "admin": "Administrator, der auch Benutzer und Anmeldung verwaltet"
+    }
+  },
+  "sidebar": {
+    "title": "Demo-Modus",
+    "description": "Probier alles aus: Änderungen werden beim nächsten Reset verworfen.",
+    "nextReset": "Nächster Reset in {minutes, plural, =0 {weniger als einer Minute} one {# Minute} other {# Minuten}}",
+    "resetting": "Demodaten werden zurückgesetzt…",
+    "noReset": "Die Daten werden beim Neustart des Servers zurückgesetzt.",
+    "switchAccount": "Konto wechseln"
+  },
+  "authMethods": "Verzeichnisanbindungen (Active Directory, LDAP) können in der Demo nicht angelegt werden.",
+  "restricted": "Diese Aktion ist in der Demo deaktiviert."
+}
