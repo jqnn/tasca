@@ -15,6 +15,7 @@ import {
 } from "~/lib/validators";
 import { isUniqueViolation } from "~/server/api/prisma-errors";
 import { assertNotProtectedDemoUser } from "~/server/demo/guard";
+import { actorOf, audit } from "~/server/audit";
 
 export const userRouter = createTRPCRouter({
   // Full user directory for the admin area; the invite dialog uses `search`.
@@ -73,7 +74,7 @@ export const userRouter = createTRPCRouter({
       // hash outside the transaction: argon2 is deliberately slow
       const password = input.password && (await hashPassword(input.password));
       try {
-        return await ctx.db.$transaction(async (tx) => {
+        const created = await ctx.db.$transaction(async (tx) => {
           const user = await tx.user.create({
             data: {
               userName: input.userName,
@@ -102,6 +103,13 @@ export const userRouter = createTRPCRouter({
 
           return user;
         });
+        await audit(ctx.db, {
+          action: "USER_CREATED",
+          actor: actorOf(ctx),
+          target: { id: created.id, name: created.userName },
+          details: { role: created.role },
+        });
+        return created;
       } catch (error) {
         if (isUniqueViolation(error)) {
           throw new TRPCError({
@@ -116,7 +124,11 @@ export const userRouter = createTRPCRouter({
 
   delete: adminProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     await assertNotProtectedDemoUser(ctx.db, input.id);
-    return ctx.db.$transaction(async (tx) => {
+    const target = await ctx.db.user.findUnique({
+      where: { id: input.id },
+      select: { userName: true },
+    });
+    const result = await ctx.db.$transaction(async (tx) => {
       await tx.team.deleteMany({
         where: {
           AND: [{ createdById: input.id }, { personal: true }],
@@ -124,6 +136,14 @@ export const userRouter = createTRPCRouter({
       });
       return tx.user.deleteMany({ where: { id: input.id } });
     });
+    if (result.count > 0) {
+      await audit(ctx.db, {
+        action: "USER_DELETED",
+        actor: actorOf(ctx),
+        target: { id: input.id, name: target?.userName ?? null },
+      });
+    }
+    return result;
   }),
 
   // Role of the calling user, freshly loaded from the database by protectedProcedure.
@@ -135,9 +155,22 @@ export const userRouter = createTRPCRouter({
     .input(updateUserRoleInput)
     .mutation(async ({ ctx, input }) => {
       await assertNotProtectedDemoUser(ctx.db, input.id);
-      return ctx.db.user.update({
+      const before = await ctx.db.user.findUnique({
+        where: { id: input.id },
+        select: { role: true, userName: true },
+      });
+      const user = await ctx.db.user.update({
         where: { id: input.id },
         data: { role: input.role },
       });
+      if (before && before.role !== input.role) {
+        await audit(ctx.db, {
+          action: "USER_ROLE_CHANGED",
+          actor: actorOf(ctx),
+          target: { id: input.id, name: before.userName },
+          details: { from: before.role, to: input.role },
+        });
+      }
+      return user;
     }),
 });

@@ -18,6 +18,7 @@ import {
   updateProjectTaskEditorInput,
   updateProjectTaskStateInput,
 } from "~/lib/validators";
+import { actorOf, audit } from "~/server/audit";
 
 export const teamProjectsRouter = createTRPCRouter({
   findAll: protectedProcedure
@@ -57,7 +58,7 @@ export const teamProjectsRouter = createTRPCRouter({
     .input(createProjectInput)
     .mutation(async ({ ctx, input }) => {
       await assertTeamRole(ctx, input.teamId);
-      return ctx.db.project.create({
+      const project = await ctx.db.project.create({
         data: {
           name: input.name,
           description: input.description,
@@ -65,6 +66,13 @@ export const teamProjectsRouter = createTRPCRouter({
           teamId: input.teamId,
         },
       });
+      await audit(ctx.db, {
+        action: "PROJECT_CREATED",
+        actor: actorOf(ctx),
+        target: { id: project.id, name: project.name },
+        team: { id: project.teamId },
+      });
+      return project;
     }),
 
   createTask: protectedProcedure
@@ -84,15 +92,21 @@ export const teamProjectsRouter = createTRPCRouter({
     .input(updateProjectStateInput)
     .mutation(async ({ ctx, input }) => {
       await assertResourceRole(ctx, "project", input.id);
-      return ctx.db.$transaction(async (tx) => {
+      // filled inside the transaction, read for the audit entry afterwards
+      const previous: { status: InstanceStatus | null } = { status: null };
+      const updated = await ctx.db.$transaction(async (tx) => {
         const project = await tx.project.findUnique({
           where: { id: input.id },
-          select: { ProjectTask: { select: { status: true } } },
+          select: {
+            status: true,
+            ProjectTask: { select: { status: true } },
+          },
         });
 
         if (!project) {
           throw new TRPCError({ code: "NOT_FOUND" });
         }
+        previous.status = project.status;
 
         if (
           input.value === InstanceStatus.COMPLETED &&
@@ -110,6 +124,18 @@ export const teamProjectsRouter = createTRPCRouter({
           data: { status: input.value },
         });
       });
+      if (previous.status !== null && previous.status !== updated.status) {
+        await audit(ctx.db, {
+          action:
+            updated.status === InstanceStatus.COMPLETED
+              ? "PROJECT_COMPLETED"
+              : "PROJECT_REOPENED",
+          actor: actorOf(ctx),
+          target: { id: updated.id, name: updated.name },
+          team: { id: updated.teamId },
+        });
+      }
+      return updated;
     }),
 
   updateState: protectedProcedure

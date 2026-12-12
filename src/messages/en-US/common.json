@@ -46,6 +46,7 @@
     "teams": "Teams",
     "invites": "Invitations",
     "admin": "Administration",
+    "overview": "Overview",
     "users": "Users",
     "authMethods": "Authentication methods",
     "logout": "Log out"

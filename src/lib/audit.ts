@@ -1,0 +1,62 @@
+/**
+ * Audit log vocabulary, shared by the server (which writes entries) and the
+ * admin dashboard (which filters and labels them).
+ */
+
+/**
+ * Every event the audit log knows, grouped by the categories the admin
+ * dashboard filters on. Stored as plain strings so new actions need no
+ * migration.
+ */
+export const AUDIT_CATEGORIES = {
+  auth: ["LOGIN_SUCCEEDED", "LOGIN_FAILED"],
+  users: [
+    "USER_CREATED",
+    "USER_DELETED",
+    "USER_ROLE_CHANGED",
+    "AUTH_METHOD_CREATED",
+    "AUTH_METHOD_DELETED",
+  ],
+  teams: [
+    "TEAM_CREATED",
+    "TEAM_DELETED",
+    "MEMBER_INVITED",
+    "INVITE_ACCEPTED",
+    "INVITE_DECLINED",
+    "INVITE_REVOKED",
+    "MEMBER_REMOVED",
+    "MEMBER_LEFT",
+    "MEMBER_ROLE_CHANGED",
+  ],
+  content: [
+    "TEMPLATE_CREATED",
+    "TEMPLATE_DELETED",
+    "PROCESS_CREATED",
+    "PROCESS_COMPLETED",
+    "PROCESS_REOPENED",
+    "PROJECT_CREATED",
+    "PROJECT_COMPLETED",
+    "PROJECT_REOPENED",
+  ],
+} as const;
+
+export type AuditCategory = keyof typeof AUDIT_CATEGORIES;
+export type AuditAction = (typeof AUDIT_CATEGORIES)[AuditCategory][number];
+
+export const AUDIT_CATEGORY_NAMES = Object.keys(
+  AUDIT_CATEGORIES,
+) as AuditCategory[];
+
+export function isAuditAction(value: string): value is AuditAction {
+  return AUDIT_CATEGORY_NAMES.some((category) =>
+    (AUDIT_CATEGORIES[category] as readonly string[]).includes(value),
+  );
+}
+
+export function auditCategoryOf(action: string): AuditCategory | null {
+  return (
+    AUDIT_CATEGORY_NAMES.find((category) =>
+      (AUDIT_CATEGORIES[category] as readonly string[]).includes(action),
+    ) ?? null
+  );
+}
