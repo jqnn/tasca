@@ -192,6 +192,30 @@
         "end": "„{task}“ nach „{status}“ verschoben.",
         "cancel": "Verschieben von „{task}“ abgebrochen."
       }
+    },
+    "time": {
+      "title": "Zeiterfassung",
+      "total": "Gesamt: {duration}",
+      "tracked": "{duration} erfasst",
+      "duration": "Dauer",
+      "durationPlaceholder": "z. B. 1:30",
+      "durationHint": "Stunden:Minuten wie 1:30, oder 1,5 h oder 45 min.",
+      "invalidDuration": "Gib eine Dauer zwischen 1 Minute und 24 Stunden ein, z. B. 1:30 oder 45 min.",
+      "date": "Datum",
+      "note": "Notiz",
+      "notePlaceholder": "Was wurde gemacht? (optional)",
+      "add": "Zeit buchen",
+      "empty": "Noch keine Zeit gebucht.",
+      "edit": "Buchung vom {date} bearbeiten",
+      "delete": "Buchung vom {date} löschen",
+      "deleted": {
+        "title": "Gelöscht",
+        "message": "Die Zeitbuchung wurde gelöscht."
+      },
+      "deleting": {
+        "title": "Wird gelöscht",
+        "message": "Die Zeitbuchung wird gelöscht …"
+      }
     }
   },
   "templates": {

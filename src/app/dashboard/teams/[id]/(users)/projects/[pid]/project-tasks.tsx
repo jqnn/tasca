@@ -42,6 +42,7 @@ import {
   EditorSelect,
   StatusMenu,
   type TaskPatch,
+  TrackedTime,
   useQuickUpdate,
 } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-parts";
 import {
@@ -133,6 +134,7 @@ function TaskRow({
           onChange={(editorId) => onQuickUpdate({ editorId })}
           className="ml-auto w-48 sm:ml-0"
         />
+        <TrackedTime task={task} />
         <DueDate task={task} today={today} />
       </div>
     </li>

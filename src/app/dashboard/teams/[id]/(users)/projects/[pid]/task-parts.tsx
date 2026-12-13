@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { IconCalendarDue, IconUserOff } from "@tabler/icons-react";
+import {
+  IconCalendarDue,
+  IconClockHour4,
+  IconUserOff,
+} from "@tabler/icons-react";
 import { api } from "~/trpc/react";
 import {
   DropdownMenu,
@@ -24,6 +28,7 @@ import {
 import { StatusChip, StatusDot } from "~/components/project/status-chip";
 import { dateToIsoDate } from "~/lib/validators/project";
 import { cn, initialsOf, showErrorToast } from "~/lib/utils";
+import { formatDuration } from "~/lib/time-entry";
 import { isDemoRestrictedError } from "~/lib/demo";
 import {
   nameOf,
@@ -365,6 +370,43 @@ export function DueDate({
       {overdue && (
         <span className="sr-only"> ({t("team.project.overdue")})</span>
       )}
+    </span>
+  );
+}
+
+/**
+ * Time tracked on a task. Like {@link DueDate}, the list keeps a fixed width
+ * so the columns line up; `compact` (board cards) renders nothing without
+ * tracked time.
+ */
+export function TrackedTime({
+  task,
+  compact = false,
+}: {
+  task: ProjectTaskRow;
+  compact?: boolean;
+}) {
+  const t = useTranslations();
+  if (task.trackedMinutes === 0) {
+    return compact ? null : (
+      <span className="hidden w-20 sm:block" aria-hidden="true" />
+    );
+  }
+
+  const duration = formatDuration(task.trackedMinutes);
+  return (
+    <span
+      className={cn(
+        "text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs whitespace-nowrap tabular-nums",
+        !compact && "w-20 justify-end",
+      )}
+      title={t("team.project.time.tracked", { duration })}
+    >
+      <IconClockHour4 className="size-3.5" aria-hidden="true" />
+      <span className="sr-only">
+        {t("team.project.time.tracked", { duration })}
+      </span>
+      <span aria-hidden="true">{duration}</span>
     </span>
   );
 }

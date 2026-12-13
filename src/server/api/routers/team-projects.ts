@@ -4,14 +4,17 @@ import {
   assertTeamRole,
   createTRPCRouter,
   getMemberRole,
+  hasTeamRole,
   protectedProcedure,
   publicUserSelect,
+  resolveTeamId,
 } from "~/server/api/trpc";
-import { InstanceStatus, type Prisma } from "@prisma/client";
+import { InstanceStatus, type Prisma, TeamRole } from "@prisma/client";
 import {
   createProjectInput,
   createProjectStatusInput,
   createProjectTaskInput,
+  createTimeEntryInput,
   findProjectsInput,
   idInput,
   isoDateToDate,
@@ -21,6 +24,7 @@ import {
   updateProjectStatusInput,
   updateProjectTaskInput,
   updateProjectTaskStateInput,
+  updateTimeEntryInput,
 } from "~/lib/validators";
 import {
   defaultProjectStatuses,
@@ -105,6 +109,62 @@ async function assertEditor(
   }
 }
 
+/** Time tracked on each of the given tasks, in minutes (tasks without entries are missing). */
+async function trackedMinutesOf(database: typeof Db, taskIds: number[]) {
+  if (taskIds.length === 0) return new Map<number, number>();
+  const sums = await database.timeEntry.groupBy({
+    by: ["taskId"],
+    where: { taskId: { in: taskIds } },
+    _sum: { minutes: true },
+  });
+  return new Map(sums.map((sum) => [sum.taskId, sum._sum.minutes ?? 0]));
+}
+
+const timeEntrySelect = {
+  id: true,
+  taskId: true,
+  userId: true,
+  user: { select: publicUserSelect },
+  date: true,
+  minutes: true,
+  note: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+/** Stored note: trimmed, empty → `null`. */
+function normalizeNote(value: string | null | undefined) {
+  if (value == null) return value;
+  return value === "" ? null : value;
+}
+
+/**
+ * Loads a time entry for a change: its project has to be open, and the caller
+ * has to be its author or an administrator of the team.
+ */
+async function loadEditableTimeEntry(
+  database: typeof Db,
+  entryId: number,
+  userId: number,
+  role: TeamRole,
+) {
+  const entry = await database.timeEntry.findUnique({
+    where: { id: entryId },
+    select: { id: true, userId: true, task: { select: { projectId: true } } },
+  });
+  if (!entry) {
+    throw new TRPCError({ code: "NOT_FOUND" });
+  }
+  if (entry.userId !== userId && !hasTeamRole(role, TeamRole.ADMINISTRATOR)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the author or a team administrator can change this entry.",
+    });
+  }
+  await loadOpenProject(database, entry.task.projectId);
+  return entry;
+}
+
 function findStatus<T extends { id: number }>(statuses: T[], statusId: number) {
   const status = statuses.find((candidate) => candidate.id === statusId);
   if (!status) {
@@ -142,7 +202,7 @@ export const teamProjectsRouter = createTRPCRouter({
 
   find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
     await assertResourceRole(ctx, "project", input.id);
-    return ctx.db.project.findUnique({
+    const project = await ctx.db.project.findUnique({
       where: { id: input.id },
       include: {
         ProjectStatus: {
@@ -156,6 +216,19 @@ export const teamProjectsRouter = createTRPCRouter({
         },
       },
     });
+    if (!project) return project;
+    const tracked = await trackedMinutesOf(
+      ctx.db,
+      project.ProjectTask.map((task) => task.id),
+    );
+    return {
+      ...project,
+      ProjectTask: project.ProjectTask.map((task) => ({
+        ...task,
+        /** Sum of the task's time entries, in minutes. */
+        trackedMinutes: tracked.get(task.id) ?? 0,
+      })),
+    };
   }),
 
   /** A single task with its status and editor. */
@@ -171,8 +244,91 @@ export const teamProjectsRouter = createTRPCRouter({
     if (!task) {
       throw new TRPCError({ code: "NOT_FOUND" });
     }
-    return task;
+    const tracked = await trackedMinutesOf(ctx.db, [task.id]);
+    return { ...task, trackedMinutes: tracked.get(task.id) ?? 0 };
   }),
+
+  /**
+   * Time entries of a task, newest day first. `editable` says whether the
+   * caller may change the entry (author or team administrator, open project).
+   */
+  findTimeEntries: protectedProcedure
+    .input(idInput)
+    .query(async ({ ctx, input }) => {
+      const role = await assertTeamRole(
+        ctx,
+        await resolveTeamId(ctx.db, "projectTask", input.id),
+      );
+      const task = await ctx.db.projectTask.findUnique({
+        where: { id: input.id },
+        select: { project: { select: { status: true } } },
+      });
+      if (!task) {
+        throw new TRPCError({ code: "NOT_FOUND" });
+      }
+      const entries = await ctx.db.timeEntry.findMany({
+        where: { taskId: input.id },
+        select: timeEntrySelect,
+        orderBy: [{ date: "desc" }, { id: "desc" }],
+      });
+      const open = task.project.status === InstanceStatus.OPEN;
+      const admin = hasTeamRole(role, TeamRole.ADMINISTRATOR);
+      return entries.map((entry) => ({
+        ...entry,
+        editable: open && (admin || entry.userId === ctx.user.id),
+      }));
+    }),
+
+  /** Books time on a task for the caller. Only while the project is open. */
+  createTimeEntry: protectedProcedure
+    .input(createTimeEntryInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "projectTask", input.taskId);
+      const task = await loadTask(ctx.db, input.taskId);
+      await loadOpenProject(ctx.db, task.projectId);
+      return ctx.db.timeEntry.create({
+        data: {
+          taskId: task.id,
+          userId: ctx.user.id,
+          minutes: input.minutes,
+          date: isoDateToDate(input.date),
+          note: normalizeNote(input.note) ?? null,
+        },
+        select: timeEntrySelect,
+      });
+    }),
+
+  updateTimeEntry: protectedProcedure
+    .input(updateTimeEntryInput)
+    .mutation(async ({ ctx, input }) => {
+      const role = await assertTeamRole(
+        ctx,
+        await resolveTeamId(ctx.db, "timeEntry", input.id),
+      );
+      await loadEditableTimeEntry(ctx.db, input.id, ctx.user.id, role);
+
+      const data: Prisma.TimeEntryUncheckedUpdateInput = {};
+      if (input.minutes !== undefined) data.minutes = input.minutes;
+      if (input.date !== undefined) data.date = isoDateToDate(input.date);
+      if (input.note !== undefined) data.note = normalizeNote(input.note);
+
+      return ctx.db.timeEntry.update({
+        where: { id: input.id },
+        data,
+        select: timeEntrySelect,
+      });
+    }),
+
+  deleteTimeEntry: protectedProcedure
+    .input(idInput)
+    .mutation(async ({ ctx, input }) => {
+      const role = await assertTeamRole(
+        ctx,
+        await resolveTeamId(ctx.db, "timeEntry", input.id),
+      );
+      await loadEditableTimeEntry(ctx.db, input.id, ctx.user.id, role);
+      await ctx.db.timeEntry.delete({ where: { id: input.id } });
+    }),
 
   create: protectedProcedure
     .input(createProjectInput)

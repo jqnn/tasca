@@ -122,6 +122,7 @@ type TaskRow = {
   dueDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  trackedMinutes: number;
 };
 
 export function serializeTask(
@@ -143,8 +144,31 @@ export function serializeTask(
     status: status ? serializeStatus(status) : null,
     assignee: serializeUser(task.editor),
     dueDate: task.dueDate ? dateToIsoDate(task.dueDate) : null,
+    trackedMinutes: task.trackedMinutes,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
+  };
+}
+
+export function serializeTimeEntry(entry: {
+  id: number;
+  taskId: number;
+  user: UserRow | null;
+  date: Date;
+  minutes: number;
+  note: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: entry.id,
+    taskId: entry.taskId,
+    user: serializeUser(entry.user),
+    date: dateToIsoDate(entry.date),
+    minutes: entry.minutes,
+    note: entry.note,
+    createdAt: entry.createdAt.toISOString(),
+    updatedAt: entry.updatedAt.toISOString(),
   };
 }
 
