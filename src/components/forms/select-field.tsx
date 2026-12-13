@@ -56,7 +56,7 @@ export function SelectField<
         <FieldRow label={label} description={description} required={required}>
           <Select
             name={field.name}
-            value={(field.value as string | undefined) ?? ""}
+            value={field.value ?? ""}
             onValueChange={field.onChange}
             disabled={field.disabled === true || loading}
           >

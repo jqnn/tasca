@@ -25,10 +25,10 @@ function rateLimitSchema(min: number) {
     .superRefine((value, ctx) => {
       if (value !== 0 && value < min) {
         ctx.addIssue({
-          code: z.ZodIssueCode.too_small,
+          code: "too_small",
           minimum: min,
           inclusive: true,
-          type: "number",
+          origin: "number",
         });
       }
     });

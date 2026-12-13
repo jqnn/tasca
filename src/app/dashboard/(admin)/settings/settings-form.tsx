@@ -62,7 +62,7 @@ function LoadedSettingsForm({
   const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
 
   const form = useForm<Settings>({
-    resolver: zodResolver(settingsSchema, { errorMap }),
+    resolver: zodResolver(settingsSchema, { error: errorMap }),
     defaultValues: settings,
   });
   const { control } = form;
