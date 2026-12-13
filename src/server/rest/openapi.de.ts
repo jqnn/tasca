@@ -3,6 +3,7 @@
  * values and error codes stay English: they are part of the API itself.
  */
 import { PROJECT_STATUS_MAX } from "~/lib/project-status";
+import { SCHEDULES_PER_TEMPLATE_MAX } from "~/lib/validators/limits";
 import type { ApiTranslation } from "./localize";
 
 export const API_TRANSLATION_DE: ApiTranslation = {
@@ -53,6 +54,10 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       description:
         "Vorlagen und die daraus gestarteten Prozesse: Checklisten aus Aufgaben und Feldern, die nacheinander abgearbeitet werden.",
     },
+    "Recurring processes": {
+      name: "Wiederkehrende Prozesse",
+      description: `Wiederholungen, die automatisch einen Prozess aus einer Vorlage starten, z. B. jeden Monat am 1. Nur Administratoren des Teams können sie sehen und ändern. Tage sind Kalendertage in der Zeitzone des Servers; ein fälliger Prozess startet kurz nach Mitternacht. War der Server aus, werden verpasste Tage mit einem einzigen Prozess nachgeholt. Eine Vorlage hat höchstens ${SCHEDULES_PER_TEMPLATE_MAX} Wiederholungen.`,
+    },
   },
 
   pathParameters: {
@@ -62,6 +67,8 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     statusId: "Id des Status.",
     timeEntryId: "Id der Zeitbuchung.",
     processId: "Id des Prozesses.",
+    templateId: "Id der Vorlage.",
+    scheduleId: "Id der Wiederholung.",
   },
 
   endpoints: {
@@ -178,6 +185,33 @@ export const API_TRANSLATION_DE: ApiTranslation = {
         "Nur der Autor oder ein Administrator des Teams darf eine Buchung löschen (sonst 403).",
       response: "Die Zeitbuchung wurde gelöscht.",
     },
+    listSchedules: {
+      summary: "Wiederholungen einer Vorlage auflisten",
+      description:
+        "Älteste zuerst. Erfordert die Teamrolle ADMINISTRATOR oder OWNER.",
+      response: "Die Wiederholungen.",
+    },
+    createSchedule: {
+      summary: "Wiederholung anlegen",
+      description:
+        "Ist heute einer der Tage der Wiederholung, startet der erste Prozess heute.",
+      response: "Die angelegte Wiederholung.",
+    },
+    getSchedule: {
+      summary: "Wiederholung abrufen",
+      response: "Die Wiederholung.",
+    },
+    updateSchedule: {
+      summary: "Wiederholung ändern, pausieren oder fortsetzen",
+      description: "Ändert nur die gesendeten Felder.",
+      response: "Die geänderte Wiederholung.",
+    },
+    deleteSchedule: {
+      summary: "Wiederholung löschen",
+      description:
+        "Von der Wiederholung gestartete Prozesse bleiben erhalten; ihr `scheduleId` wird `null`.",
+      response: "Die Wiederholung wurde gelöscht.",
+    },
     listStatuses: {
       summary: "Status eines Projekts auflisten",
       description: "Sortiert wie auf dem Board.",
@@ -283,6 +317,56 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     UpdateTimeEntry: {
       description:
         "Nur die gesendeten Felder ändern sich. `null` leert die Notiz.",
+    },
+    Process: {
+      properties: {
+        scheduleId:
+          "Die Wiederholung, die den Prozess gestartet hat; `null`, wenn er von Hand gestartet wurde.",
+      },
+    },
+    Schedule: {
+      properties: {
+        interval:
+          "Alle wie viele Tage, Wochen, Monate oder Jahre, z. B. 3 mit MONTHLY = jedes Quartal.",
+        weekday: "Nur WEEKLY: 1 (Montag) bis 7 (Sonntag).",
+        dayOfMonth:
+          "Nur MONTHLY und YEARLY. In kürzeren Monaten der letzte Tag des Monats.",
+        month: "Nur YEARLY: 1 (Januar) bis 12.",
+        startDate:
+          "Erster Tag, an dem die Wiederholung laufen darf; Intervalle zählen ab hier.",
+        active: "Pausierte Wiederholungen starten keine Prozesse.",
+        nextRunOn:
+          "Tag, an dem der nächste Prozess startet, falls die Wiederholung aktiv ist.",
+        lastRunAt: "Wann die Wiederholung zuletzt einen Prozess gestartet hat.",
+        lastProcess: "Der zuletzt von der Wiederholung gestartete Prozess.",
+      },
+    },
+    CreateSchedule: {
+      description:
+        "`weekday` ist für WEEKLY nötig, `dayOfMonth` für MONTHLY, `month` und `dayOfMonth` für YEARLY. Felder, die die Häufigkeit nicht nutzt, werden ignoriert.",
+      properties: {
+        interval:
+          "Alle wie viele Tage, Wochen, Monate oder Jahre, z. B. 3 mit MONTHLY = jedes Quartal.",
+        weekday: "Nur WEEKLY: 1 (Montag) bis 7 (Sonntag).",
+        dayOfMonth:
+          "Nur MONTHLY und YEARLY. In kürzeren Monaten der letzte Tag des Monats.",
+        month: "Nur YEARLY: 1 (Januar) bis 12.",
+        startDate:
+          "Erster Tag, an dem die Wiederholung laufen darf, YYYY-MM-DD. Standard ist heute.",
+        active: "`false` legt die Wiederholung pausiert an.",
+      },
+    },
+    UpdateSchedule: {
+      description:
+        "Nur die gesendeten Felder ändern sich; die Regel muss danach vollständig sein (z. B. braucht ein Wechsel zu WEEKLY einen `weekday`). Eine geänderte Regel setzt `nextRunOn` auf ihren nächsten Tag ab heute. Fortsetzen (`active: true`) holt die pausierten Tage nicht nach.",
+      properties: {
+        interval:
+          "Alle wie viele Tage, Wochen, Monate oder Jahre, z. B. 3 mit MONTHLY = jedes Quartal.",
+        weekday: "Nur WEEKLY: 1 (Montag) bis 7 (Sonntag).",
+        dayOfMonth:
+          "Nur MONTHLY und YEARLY. In kürzeren Monaten der letzte Tag des Monats.",
+        month: "Nur YEARLY: 1 (Januar) bis 12.",
+      },
     },
     ProcessDetail: {
       properties: {

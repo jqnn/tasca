@@ -97,6 +97,32 @@
     "description": "Add a new task.",
     "task": "Task"
   },
+  "schedule": {
+    "createTitle": "Add schedule",
+    "editTitle": "Edit schedule",
+    "description": "Choose when a process from this template starts automatically.",
+    "frequency": "Repeat",
+    "frequencies": {
+      "DAILY": "Daily",
+      "WEEKLY": "Weekly",
+      "MONTHLY": "Monthly",
+      "YEARLY": "Yearly"
+    },
+    "interval": "Interval",
+    "intervalHint": {
+      "DAILY": "Every how many days, e.g. 2 = every other day.",
+      "WEEKLY": "Every how many weeks, e.g. 2 = every other week.",
+      "MONTHLY": "Every how many months, e.g. 3 = every quarter.",
+      "YEARLY": "Every how many years."
+    },
+    "weekday": "Weekday",
+    "dayOfMonth": "Day of month",
+    "dayOfMonthHint": "If a month is shorter (e.g. the 31st), the process starts on its last day.",
+    "month": "Month",
+    "startDate": "Starting",
+    "startDateHint": "First possible day. Intervals count from here.",
+    "preview": "Next processes"
+  },
   "invite": {
     "title": "Invitation",
     "description": "Invite a user to this team.",

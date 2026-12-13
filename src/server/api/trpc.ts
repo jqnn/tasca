@@ -298,6 +298,7 @@ export type TeamResource =
   | "projectTask"
   | "projectStatus"
   | "timeEntry"
+  | "processSchedule"
   | "teamInvite";
 
 /**
@@ -401,6 +402,14 @@ export async function resolveTeamId(
           },
         })
       )?.task.project.teamId;
+      break;
+    case "processSchedule":
+      teamId = (
+        await database.processSchedule.findUnique({
+          where: { id },
+          select: { template: { select: { teamId: true } } },
+        })
+      )?.template.teamId;
       break;
     case "teamInvite":
       teamId = (

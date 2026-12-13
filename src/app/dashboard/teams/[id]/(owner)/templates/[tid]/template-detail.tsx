@@ -11,6 +11,7 @@ import { IconTrash } from "@tabler/icons-react";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
+import TemplateSchedules from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/schedules";
 
 type Template = NonNullable<RouterOutputs["template"]["find"]>;
 
@@ -69,6 +70,9 @@ export default function TemplateDetail({
           <TabsTrigger value="tasks">
             {t("components.templates.tasks")}
           </TabsTrigger>
+          <TabsTrigger value="schedules">
+            {t("components.templates.schedules")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="fields">
           <TemplateFieldsTable
@@ -80,6 +84,12 @@ export default function TemplateDetail({
           <TemplateTaskTable
             templateId={template.id}
             tasks={template.TemplateTask ?? []}
+          />
+        </TabsContent>
+        <TabsContent value="schedules">
+          <TemplateSchedules
+            templateId={template.id}
+            teamId={template.teamId}
           />
         </TabsContent>
       </Tabs>

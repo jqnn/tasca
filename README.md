@@ -9,7 +9,7 @@ This is perfect for:
 
 - setting up PCs
 - performing maintenance processes
-- managing recurring tasks
+- managing recurring tasks (e.g. check the backup on the 1st of every month: add a schedule to a template and tasca starts the process automatically)
 
 ---
 
@@ -45,6 +45,7 @@ Create a `.env` file in the project root and add the following variables:
 | `DEMO_PASSWORD`    |      ❌      | Password of the `demo` account (only with `DEMO=true`).                                                       | `demo1234`                                 |
 | `DEMO_RESET_INTERVAL` |   ❌      | Minutes between automatic resets of the demo data (only with `DEMO=true`, `0` = only on start).               | `60`                                       |
 | `DEMO_LOCALE`      |      ❌      | Language of the sample data: `en-US` or `de-DE` (only with `DEMO=true`).                                      | `en-US`                                    |
+| `TZ`               |      ❌      | Time zone of the server. Recurring processes start shortly after midnight in this time zone (default: UTC).   | `Europe/Berlin`                            |
 | `MARIADB_PASSWORD` |  ✅ (Compose) | Only for `docker-compose.yml`: password of the MariaDB user; `DATABASE_URL` is built from it.               | output of `openssl rand -hex 24`           |
 
 #### 🗄️ Database schema & migrations
@@ -152,7 +153,7 @@ Dies eignet sich hervorragend für:
 
 - das Einrichten von PCs
 - das Durchführen von Wartungsprozessen
-- das Verwalten wiederkehrender Aufgaben
+- das Verwalten wiederkehrender Aufgaben (z. B. jeden Monat am 1. die Datensicherung prüfen: Wiederholung an der Vorlage anlegen, tasca startet den Prozess automatisch)
 
 ---
 
@@ -188,6 +189,7 @@ Erstelle eine `.env`-Datei im Projektverzeichnis und füge folgende Variablen hi
 | `DEMO_PASSWORD`    |        ❌        | Passwort für das `demo`-Konto (nur mit `DEMO=true`).                                                                 | `demo1234`                                   |
 | `DEMO_RESET_INTERVAL` |     ❌        | Minuten zwischen zwei automatischen Resets der Demodaten (nur mit `DEMO=true`, `0` = nur beim Start).                | `60`                                         |
 | `DEMO_LOCALE`      |        ❌        | Sprache der Beispieldaten: `en-US` oder `de-DE` (nur mit `DEMO=true`).                                               | `de-DE`                                      |
+| `TZ`               |        ❌        | Zeitzone des Servers. Wiederkehrende Prozesse starten kurz nach Mitternacht in dieser Zeitzone (Standard: UTC).     | `Europe/Berlin`                              |
 | `MARIADB_PASSWORD` |   ✅ (Compose)   | Nur für `docker-compose.yml`: Passwort des MariaDB-Benutzers; daraus wird `DATABASE_URL` gebaut.                     | Ausgabe von `openssl rand -hex 24`           |
 
 #### 🗄️ Datenbankschema & Migrationen

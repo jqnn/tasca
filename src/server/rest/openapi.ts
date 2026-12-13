@@ -8,6 +8,8 @@ import {
   PROJECT_STATUS_COLORS,
   PROJECT_STATUS_MAX,
 } from "~/lib/project-status";
+import { SCHEDULE_INTERVAL_MAX } from "~/lib/process-schedule";
+import { SCHEDULES_PER_TEMPLATE_MAX } from "~/lib/validators/limits";
 import {
   DESCRIPTION_MAX,
   FIELD_VALUE_MAX,
@@ -94,6 +96,10 @@ export const API_TAGS = [
     description:
       "Templates and the processes started from them: checklists of tasks and fields that are worked through one by one.",
   },
+  {
+    name: "Recurring processes",
+    description: `Schedules that start a process from a template automatically, e.g. on the 1st of every month. Only team administrators can see and change them. Days are calendar days in the server's time zone; a due process starts shortly after midnight. If the server was down, missed days are caught up with a single process. A template has at most ${SCHEDULES_PER_TEMPLATE_MAX} schedules.`,
+  },
 ] as const;
 
 export type ApiTag = (typeof API_TAGS)[number]["name"];
@@ -110,6 +116,33 @@ const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const state = {
   type: "string",
   enum: ["OPEN", "COMPLETED"],
+} as const;
+
+const scheduleRuleProperties = {
+  frequency: {
+    type: "string",
+    enum: ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"],
+  },
+  interval: {
+    type: "integer",
+    minimum: 1,
+    maximum: SCHEDULE_INTERVAL_MAX,
+    description:
+      "Every how many days, weeks, months or years, e.g. 3 with MONTHLY = every quarter.",
+  },
+  weekday: {
+    ...nullable({ type: "integer", minimum: 1, maximum: 7 }),
+    description: "WEEKLY only: 1 (Monday) to 7 (Sunday).",
+  },
+  dayOfMonth: {
+    ...nullable({ type: "integer", minimum: 1, maximum: 31 }),
+    description:
+      "MONTHLY and YEARLY only. In shorter months, the last day of the month.",
+  },
+  month: {
+    ...nullable({ type: "integer", minimum: 1, maximum: 12 }),
+    description: "YEARLY only: 1 (January) to 12.",
+  },
 } as const;
 
 const schemas: Record<string, JsonSchema> = {
@@ -330,6 +363,7 @@ const schemas: Record<string, JsonSchema> = {
       "createdAt",
       "closedAt",
       "createdBy",
+      "scheduleId",
       "progress",
     ],
     properties: {
@@ -344,6 +378,11 @@ const schemas: Record<string, JsonSchema> = {
       createdAt: dateTime,
       closedAt: nullable(dateTime),
       createdBy: nullable(ref("User")),
+      scheduleId: {
+        ...nullable(idSchema),
+        description:
+          "The schedule that started the process; `null` if it was started by hand.",
+      },
       progress: ref("Progress"),
     },
   },
@@ -410,6 +449,95 @@ const schemas: Record<string, JsonSchema> = {
       order: { type: "integer" },
       value: { type: "string", description: "Empty until filled in." },
       updatedAt: dateTime,
+    },
+  },
+  Schedule: {
+    type: "object",
+    required: [
+      "id",
+      "templateId",
+      "frequency",
+      "interval",
+      "weekday",
+      "dayOfMonth",
+      "month",
+      "startDate",
+      "active",
+      "nextRunOn",
+      "lastRunAt",
+      "lastProcess",
+      "createdBy",
+      "createdAt",
+      "updatedAt",
+    ],
+    properties: {
+      id: idSchema,
+      templateId: idSchema,
+      ...scheduleRuleProperties,
+      startDate: {
+        type: "string",
+        format: "date",
+        description:
+          "First day the schedule may run; intervals count from here.",
+      },
+      active: {
+        type: "boolean",
+        description: "Paused schedules start no processes.",
+      },
+      nextRunOn: {
+        type: "string",
+        format: "date",
+        description: "Day the next process starts, if the schedule is active.",
+      },
+      lastRunAt: {
+        ...nullable(dateTime),
+        description: "When the schedule last started a process.",
+      },
+      lastProcess: {
+        ...nullable({
+          type: "object",
+          required: ["id", "status", "createdAt"],
+          properties: { id: idSchema, status: state, createdAt: dateTime },
+        }),
+        description: "The process the schedule started last.",
+      },
+      createdBy: nullable(ref("User")),
+      createdAt: dateTime,
+      updatedAt: dateTime,
+    },
+  },
+  CreateSchedule: {
+    type: "object",
+    additionalProperties: false,
+    required: ["frequency"],
+    description:
+      "`weekday` is required for WEEKLY, `dayOfMonth` for MONTHLY, `month` and `dayOfMonth` for YEARLY. Fields the frequency does not use are ignored.",
+    properties: {
+      ...scheduleRuleProperties,
+      interval: { ...scheduleRuleProperties.interval, default: 1 },
+      startDate: {
+        type: "string",
+        format: "date",
+        description:
+          "First day the schedule may run, YYYY-MM-DD. Defaults to today.",
+      },
+      active: {
+        type: "boolean",
+        default: true,
+        description: "`false` creates the schedule paused.",
+      },
+    },
+  },
+  UpdateSchedule: {
+    type: "object",
+    additionalProperties: false,
+    minProperties: 1,
+    description:
+      "Only the given fields change; the resulting rule has to be complete (e.g. switching to WEEKLY needs a `weekday`). A changed rule moves `nextRunOn` to its next day from today on. Resuming (`active: true`) does not catch up on the days the schedule was paused.",
+    properties: {
+      ...scheduleRuleProperties,
+      startDate: { type: "string", format: "date" },
+      active: { type: "boolean" },
     },
   },
   CreateProject: {
@@ -645,7 +773,25 @@ const exampleProcess = {
   createdAt: "2026-12-12T08:00:00.000Z",
   closedAt: null,
   createdBy: exampleUser,
+  scheduleId: null,
   progress: { total: 2, completed: 1 },
+};
+const exampleSchedule = {
+  id: 15,
+  templateId: 9,
+  frequency: "MONTHLY",
+  interval: 1,
+  weekday: null,
+  dayOfMonth: 1,
+  month: null,
+  startDate: "2026-12-13",
+  active: true,
+  nextRunOn: "2027-01-01",
+  lastRunAt: null,
+  lastProcess: null,
+  createdBy: exampleUser,
+  createdAt: "2026-12-13T10:00:00.000Z",
+  updatedAt: "2026-12-13T10:00:00.000Z",
 };
 const exampleProcessTask = {
   id: 801,
@@ -704,6 +850,8 @@ const taskId = pathId("taskId", "task", 140);
 const statusId = pathId("statusId", "status", 34);
 const timeEntryId = pathId("timeEntryId", "time entry", 610);
 const processId = pathId("processId", "process", 57);
+const templateId = pathId("templateId", "template", 9);
+const scheduleId = pathId("scheduleId", "schedule", 15);
 
 // ---------------------------------------------------------------------------
 // endpoints
@@ -1360,6 +1508,89 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       example: exampleProcessField,
     },
     errors: [400, 403, 404, 409],
+  },
+
+  {
+    method: "GET",
+    path: "/templates/{templateId}/schedules",
+    tag: "Recurring processes",
+    operationId: "listSchedules",
+    summary: "List the schedules of a template",
+    description: "Oldest first. Needs the team role ADMINISTRATOR or OWNER.",
+    parameters: [templateId],
+    response: {
+      status: 200,
+      description: "The schedules.",
+      schema: "Schedule",
+      list: true,
+      example: [exampleSchedule],
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "POST",
+    path: "/templates/{templateId}/schedules",
+    tag: "Recurring processes",
+    operationId: "createSchedule",
+    summary: "Create a schedule",
+    description:
+      "If today is one of the schedule's days, the first process starts today.",
+    parameters: [templateId],
+    requestBody: {
+      schema: "CreateSchedule",
+      example: { frequency: "MONTHLY", dayOfMonth: 1 },
+    },
+    response: {
+      status: 201,
+      description: "The created schedule.",
+      schema: "Schedule",
+      example: exampleSchedule,
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "GET",
+    path: "/schedules/{scheduleId}",
+    tag: "Recurring processes",
+    operationId: "getSchedule",
+    summary: "Get a schedule",
+    parameters: [scheduleId],
+    response: {
+      status: 200,
+      description: "The schedule.",
+      schema: "Schedule",
+      example: exampleSchedule,
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "PATCH",
+    path: "/schedules/{scheduleId}",
+    tag: "Recurring processes",
+    operationId: "updateSchedule",
+    summary: "Update, pause or resume a schedule",
+    description: "Changes only the given fields.",
+    parameters: [scheduleId],
+    requestBody: { schema: "UpdateSchedule", example: { active: false } },
+    response: {
+      status: 200,
+      description: "The updated schedule.",
+      schema: "Schedule",
+      example: { ...exampleSchedule, active: false },
+    },
+    errors: [400, 403, 404],
+  },
+  {
+    method: "DELETE",
+    path: "/schedules/{scheduleId}",
+    tag: "Recurring processes",
+    operationId: "deleteSchedule",
+    summary: "Delete a schedule",
+    description:
+      "Processes the schedule started are kept; their `scheduleId` becomes `null`.",
+    parameters: [scheduleId],
+    response: { status: 204, description: "The schedule was deleted." },
+    errors: [403, 404],
   },
 ];
 

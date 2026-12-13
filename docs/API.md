@@ -26,6 +26,7 @@ Read and change teams, projects, project tasks and processes of tasca from scrip
 - [Time entries](#time-entries)
 - [Project statuses](#project-statuses)
 - [Processes](#processes)
+- [Recurring processes](#recurring-processes)
 - [Objects](#objects)
 
 ## Getting started
@@ -1280,6 +1281,7 @@ curl "https://tasca.example.com/api/v1/teams/3/processes" \
         "userName": "j.doe",
         "displayName": "Jane Doe"
       },
+      "scheduleId": null,
       "progress": {
         "total": 2,
         "completed": 1
@@ -1339,6 +1341,7 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 0
@@ -1419,6 +1422,7 @@ curl "https://tasca.example.com/api/v1/processes/57" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 1
@@ -1509,6 +1513,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 2
@@ -1637,6 +1642,256 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57/fields/402" \
     "updatedAt": "2026-12-12T08:05:00.000Z"
   }
 }
+```
+
+## Recurring processes
+
+Schedules that start a process from a template automatically, e.g. on the 1st of every month. Only team administrators can see and change them. Days are calendar days in the server's time zone; a due process starts shortly after midnight. If the server was down, missed days are caught up with a single process. A template has at most 20 schedules.
+
+### List the schedules of a template
+
+`GET /templates/{templateId}/schedules`
+
+Oldest first. Needs the team role ADMINISTRATOR or OWNER.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `templateId` | path | `integer` | yes | Id of the template. |
+
+**Response** `200 OK` — list of [`Schedule`](#schedule). The schedules. Possible errors: 401, 403, 404, 429.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/templates/9/schedules" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 15,
+      "templateId": 9,
+      "frequency": "MONTHLY",
+      "interval": 1,
+      "weekday": null,
+      "dayOfMonth": 1,
+      "month": null,
+      "startDate": "2026-12-13",
+      "active": true,
+      "nextRunOn": "2027-01-01",
+      "lastRunAt": null,
+      "lastProcess": null,
+      "createdBy": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "createdAt": "2026-12-13T10:00:00.000Z",
+      "updatedAt": "2026-12-13T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+### Create a schedule
+
+`POST /templates/{templateId}/schedules`
+
+If today is one of the schedule's days, the first process starts today.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `templateId` | path | `integer` | yes | Id of the template. |
+
+**Request body** (`CreateSchedule`)
+
+`weekday` is required for WEEKLY, `dayOfMonth` for MONTHLY, `month` and `dayOfMonth` for YEARLY. Fields the frequency does not use are ignored.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `frequency` | `"DAILY" \| "WEEKLY" \| "MONTHLY" \| "YEARLY"` | yes |  |
+| `interval` | `integer` | no | Every how many days, weeks, months or years, e.g. 3 with MONTHLY = every quarter. — 1–365, default: 1 |
+| `weekday` | `integer \| null` | no | WEEKLY only: 1 (Monday) to 7 (Sunday). — 1–7 |
+| `dayOfMonth` | `integer \| null` | no | MONTHLY and YEARLY only. In shorter months, the last day of the month. — 1–31 |
+| `month` | `integer \| null` | no | YEARLY only: 1 (January) to 12. — 1–12 |
+| `startDate` | `string (date)` | no | First day the schedule may run, YYYY-MM-DD. Defaults to today. |
+| `active` | `boolean` | no | `false` creates the schedule paused. — default: true |
+
+**Response** `201 Created` — [`Schedule`](#schedule). The created schedule. Possible errors: 400, 401, 403, 404, 409, 429.
+
+**Example**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/templates/9/schedules" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "frequency": "MONTHLY",
+    "dayOfMonth": 1
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 15,
+    "templateId": 9,
+    "frequency": "MONTHLY",
+    "interval": 1,
+    "weekday": null,
+    "dayOfMonth": 1,
+    "month": null,
+    "startDate": "2026-12-13",
+    "active": true,
+    "nextRunOn": "2027-01-01",
+    "lastRunAt": null,
+    "lastProcess": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "createdAt": "2026-12-13T10:00:00.000Z",
+    "updatedAt": "2026-12-13T10:00:00.000Z"
+  }
+}
+```
+
+### Get a schedule
+
+`GET /schedules/{scheduleId}`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | `integer` | yes | Id of the schedule. |
+
+**Response** `200 OK` — [`Schedule`](#schedule). The schedule. Possible errors: 401, 403, 404, 429.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/schedules/15" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 15,
+    "templateId": 9,
+    "frequency": "MONTHLY",
+    "interval": 1,
+    "weekday": null,
+    "dayOfMonth": 1,
+    "month": null,
+    "startDate": "2026-12-13",
+    "active": true,
+    "nextRunOn": "2027-01-01",
+    "lastRunAt": null,
+    "lastProcess": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "createdAt": "2026-12-13T10:00:00.000Z",
+    "updatedAt": "2026-12-13T10:00:00.000Z"
+  }
+}
+```
+
+### Update, pause or resume a schedule
+
+`PATCH /schedules/{scheduleId}`
+
+Changes only the given fields.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | `integer` | yes | Id of the schedule. |
+
+**Request body** (`UpdateSchedule`)
+
+Only the given fields change; the resulting rule has to be complete (e.g. switching to WEEKLY needs a `weekday`). A changed rule moves `nextRunOn` to its next day from today on. Resuming (`active: true`) does not catch up on the days the schedule was paused.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `frequency` | `"DAILY" \| "WEEKLY" \| "MONTHLY" \| "YEARLY"` | no |  |
+| `interval` | `integer` | no | Every how many days, weeks, months or years, e.g. 3 with MONTHLY = every quarter. — 1–365 |
+| `weekday` | `integer \| null` | no | WEEKLY only: 1 (Monday) to 7 (Sunday). — 1–7 |
+| `dayOfMonth` | `integer \| null` | no | MONTHLY and YEARLY only. In shorter months, the last day of the month. — 1–31 |
+| `month` | `integer \| null` | no | YEARLY only: 1 (January) to 12. — 1–12 |
+| `startDate` | `string (date)` | no |  |
+| `active` | `boolean` | no |  |
+
+**Response** `200 OK` — [`Schedule`](#schedule). The updated schedule. Possible errors: 400, 401, 403, 404, 429.
+
+**Example**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/schedules/15" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "active": false
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 15,
+    "templateId": 9,
+    "frequency": "MONTHLY",
+    "interval": 1,
+    "weekday": null,
+    "dayOfMonth": 1,
+    "month": null,
+    "startDate": "2026-12-13",
+    "active": false,
+    "nextRunOn": "2027-01-01",
+    "lastRunAt": null,
+    "lastProcess": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "createdAt": "2026-12-13T10:00:00.000Z",
+    "updatedAt": "2026-12-13T10:00:00.000Z"
+  }
+}
+```
+
+### Delete a schedule
+
+`DELETE /schedules/{scheduleId}`
+
+Processes the schedule started are kept; their `scheduleId` becomes `null`.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | `integer` | yes | Id of the schedule. |
+
+**Response** `204 No Content` — no content. The schedule was deleted. Possible errors: 401, 403, 404, 429.
+
+**Example**
+
+```bash
+curl -X DELETE "https://tasca.example.com/api/v1/schedules/15" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
 ```
 
 ## Objects
@@ -1776,6 +2031,7 @@ Public profile of a user.
 | `createdAt` | `string (date-time)` | yes |  |
 | `closedAt` | `string (date-time) \| null` | yes |  |
 | `createdBy` | `User \| null` | yes |  |
+| `scheduleId` | `integer \| null` | yes | The schedule that started the process; `null` if it was started by hand. |
 | `progress` | `Progress` | yes |  |
 
 ### ProcessDetail
@@ -1789,6 +2045,7 @@ Public profile of a user.
 | `createdAt` | `string (date-time)` | yes |  |
 | `closedAt` | `string (date-time) \| null` | yes |  |
 | `createdBy` | `User \| null` | yes |  |
+| `scheduleId` | `integer \| null` | yes | The schedule that started the process; `null` if it was started by hand. |
 | `progress` | `Progress` | yes |  |
 | `tasks` | `ProcessTask[]` | yes |  |
 | `fields` | `ProcessField[]` | yes |  |
@@ -1815,4 +2072,24 @@ Public profile of a user.
 | `type` | `"TEXT" \| "NUMBER"` | yes |  |
 | `order` | `integer` | yes |  |
 | `value` | `string` | yes | Empty until filled in. |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+### Schedule
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `templateId` | `integer` | yes |  |
+| `frequency` | `"DAILY" \| "WEEKLY" \| "MONTHLY" \| "YEARLY"` | yes |  |
+| `interval` | `integer` | yes | Every how many days, weeks, months or years, e.g. 3 with MONTHLY = every quarter. — 1–365 |
+| `weekday` | `integer \| null` | yes | WEEKLY only: 1 (Monday) to 7 (Sunday). — 1–7 |
+| `dayOfMonth` | `integer \| null` | yes | MONTHLY and YEARLY only. In shorter months, the last day of the month. — 1–31 |
+| `month` | `integer \| null` | yes | YEARLY only: 1 (January) to 12. — 1–12 |
+| `startDate` | `string (date)` | yes | First day the schedule may run; intervals count from here. |
+| `active` | `boolean` | yes | Paused schedules start no processes. |
+| `nextRunOn` | `string (date)` | yes | Day the next process starts, if the schedule is active. |
+| `lastRunAt` | `string (date-time) \| null` | yes | When the schedule last started a process. |
+| `lastProcess` | `object \| null` | yes | The process the schedule started last. |
+| `createdBy` | `User \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |

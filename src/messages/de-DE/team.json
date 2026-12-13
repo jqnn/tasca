@@ -260,5 +260,38 @@
     "recentProcesses": "Zuletzt gestartete Prozesse",
     "openProjects": "Offene Projekte",
     "showAll": "Alle anzeigen"
+  },
+  "schedules": {
+    "tab": "Wiederholungen",
+    "title": "Wiederkehrende Prozesse",
+    "description": "Startet automatisch einen Prozess aus dieser Vorlage, z. B. jeden Monat am 1. zur Prüfung der Datensicherung.",
+    "new": "Wiederholung hinzufügen",
+    "emptyTitle": "Noch keine Wiederholungen",
+    "empty": "Lege eine an, damit Prozesse aus dieser Vorlage automatisch starten.",
+    "rhythm": "Rhythmus",
+    "nextRun": "Nächster Prozess",
+    "lastRun": "Zuletzt gestartet",
+    "never": "Noch nie",
+    "paused": "Pausiert",
+    "active": "Aktiv",
+    "activate": "Wiederholung fortsetzen",
+    "pause": "Wiederholung pausieren",
+    "since": "ab {date}",
+    "openProcess": "Prozess öffnen",
+    "edit": "Wiederholung bearbeiten",
+    "delete": "Wiederholung löschen",
+    "toggled": {
+      "active": "Wiederholung fortgesetzt",
+      "paused": "Wiederholung pausiert"
+    },
+    "recurring": "Wiederkehrender Prozess",
+    "timeHint": "Prozesse starten kurz nach Mitternacht (Zeitzone des Servers).",
+    "rule": {
+      "DAILY": "{interval, plural, one {Täglich} other {Alle # Tage}}",
+      "WEEKLY": "{interval, plural, one {Jeden {weekday}} other {Alle # Wochen am {weekday}}}",
+      "MONTHLY": "{interval, plural, one {Monatlich} other {Alle # Monate}} am {day}.",
+      "MONTHLY_LAST": "{interval, plural, one {Monatlich} other {Alle # Monate}} am letzten Tag",
+      "YEARLY": "{interval, plural, one {Jährlich} other {Alle # Jahre}} am {date}"
+    }
   }
 }

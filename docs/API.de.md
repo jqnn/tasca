@@ -26,6 +26,7 @@ Teams, Projekte, Projektaufgaben und Prozesse von tasca aus Skripten und anderen
 - [Zeitbuchungen](#zeitbuchungen)
 - [Projektstatus](#projektstatus)
 - [Prozesse](#prozesse)
+- [Wiederkehrende Prozesse](#wiederkehrende-prozesse)
 - [Objekte](#objekte)
 
 ## Erste Schritte
@@ -1280,6 +1281,7 @@ curl "https://tasca.example.com/api/v1/teams/3/processes" \
         "userName": "j.doe",
         "displayName": "Jane Doe"
       },
+      "scheduleId": null,
       "progress": {
         "total": 2,
         "completed": 1
@@ -1339,6 +1341,7 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 0
@@ -1419,6 +1422,7 @@ curl "https://tasca.example.com/api/v1/processes/57" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 1
@@ -1509,6 +1513,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 2
@@ -1637,6 +1642,256 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57/fields/402" \
     "updatedAt": "2026-12-12T08:05:00.000Z"
   }
 }
+```
+
+## Wiederkehrende Prozesse
+
+Wiederholungen, die automatisch einen Prozess aus einer Vorlage starten, z. B. jeden Monat am 1. Nur Administratoren des Teams können sie sehen und ändern. Tage sind Kalendertage in der Zeitzone des Servers; ein fälliger Prozess startet kurz nach Mitternacht. War der Server aus, werden verpasste Tage mit einem einzigen Prozess nachgeholt. Eine Vorlage hat höchstens 20 Wiederholungen.
+
+### Wiederholungen einer Vorlage auflisten
+
+`GET /templates/{templateId}/schedules`
+
+Älteste zuerst. Erfordert die Teamrolle ADMINISTRATOR oder OWNER.
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `templateId` | Pfad | `integer` | ja | Id der Vorlage. |
+
+**Antwort** `200 OK` — Liste von [`Schedule`](#schedule). Die Wiederholungen. Mögliche Fehler: 401, 403, 404, 429.
+
+**Beispiel**
+
+```bash
+curl "https://tasca.example.com/api/v1/templates/9/schedules" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 15,
+      "templateId": 9,
+      "frequency": "MONTHLY",
+      "interval": 1,
+      "weekday": null,
+      "dayOfMonth": 1,
+      "month": null,
+      "startDate": "2026-12-13",
+      "active": true,
+      "nextRunOn": "2027-01-01",
+      "lastRunAt": null,
+      "lastProcess": null,
+      "createdBy": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "createdAt": "2026-12-13T10:00:00.000Z",
+      "updatedAt": "2026-12-13T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+### Wiederholung anlegen
+
+`POST /templates/{templateId}/schedules`
+
+Ist heute einer der Tage der Wiederholung, startet der erste Prozess heute.
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `templateId` | Pfad | `integer` | ja | Id der Vorlage. |
+
+**Request-Body** (`CreateSchedule`)
+
+`weekday` ist für WEEKLY nötig, `dayOfMonth` für MONTHLY, `month` und `dayOfMonth` für YEARLY. Felder, die die Häufigkeit nicht nutzt, werden ignoriert.
+
+| Feld | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- |
+| `frequency` | `"DAILY" \| "WEEKLY" \| "MONTHLY" \| "YEARLY"` | ja |  |
+| `interval` | `integer` | nein | Alle wie viele Tage, Wochen, Monate oder Jahre, z. B. 3 mit MONTHLY = jedes Quartal. — 1–365, Standard: 1 |
+| `weekday` | `integer \| null` | nein | Nur WEEKLY: 1 (Montag) bis 7 (Sonntag). — 1–7 |
+| `dayOfMonth` | `integer \| null` | nein | Nur MONTHLY und YEARLY. In kürzeren Monaten der letzte Tag des Monats. — 1–31 |
+| `month` | `integer \| null` | nein | Nur YEARLY: 1 (Januar) bis 12. — 1–12 |
+| `startDate` | `string (date)` | nein | Erster Tag, an dem die Wiederholung laufen darf, YYYY-MM-DD. Standard ist heute. |
+| `active` | `boolean` | nein | `false` legt die Wiederholung pausiert an. — Standard: true |
+
+**Antwort** `201 Created` — [`Schedule`](#schedule). Die angelegte Wiederholung. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
+
+**Beispiel**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/templates/9/schedules" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "frequency": "MONTHLY",
+    "dayOfMonth": 1
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 15,
+    "templateId": 9,
+    "frequency": "MONTHLY",
+    "interval": 1,
+    "weekday": null,
+    "dayOfMonth": 1,
+    "month": null,
+    "startDate": "2026-12-13",
+    "active": true,
+    "nextRunOn": "2027-01-01",
+    "lastRunAt": null,
+    "lastProcess": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "createdAt": "2026-12-13T10:00:00.000Z",
+    "updatedAt": "2026-12-13T10:00:00.000Z"
+  }
+}
+```
+
+### Wiederholung abrufen
+
+`GET /schedules/{scheduleId}`
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | Pfad | `integer` | ja | Id der Wiederholung. |
+
+**Antwort** `200 OK` — [`Schedule`](#schedule). Die Wiederholung. Mögliche Fehler: 401, 403, 404, 429.
+
+**Beispiel**
+
+```bash
+curl "https://tasca.example.com/api/v1/schedules/15" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 15,
+    "templateId": 9,
+    "frequency": "MONTHLY",
+    "interval": 1,
+    "weekday": null,
+    "dayOfMonth": 1,
+    "month": null,
+    "startDate": "2026-12-13",
+    "active": true,
+    "nextRunOn": "2027-01-01",
+    "lastRunAt": null,
+    "lastProcess": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "createdAt": "2026-12-13T10:00:00.000Z",
+    "updatedAt": "2026-12-13T10:00:00.000Z"
+  }
+}
+```
+
+### Wiederholung ändern, pausieren oder fortsetzen
+
+`PATCH /schedules/{scheduleId}`
+
+Ändert nur die gesendeten Felder.
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | Pfad | `integer` | ja | Id der Wiederholung. |
+
+**Request-Body** (`UpdateSchedule`)
+
+Nur die gesendeten Felder ändern sich; die Regel muss danach vollständig sein (z. B. braucht ein Wechsel zu WEEKLY einen `weekday`). Eine geänderte Regel setzt `nextRunOn` auf ihren nächsten Tag ab heute. Fortsetzen (`active: true`) holt die pausierten Tage nicht nach.
+
+| Feld | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- |
+| `frequency` | `"DAILY" \| "WEEKLY" \| "MONTHLY" \| "YEARLY"` | nein |  |
+| `interval` | `integer` | nein | Alle wie viele Tage, Wochen, Monate oder Jahre, z. B. 3 mit MONTHLY = jedes Quartal. — 1–365 |
+| `weekday` | `integer \| null` | nein | Nur WEEKLY: 1 (Montag) bis 7 (Sonntag). — 1–7 |
+| `dayOfMonth` | `integer \| null` | nein | Nur MONTHLY und YEARLY. In kürzeren Monaten der letzte Tag des Monats. — 1–31 |
+| `month` | `integer \| null` | nein | Nur YEARLY: 1 (Januar) bis 12. — 1–12 |
+| `startDate` | `string (date)` | nein |  |
+| `active` | `boolean` | nein |  |
+
+**Antwort** `200 OK` — [`Schedule`](#schedule). Die geänderte Wiederholung. Mögliche Fehler: 400, 401, 403, 404, 429.
+
+**Beispiel**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/schedules/15" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "active": false
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 15,
+    "templateId": 9,
+    "frequency": "MONTHLY",
+    "interval": 1,
+    "weekday": null,
+    "dayOfMonth": 1,
+    "month": null,
+    "startDate": "2026-12-13",
+    "active": false,
+    "nextRunOn": "2027-01-01",
+    "lastRunAt": null,
+    "lastProcess": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "createdAt": "2026-12-13T10:00:00.000Z",
+    "updatedAt": "2026-12-13T10:00:00.000Z"
+  }
+}
+```
+
+### Wiederholung löschen
+
+`DELETE /schedules/{scheduleId}`
+
+Von der Wiederholung gestartete Prozesse bleiben erhalten; ihr `scheduleId` wird `null`.
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | Pfad | `integer` | ja | Id der Wiederholung. |
+
+**Antwort** `204 No Content` — kein Inhalt. Die Wiederholung wurde gelöscht. Mögliche Fehler: 401, 403, 404, 429.
+
+**Beispiel**
+
+```bash
+curl -X DELETE "https://tasca.example.com/api/v1/schedules/15" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
 ```
 
 ## Objekte
@@ -1776,6 +2031,7 @@ Die Objekte, die die Endpunkte zurückgeben.
 | `createdAt` | `string (date-time)` | ja |  |
 | `closedAt` | `string (date-time) \| null` | ja |  |
 | `createdBy` | `User \| null` | ja |  |
+| `scheduleId` | `integer \| null` | ja | Die Wiederholung, die den Prozess gestartet hat; `null`, wenn er von Hand gestartet wurde. |
 | `progress` | `Progress` | ja |  |
 
 ### ProcessDetail
@@ -1789,6 +2045,7 @@ Die Objekte, die die Endpunkte zurückgeben.
 | `createdAt` | `string (date-time)` | ja |  |
 | `closedAt` | `string (date-time) \| null` | ja |  |
 | `createdBy` | `User \| null` | ja |  |
+| `scheduleId` | `integer \| null` | ja | Die Wiederholung, die den Prozess gestartet hat; `null`, wenn er von Hand gestartet wurde. |
 | `progress` | `Progress` | ja |  |
 | `tasks` | `ProcessTask[]` | ja |  |
 | `fields` | `ProcessField[]` | ja |  |
@@ -1815,4 +2072,24 @@ Die Objekte, die die Endpunkte zurückgeben.
 | `type` | `"TEXT" \| "NUMBER"` | ja |  |
 | `order` | `integer` | ja |  |
 | `value` | `string` | ja | Leer, bis das Feld ausgefüllt ist. |
+| `updatedAt` | `string (date-time)` | ja |  |
+
+### Schedule
+
+| Feld | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- |
+| `id` | `integer` | ja |  |
+| `templateId` | `integer` | ja |  |
+| `frequency` | `"DAILY" \| "WEEKLY" \| "MONTHLY" \| "YEARLY"` | ja |  |
+| `interval` | `integer` | ja | Alle wie viele Tage, Wochen, Monate oder Jahre, z. B. 3 mit MONTHLY = jedes Quartal. — 1–365 |
+| `weekday` | `integer \| null` | ja | Nur WEEKLY: 1 (Montag) bis 7 (Sonntag). — 1–7 |
+| `dayOfMonth` | `integer \| null` | ja | Nur MONTHLY und YEARLY. In kürzeren Monaten der letzte Tag des Monats. — 1–31 |
+| `month` | `integer \| null` | ja | Nur YEARLY: 1 (Januar) bis 12. — 1–12 |
+| `startDate` | `string (date)` | ja | Erster Tag, an dem die Wiederholung laufen darf; Intervalle zählen ab hier. |
+| `active` | `boolean` | ja | Pausierte Wiederholungen starten keine Prozesse. |
+| `nextRunOn` | `string (date)` | ja | Tag, an dem der nächste Prozess startet, falls die Wiederholung aktiv ist. |
+| `lastRunAt` | `string (date-time) \| null` | ja | Wann die Wiederholung zuletzt einen Prozess gestartet hat. |
+| `lastProcess` | `object \| null` | ja | Der zuletzt von der Wiederholung gestartete Prozess. |
+| `createdBy` | `User \| null` | ja |  |
+| `createdAt` | `string (date-time)` | ja |  |
 | `updatedAt` | `string (date-time)` | ja |  |

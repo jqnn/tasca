@@ -97,6 +97,32 @@
     "description": "Füge eine neue Aufgabe hinzu.",
     "task": "Aufgabe"
   },
+  "schedule": {
+    "createTitle": "Wiederholung hinzufügen",
+    "editTitle": "Wiederholung bearbeiten",
+    "description": "Lege fest, wann automatisch ein Prozess aus dieser Vorlage startet.",
+    "frequency": "Wiederholen",
+    "frequencies": {
+      "DAILY": "Täglich",
+      "WEEKLY": "Wöchentlich",
+      "MONTHLY": "Monatlich",
+      "YEARLY": "Jährlich"
+    },
+    "interval": "Intervall",
+    "intervalHint": {
+      "DAILY": "Alle wie viele Tage, z. B. 2 = jeden zweiten Tag.",
+      "WEEKLY": "Alle wie viele Wochen, z. B. 2 = jede zweite Woche.",
+      "MONTHLY": "Alle wie viele Monate, z. B. 3 = jedes Quartal.",
+      "YEARLY": "Alle wie viele Jahre."
+    },
+    "weekday": "Wochentag",
+    "dayOfMonth": "Tag im Monat",
+    "dayOfMonthHint": "Gibt es den Tag in einem Monat nicht (z. B. 31.), startet der Prozess am letzten Tag des Monats.",
+    "month": "Monat",
+    "startDate": "Ab",
+    "startDateHint": "Erster möglicher Tag. Intervalle zählen ab hier.",
+    "preview": "Nächste Prozesse"
+  },
   "invite": {
     "title": "Einladung",
     "description": "Lade einen Benutzer zu diesem Team ein.",

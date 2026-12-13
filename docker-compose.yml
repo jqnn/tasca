@@ -42,6 +42,7 @@ services:
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       DEMO_RESET_INTERVAL: ${DEMO_RESET_INTERVAL:-}
       DEMO_LOCALE: ${DEMO_LOCALE:-}
+      TZ: ${TZ:-}
     ports:
       - "3000:3000"
 

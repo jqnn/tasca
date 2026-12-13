@@ -192,6 +192,49 @@ export function serializeTemplate(template: {
   };
 }
 
+export function serializeSchedule(schedule: {
+  id: number;
+  templateId: number;
+  frequency: string;
+  interval: number;
+  weekday: number | null;
+  dayOfMonth: number | null;
+  month: number | null;
+  startDate: Date;
+  nextRunOn: Date;
+  lastRunAt: Date | null;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: UserRow | null;
+  InstanceTemplate: { id: number; status: InstanceStatus; createdAt: Date }[];
+}) {
+  const last = schedule.InstanceTemplate[0];
+  return {
+    id: schedule.id,
+    templateId: schedule.templateId,
+    frequency: schedule.frequency,
+    interval: schedule.interval,
+    weekday: schedule.weekday,
+    dayOfMonth: schedule.dayOfMonth,
+    month: schedule.month,
+    startDate: dateToIsoDate(schedule.startDate),
+    active: schedule.active,
+    nextRunOn: dateToIsoDate(schedule.nextRunOn),
+    lastRunAt: schedule.lastRunAt?.toISOString() ?? null,
+    lastProcess: last
+      ? {
+          id: last.id,
+          status: last.status,
+          createdAt: last.createdAt.toISOString(),
+        }
+      : null,
+    createdBy: serializeUser(schedule.createdBy),
+    createdAt: schedule.createdAt.toISOString(),
+    updatedAt: schedule.updatedAt.toISOString(),
+  };
+}
+
 type ProcessRow = {
   id: number;
   teamId: number;
@@ -200,6 +243,7 @@ type ProcessRow = {
   closedAt: Date | null;
   template: { id: number; name: string };
   createdBy: UserRow | null;
+  scheduleId: number | null;
   InstanceTask: { status: InstanceStatus }[];
 };
 
@@ -212,6 +256,7 @@ export function serializeProcess(process: ProcessRow) {
     createdAt: process.createdAt.toISOString(),
     closedAt: process.closedAt?.toISOString() ?? null,
     createdBy: serializeUser(process.createdBy),
+    scheduleId: process.scheduleId,
     progress: progressOf(process.InstanceTask),
   };
 }

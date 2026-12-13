@@ -5,6 +5,7 @@ import { templateRouter } from "~/server/api/routers/template";
 import { templateTaskRouter } from "~/server/api/routers/template-task";
 import { templateFieldRouter } from "~/server/api/routers/template-field";
 import { instanceRouter } from "~/server/api/routers/instances";
+import { processScheduleRouter } from "~/server/api/routers/process-schedule";
 import { teamRouter } from "~/server/api/routers/team";
 import { teamInvitesRouter } from "~/server/api/routers/team-invites";
 import { teamMemberRouter } from "~/server/api/routers/team-members";
@@ -26,6 +27,7 @@ export const appRouter = createTRPCRouter({
   templateTask: templateTaskRouter,
   templateField: templateFieldRouter,
   instance: instanceRouter,
+  processSchedule: processScheduleRouter,
   team: teamRouter,
   teamMember: teamMemberRouter,
   teamInvites: teamInvitesRouter,

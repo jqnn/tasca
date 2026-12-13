@@ -214,6 +214,14 @@ function createMockDb(state: MockState) {
       update: vi.fn(async () => ({})),
       delete: vi.fn(async () => ({})),
     },
+    processSchedule: {
+      // schedule 140 → template 11 (team A), schedule 240 → template 21 (team B)
+      findUnique: vi.fn(nested("template", "template", { 140: 11, 240: 21 })),
+      findMany: vi.fn(async () => []),
+      count: vi.fn(async () => 0),
+      create: vi.fn(async () => ({ id: 141, template: { name: "t" } })),
+      delete: vi.fn(async () => ({ id: 140, template: { name: "t" } })),
+    },
     projectStatus: {
       // status 130 → project 12 (team A), status 230 → project 22 (team B)
       findUnique: vi.fn(nested("project", "project", { 130: 12, 230: 22 })),
@@ -621,6 +629,67 @@ describe("templates (team ADMINISTRATOR+)", () => {
       "BAD_REQUEST",
     );
     expect(db.templateField.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("recurring processes (team ADMINISTRATOR+)", () => {
+  const monthly = {
+    frequency: "MONTHLY" as const,
+    interval: 1,
+    dayOfMonth: 1,
+    startDate: "2027-01-01",
+  };
+
+  it("forbids plain members", async () => {
+    await expectCode(
+      callerFor(MEMBER_A).processSchedule.findByTemplate({ templateId: 11 }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(MEMBER_A).processSchedule.create({
+        ...monthly,
+        templateId: 11,
+      }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(MEMBER_A).processSchedule.delete({ id: 140 }),
+      "FORBIDDEN",
+    );
+    expect(db.processSchedule.create).not.toHaveBeenCalled();
+    expect(db.processSchedule.delete).not.toHaveBeenCalled();
+  });
+
+  it("forbids administrators of other teams", async () => {
+    await expectCode(
+      callerFor(OUTSIDER).processSchedule.create({
+        ...monthly,
+        templateId: 11,
+      }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(OUTSIDER).processSchedule.delete({ id: 140 }),
+      "FORBIDDEN",
+    );
+  });
+
+  it("allows team administrators and uses the caller as creator", async () => {
+    await callerFor(TEAM_ADMIN_A).processSchedule.create({
+      ...monthly,
+      templateId: 11,
+    });
+    expect(db.processSchedule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          templateId: 11,
+          createdById: TEAM_ADMIN_A,
+        }) as unknown,
+      }),
+    );
+
+    await callerFor(TEAM_ADMIN_A).processSchedule.delete({ id: 140 });
+    expect(db.processSchedule.delete).toHaveBeenCalled();
   });
 });
 

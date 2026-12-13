@@ -22,7 +22,8 @@
   },
   "templates": {
     "fields": "Felder",
-    "tasks": "Aufgaben"
+    "tasks": "Aufgaben",
+    "schedules": "Wiederholungen"
   },
   "signature": {
     "canvas": "Unterschreibe im Feld mit Maus, Stift oder Finger und speichere die Unterschrift."
