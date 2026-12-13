@@ -42,6 +42,7 @@ import {
   authorizeDirectory,
   buildDirectoryEndpoints,
   buildUserFilter,
+  emailOf,
   escapeLDAPSearchFilter,
   getUidAttribute,
   type DirectoryAuthMethod,
@@ -276,5 +277,25 @@ describe("authorizeDirectory", () => {
       "ldap://dc1.example.org:389",
       "ldap://dc2.example.org:389",
     ]);
+  });
+});
+
+describe("emailOf", () => {
+  it("reads the mail attribute in lower case", () => {
+    expect(emailOf({ mail: " Alice.Liddell@Corp.Example " })).toBe(
+      "alice.liddell@corp.example",
+    );
+    expect(
+      emailOf({ mail: ["first@corp.example", "second@corp.example"] }),
+    ).toBe("first@corp.example");
+    expect(emailOf({ mail: Buffer.from("buf@corp.example") })).toBe(
+      "buf@corp.example",
+    );
+  });
+
+  it("returns null for a missing or invalid address", () => {
+    expect(emailOf({})).toBeNull();
+    expect(emailOf({ mail: "" })).toBeNull();
+    expect(emailOf({ mail: "not an address" })).toBeNull();
   });
 });

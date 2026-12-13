@@ -9,6 +9,7 @@ import {
   API_KEY_NAME_MAX,
   DESCRIPTION_MAX,
   DISPLAY_NAME_MAX,
+  EMAIL_MAX,
   LABEL_MAX,
   NAME_MAX,
   PASSWORD_MAX,
@@ -77,6 +78,14 @@ function forwardIssues(
     ctx.addIssue({ ...issue, message: undefined, path: [path] });
   }
 }
+
+/** Optional email address; an empty field means "none" (null). */
+export const optionalEmailSchema = z
+  .string()
+  .trim()
+  .max(EMAIL_MAX)
+  .transform((value) => (value === "" ? null : value.toLowerCase()))
+  .pipe(z.string().email().nullable());
 
 /** A `<Select>` value that must be chosen (Radix uses `""` for "nothing"). */
 const requiredSelect = z.string().min(1);
@@ -150,17 +159,22 @@ export function createUserFormSchema(isLocalMethod: (id: number) => boolean) {
       role: z.nativeEnum(Role),
       authMethod: requiredSelect.transform(Number),
       password: z.string().max(PASSWORD_MAX),
+      email: optionalEmailSchema,
     })
     .superRefine((value, ctx) => {
       if (!isLocalMethod(value.authMethod)) return;
       const result = passwordSchema.safeParse(value.password);
       if (!result.success) forwardIssues(result.error.issues, ctx, "password");
     })
-    .transform(({ password, ...rest }) => ({
+    .transform(({ password, email, ...rest }) => ({
       ...rest,
       password: isLocalMethod(rest.authMethod) ? password : null,
+      // directory users get their address from LDAP/AD
+      email: isLocalMethod(rest.authMethod) ? email : null,
     }));
 }
+
+export const userEmailFormSchema = z.object({ email: optionalEmailSchema });
 
 /** Authentication method types that can be created (LOCAL is built-in). */
 export const creatableAuthMethodTypes = [

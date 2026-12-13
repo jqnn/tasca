@@ -5,7 +5,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { type ComponentProps, type FormEvent, useId, useState } from "react";
-import { signIn } from "next-auth/react";
+import { authClient } from "~/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2Icon } from "lucide-react";
@@ -47,12 +47,9 @@ export function LoginForm({
     setError(null);
 
     try {
-      const res = await signIn("credentials", {
-        redirect: false,
-        ...credentials,
-      });
+      const result = await authClient.signIn.credentials(credentials);
 
-      if (res?.error) {
+      if (result.error) {
         setError(t("error"));
         return;
       }

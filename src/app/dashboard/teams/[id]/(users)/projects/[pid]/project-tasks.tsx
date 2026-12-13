@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSession } from "next-auth/react";
+import { useSession } from "~/context/SessionProvider";
 import { useTranslations } from "next-intl";
 import {
   IconAdjustmentsHorizontal,

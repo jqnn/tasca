@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import type { Role, TeamRole } from "@prisma/client";
-import type { Session } from "next-auth";
+import type { Session } from "~/server/auth/session";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/server/auth", () => ({ auth: vi.fn() }));
@@ -241,7 +241,13 @@ beforeEach(() => {
 
 function sessionFor(userId: number): Session {
   return {
-    user: { id: String(userId), userName: `user${userId}`, displayName: null },
+    user: {
+      id: String(userId),
+      userName: `user${userId}`,
+      displayName: null,
+      email: null,
+      image: null,
+    },
     expires: new Date(Date.now() + 60_000).toISOString(),
   };
 }

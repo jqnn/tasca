@@ -7,6 +7,7 @@ import { api, type RouterOutputs } from "~/trpc/react";
 import { Role } from "@prisma/client";
 import { DataTable } from "~/components/table/data-table";
 import CreateUserDialog from "~/app/dashboard/(admin)/users/(dialogs)/create-user";
+import EditUserEmailDialog from "~/app/dashboard/(admin)/users/(dialogs)/edit-user-email";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { textColumn, dataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
@@ -27,15 +28,19 @@ type UserRow = RouterOutputs["user"]["findAll"][number];
 
 export default function UsersTable({
   protectedUserNames,
+  emailLockedUserNames,
 }: {
   /** Accounts whose role cannot be changed and that cannot be deleted. */
   protectedUserNames: string[];
+  /** Accounts whose email address cannot be changed (the demo accounts). */
+  emailLockedUserNames: string[];
 }) {
   const t = useTranslations();
   const format = useFormatter();
   const utils = api.useUtils();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
+  const [editId, setEditId] = React.useState<number | null>(null);
 
   const { data, status } = api.user.findAll.useQuery();
 
@@ -71,6 +76,7 @@ export default function UsersTable({
     () => [
       textColumn("userName", t("user.userName")),
       textColumn("displayName", t("user.displayName")),
+      textColumn("email", t("user.email")),
       dataColumn(t("common.role"), (user) => {
         if (protectedUserNames.includes(user.userName)) {
           return beautifyRole(t, user.role);
@@ -113,17 +119,26 @@ export default function UsersTable({
       ),
       TableActions(
         t("common.table.actions"),
-        null,
+        (id) => setEditId(id),
         (id) => setDeleteId(id),
         (value) => protectedUserNames.includes(value.userName),
+        {
+          // directory users get their address from LDAP/AD
+          canEdit: (value) => value.authMethod.type === "LOCAL",
+          editDisabled: (value) =>
+            emailLockedUserNames.includes(value.userName),
+          editLabel: t("user.editEmail"),
+        },
       ),
     ],
-    [t, format, updateRole, protectedUserNames],
+    [t, format, updateRole, protectedUserNames, emailLockedUserNames],
   );
 
   if (status !== "success") {
     return <Spinner />;
   }
+
+  const editUser = data.find((user) => user.id === editId);
 
   return (
     <DataTable
@@ -140,6 +155,22 @@ export default function UsersTable({
           setOpen={setCreateOpen}
           onCreate={() => {
             void utils.user.findAll.invalidate();
+          }}
+        />
+      )}
+
+      {editUser && (
+        <EditUserEmailDialog
+          user={editUser}
+          setOpen={(value) => {
+            if (!value) setEditId(null);
+          }}
+          onSaved={(email) => {
+            utils.user.findAll.setData(undefined, (old) =>
+              old?.map((user) =>
+                user.id === editUser.id ? { ...user, email } : user,
+              ),
+            );
           }}
         />
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { signOut } from "next-auth/react";
+import { authClient } from "~/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
@@ -15,7 +15,8 @@ export default function LogoutPage() {
     if (started.current) return;
     started.current = true;
 
-    signOut({ redirect: false })
+    authClient
+      .endSession()
       .then(() => router.replace("/"))
       .catch((e) => {
         console.error(e);

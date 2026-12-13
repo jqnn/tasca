@@ -1,7 +1,7 @@
 /**
  * Global Vitest setup (see `setupFiles` in vitest.config.ts).
  *
- * Importing the tRPC router tree pulls in `~/server/auth` (next-auth runtime)
+ * Importing the tRPC router tree pulls in `~/server/auth` (Better Auth runtime)
  * and `~/server/db` (env validation + PrismaClient). Neither is available or
  * wanted in unit tests, so both are mocked here for every test file. A test can
  * still override them with its own `vi.mock(...)` or use `vi.importActual`.
@@ -18,9 +18,7 @@ process.env.SKIP_ENV_VALIDATION ??= "1";
 
 vi.mock("~/server/auth", () => ({
   auth: vi.fn(async () => null),
-  handlers: { GET: vi.fn(), POST: vi.fn() },
-  signIn: vi.fn(),
-  signOut: vi.fn(),
+  handleAuthRequest: vi.fn(),
 }));
 
 vi.mock("~/server/db", () => ({

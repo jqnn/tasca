@@ -1,4 +1,4 @@
-import type { Session } from "next-auth";
+import type { Session } from "~/server/auth/session";
 import type { db as Db } from "~/server/db";
 import { createCaller } from "~/server/api/root";
 import {
@@ -82,7 +82,6 @@ function sessionOf(principal: ApiKeyPrincipal): Session {
       id: String(user.id),
       userName: user.userName,
       displayName: user.displayName,
-      name: user.displayName ?? user.userName,
       email: null,
       image: null,
     },

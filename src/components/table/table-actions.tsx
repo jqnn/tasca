@@ -15,9 +15,17 @@ export interface TableActionLabels {
   deleteLabel?: string;
 }
 
+export interface TableActionOptions<TData> extends TableActionLabels {
+  /** Shows the edit button only for rows that can be edited. */
+  canEdit?: (value: TData) => boolean;
+  /** Disables only the edit button; overrides `disabled` for it. */
+  editDisabled?: (value: TData) => boolean;
+}
+
 function TableActionButtons({
   id,
   isDisabled,
+  isEditDisabled = isDisabled,
   onEditClick,
   onDeleteClick,
   editLabel,
@@ -25,6 +33,8 @@ function TableActionButtons({
 }: {
   id: number;
   isDisabled: boolean;
+  /** Defaults to `isDisabled`. */
+  isEditDisabled?: boolean;
   onEditClick?: ((value: number) => void) | null;
   onDeleteClick?: ((value: number) => void) | null;
 } & TableActionLabels) {
@@ -41,7 +51,7 @@ function TableActionButtons({
           size="icon"
           aria-label={edit}
           title={edit}
-          disabled={isDisabled}
+          disabled={isEditDisabled}
           onClick={() => onEditClick(id)}
         >
           <IconEdit aria-hidden="true" />
@@ -66,14 +76,15 @@ function TableActionButtons({
 
 /**
  * Builds an "actions" column with icon-only, keyboard-accessible edit/delete
- * buttons. `labels` optionally overrides their (translated) accessible names.
+ * buttons. `options` can override their (translated) accessible names and
+ * limit editing to some rows.
  */
 export default function TableActions<TData extends RowData>(
   title: string,
   onEditClick?: ((value: number) => void) | null,
   onDeleteClick?: ((value: number) => void) | null,
   disabled?: ((value: TData) => boolean) | null,
-  labels: TableActionLabels = {},
+  { canEdit, editDisabled, ...labels }: TableActionOptions<TData> = {},
 ) {
   return {
     accessorKey: "actions",
@@ -88,7 +99,8 @@ export default function TableActions<TData extends RowData>(
         <TableActionButtons
           id={value.id ?? 0}
           isDisabled={disabled ? disabled(value) : false}
-          onEditClick={onEditClick}
+          isEditDisabled={editDisabled?.(value)}
+          onEditClick={!canEdit || canEdit(value) ? onEditClick : null}
           onDeleteClick={onDeleteClick}
           {...labels}
         />

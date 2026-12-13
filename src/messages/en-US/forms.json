@@ -17,7 +17,8 @@
     "notAnInteger": "Please enter a whole number.",
     "invalidFormat": "The format is invalid.",
     "invalidOption": "Please select a valid option.",
-    "invalid": "The value is invalid."
+    "invalid": "The value is invalid.",
+    "invalidEmail": "Enter a valid email address."
   },
   "team": {
     "title": "Create team",
@@ -36,7 +37,10 @@
     "authMethodPlaceholder": "Select a method",
     "password": "Password",
     "passwordHint": "8–256 characters.",
-    "exists": "A user with this username already exists."
+    "exists": "A user with this username already exists.",
+    "email": "Email",
+    "emailHint": "Optional.",
+    "emailTaken": "Another user already has this email address."
   },
   "authMethod": {
     "title": "Create authentication method",
@@ -100,5 +104,11 @@
   },
   "date": {
     "clear": "Clear date"
+  },
+  "userEmail": {
+    "title": "Edit email address",
+    "description": "Email address of {user}. Leave it empty to remove it.",
+    "email": "Email",
+    "submit": "Save"
   }
 }

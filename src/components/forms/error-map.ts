@@ -52,6 +52,9 @@ export function createZodErrorMap(t: Translator): z.ZodErrorMap {
       }
 
       case z.ZodIssueCode.invalid_string:
+        if (issue.validation === "email") {
+          return { message: t("forms.validation.invalidEmail") };
+        }
         return { message: t("forms.validation.invalidFormat") };
 
       case z.ZodIssueCode.invalid_enum_value:

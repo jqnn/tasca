@@ -15,7 +15,16 @@ model User {
   authMethodId     Int
   authMethod       AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
   role             Role               @default(USER)
+  /// Better Auth's standard user columns. Users sign in with their user name,
+  /// so `email` is optional: admins set it for local users, LDAP/AD users get
+  /// the directory's `mail` (see src/server/directory-sync.ts). Only admins and
+  /// the directory set it, so it counts as verified.
+  email            String?            @unique
+  emailVerified    Boolean            @default(true)
+  /// Profile picture the user uploaded: a small data URL (see src/lib/avatar.ts).
+  image            String?            @db.MediumText
   createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @default(now()) @updatedAt
   Template         Template[]
   TemplateInstance InstanceTemplate[]
   Team             Team[]
@@ -25,6 +34,24 @@ model User {
   ProjectTask      ProjectTask[]
   AuditLog         AuditLog[]
   ApiKey           ApiKey[]
+  Session          Session[]
+}
+
+/// Sign-in session, managed by Better Auth (see src/server/auth). The session
+/// cookie carries `token`; signing out or deleting the user removes the row.
+model Session {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model AuthMethod {

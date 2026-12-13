@@ -22,7 +22,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
-import { useSession } from "next-auth/react";
+import { useSession } from "~/context/SessionProvider";
 import type { Role } from "@prisma/client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";

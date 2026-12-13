@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { Role } from "@prisma/client";
-import { displayName, id, password, userName, userNameLookup } from "./common";
+import {
+  avatarDataUrl,
+  displayName,
+  email,
+  id,
+  password,
+  userName,
+  userNameLookup,
+} from "./common";
 import { SEARCH_QUERY_MAX, SEARCH_TAKE_MAX } from "./limits";
 
 export const userExistsInput = z.object({ userName: userNameLookup });
@@ -11,12 +19,25 @@ export const createUserInput = z.object({
   role: z.nativeEnum(Role),
   authMethod: id,
   password: password.nullable(),
+  /** Only kept for local users; directory users get theirs from LDAP/AD. */
+  email: email.nullable().default(null),
 });
 export type CreateUserInput = z.infer<typeof createUserInput>;
 
 export const updateUserRoleInput = z.object({
   id,
   role: z.nativeEnum(Role),
+});
+
+/** Email address of a local user; null removes it. */
+export const updateUserEmailInput = z.object({
+  id,
+  email: email.nullable(),
+});
+
+/** The caller's own profile picture; null removes it. */
+export const updateProfileImageInput = z.object({
+  image: avatarDataUrl.nullable(),
 });
 
 export const searchUsersInput = z.object({

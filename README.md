@@ -34,7 +34,7 @@ Create a `.env` file in the project root and add the following variables:
 
 | **Variable**       | **Required** | Description                                                                                                  | Example                                    |
 |--------------------|:------------:|--------------------------------------------------------------------------------------------------------------|--------------------------------------------|
-| `AUTH_SECRET`      |      ✅      | Key for encrypting session tokens. Generate with `openssl rand -base64 32`.                                   | `kq7…` (random, 32+ bytes)                 |
+| `AUTH_SECRET`      |      ✅      | Key for signing session cookies. Generate with `openssl rand -base64 32`.                                     | `kq7…` (random, 32+ bytes)                 |
 | `DATABASE_URL`     |      ✅      | URL to connect to the database (URL-encode special characters in the password).                              | `mysql://user:password@host:port/database` |
 | `AUTH_URL`         |      ❌      | Public base URL of tasca. Recommended in production. `NEXTAUTH_URL` is accepted as a legacy alias.            | `https://tasca.example.com`                |
 | `AUTH_TRUST_HOST`  |      ❌      | Trust `X-Forwarded-*` headers of a reverse proxy.                                                             | `true`                                     |
@@ -175,7 +175,7 @@ Erstelle eine `.env`-Datei im Projektverzeichnis und füge folgende Variablen hi
 
 | **Variable**       | **Erforderlich** | Beschreibung                                                                                                        | Beispiel                                     |
 |--------------------|:----------------:|---------------------------------------------------------------------------------------------------------------------|----------------------------------------------|
-| `AUTH_SECRET`      |        ✅        | Schlüssel zur Verschlüsselung von Sitzungstokens. Erzeugen mit `openssl rand -base64 32`.                            | `kq7…` (zufällig, 32+ Bytes)                 |
+| `AUTH_SECRET`      |        ✅        | Schlüssel zum Signieren der Sitzungscookies. Erzeugen mit `openssl rand -base64 32`.                                | `kq7…` (zufällig, 32+ Bytes)                 |
 | `DATABASE_URL`     |        ✅        | URL zur Verbindung mit der Datenbank (Sonderzeichen im Passwort URL-kodieren).                                      | `mysql://benutzer:passwort@host:port/dbname` |
 | `AUTH_URL`         |        ❌        | Öffentliche Basis-URL von tasca. Für Produktion empfohlen. `NEXTAUTH_URL` wird als Alias akzeptiert.                 | `https://tasca.example.com`                  |
 | `AUTH_TRUST_HOST`  |        ❌        | `X-Forwarded-*`-Headern eines Reverse Proxys vertrauen.                                                              | `true`                                       |

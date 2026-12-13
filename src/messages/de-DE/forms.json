@@ -17,7 +17,8 @@
     "notAnInteger": "Bitte gib eine ganze Zahl ein.",
     "invalidFormat": "Das Format ist ungültig.",
     "invalidOption": "Bitte wähle eine gültige Option.",
-    "invalid": "Der Wert ist ungültig."
+    "invalid": "Der Wert ist ungültig.",
+    "invalidEmail": "Gib eine gültige E-Mail-Adresse ein."
   },
   "team": {
     "title": "Team erstellen",
@@ -36,7 +37,10 @@
     "authMethodPlaceholder": "Wähle eine Methode",
     "password": "Passwort",
     "passwordHint": "8–256 Zeichen.",
-    "exists": "Ein Benutzer mit diesem Benutzernamen existiert bereits."
+    "exists": "Ein Benutzer mit diesem Benutzernamen existiert bereits.",
+    "email": "E-Mail",
+    "emailHint": "Optional.",
+    "emailTaken": "Ein anderer Benutzer hat bereits diese E-Mail-Adresse."
   },
   "authMethod": {
     "title": "Authentifizierungsmethode erstellen",
@@ -100,5 +104,11 @@
   },
   "date": {
     "clear": "Datum entfernen"
+  },
+  "userEmail": {
+    "title": "E-Mail-Adresse bearbeiten",
+    "description": "E-Mail-Adresse von {user}. Leer lassen, um sie zu entfernen.",
+    "email": "E-Mail",
+    "submit": "Speichern"
   }
 }

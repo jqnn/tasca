@@ -127,8 +127,8 @@ export const publicProcedure = t.procedure.use(timingMiddleware);
  * Protected (authenticated) procedure
  *
  * If you want a query or mutation to ONLY be accessible to logged in users, use this. It verifies
- * the session is valid, re-loads the user from the database (so deleted or demoted users lose access
- * immediately even though their JWT is still valid) and exposes `ctx.user = { id, role }`.
+ * the session is valid, re-loads the user from the database (so a demoted user, or the user of an
+ * API key, loses access immediately) and exposes `ctx.user = { id, role }`.
  *
  * @see https://trpc.io/docs/procedures
  */

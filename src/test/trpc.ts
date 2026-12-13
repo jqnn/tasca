@@ -1,6 +1,6 @@
 /**
  * Helpers for calling tRPC procedures directly in tests, without HTTP,
- * next-auth or a real database.
+ * Better Auth or a real database.
  *
  * The database is a `mockDeep<PrismaClient>()` from `vitest-mock-extended`:
  * every model delegate and method (e.g. `db.template.findMany`) is a typed
@@ -14,7 +14,7 @@
  * expect(db.template.findMany).toHaveBeenCalledWith({ where: { teamId: 1 } });
  */
 import type { PrismaClient, Role, TeamRole } from "@prisma/client";
-import type { Session } from "next-auth";
+import type { Session } from "~/server/auth/session";
 import { mockDeep, type DeepMockProxy } from "vitest-mock-extended";
 
 import { createCaller } from "~/server/api/root";
@@ -45,7 +45,6 @@ export function makeSession({
     id,
     userName,
     displayName,
-    name: displayName,
     email: null,
     image: null,
   };
