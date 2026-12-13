@@ -7,18 +7,118 @@ import {
   protectedProcedure,
   publicUserSelect,
 } from "~/server/api/trpc";
-import { InstanceStatus } from "@prisma/client";
+import { InstanceStatus, type Prisma } from "@prisma/client";
 import {
   createProjectInput,
+  createProjectStatusInput,
   createProjectTaskInput,
   findProjectsInput,
   idInput,
+  isoDateToDate,
   isProjectComplete,
+  reorderProjectStatusesInput,
   updateProjectStateInput,
-  updateProjectTaskEditorInput,
+  updateProjectStatusInput,
+  updateProjectTaskInput,
   updateProjectTaskStateInput,
 } from "~/lib/validators";
+import {
+  defaultProjectStatuses,
+  firstStatus,
+  hasRequiredStatuses,
+  PROJECT_STATUS_MAX,
+  replacementStatus,
+  sortStatuses,
+} from "~/lib/project-status";
+import { resolveLocale } from "../../../../i18n/locale";
 import { actorOf, audit } from "~/server/audit";
+import type { db as Db } from "~/server/db";
+
+type Database = typeof Db | Prisma.TransactionClient;
+
+const statusSelect = {
+  id: true,
+  name: true,
+  color: true,
+  order: true,
+  done: true,
+} as const;
+
+/** Task completion that follows from a status. */
+function completionOf(status: { done: boolean }): InstanceStatus {
+  return status.done ? InstanceStatus.COMPLETED : InstanceStatus.OPEN;
+}
+
+/** Stored description: trailing whitespace dropped, empty → `null`. */
+function normalizeDescription(value: string | null | undefined) {
+  if (value == null) return value;
+  const trimmed = value.trimEnd();
+  return trimmed.trim() === "" ? null : trimmed;
+}
+
+/**
+ * Loads a project with its statuses. Changes to tasks and statuses are only
+ * allowed while the project is open.
+ */
+async function loadOpenProject(database: Database, projectId: number) {
+  const project = await database.project.findUnique({
+    where: { id: projectId },
+    select: {
+      id: true,
+      teamId: true,
+      status: true,
+      ProjectStatus: { select: statusSelect },
+    },
+  });
+  if (!project) {
+    throw new TRPCError({ code: "NOT_FOUND" });
+  }
+  if (project.status !== InstanceStatus.OPEN) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "The project is completed.",
+    });
+  }
+  return project;
+}
+
+async function loadTask(database: Database, taskId: number) {
+  const task = await database.projectTask.findUnique({
+    where: { id: taskId },
+    select: { id: true, projectId: true },
+  });
+  if (!task) {
+    throw new TRPCError({ code: "NOT_FOUND" });
+  }
+  return task;
+}
+
+/** The editor of a task has to be a member of the project's team. */
+async function assertEditor(
+  database: typeof Db,
+  editorId: number | null | undefined,
+  teamId: number,
+) {
+  if (editorId == null) return;
+  if (!(await getMemberRole(database, editorId, teamId))) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid editor." });
+  }
+}
+
+function findStatus<T extends { id: number }>(statuses: T[], statusId: number) {
+  const status = statuses.find((candidate) => candidate.id === statusId);
+  if (!status) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid status." });
+  }
+  return status;
+}
+
+function missingStatusesError() {
+  return new TRPCError({
+    code: "PRECONDITION_FAILED",
+    message: "A project needs at least one open and one done status.",
+  });
+}
 
 export const teamProjectsRouter = createTRPCRouter({
   findAll: protectedProcedure
@@ -45,6 +145,10 @@ export const teamProjectsRouter = createTRPCRouter({
     return ctx.db.project.findUnique({
       where: { id: input.id },
       include: {
+        ProjectStatus: {
+          select: statusSelect,
+          orderBy: [{ order: "asc" }, { id: "asc" }],
+        },
         ProjectTask: {
           include: {
             editor: { select: publicUserSelect },
@@ -58,12 +162,14 @@ export const teamProjectsRouter = createTRPCRouter({
     .input(createProjectInput)
     .mutation(async ({ ctx, input }) => {
       await assertTeamRole(ctx, input.teamId);
+      const locale = resolveLocale(ctx.headers.get("accept-language"));
       const project = await ctx.db.project.create({
         data: {
           name: input.name,
           description: input.description,
           createdById: ctx.user.id,
           teamId: input.teamId,
+          ProjectStatus: { create: defaultProjectStatuses(locale) },
         },
       });
       await audit(ctx.db, {
@@ -78,14 +184,62 @@ export const teamProjectsRouter = createTRPCRouter({
   createTask: protectedProcedure
     .input(createProjectTaskInput)
     .mutation(async ({ ctx, input }) => {
-      await assertResourceRole(ctx, "project", input.projectId);
+      const teamId = await assertResourceRole(ctx, "project", input.projectId);
+      const project = await loadOpenProject(ctx.db, input.projectId);
+      await assertEditor(ctx.db, input.editorId, teamId);
+
+      const status =
+        input.statusId !== undefined
+          ? findStatus(project.ProjectStatus, input.statusId)
+          : (firstStatus(project.ProjectStatus, false) ??
+            sortStatuses(project.ProjectStatus)[0]);
+
       return ctx.db.projectTask.create({
         data: {
           task: input.task,
-          description: input.description,
+          description: normalizeDescription(input.description) ?? null,
           projectId: input.projectId,
+          statusId: status?.id ?? null,
+          status: status ? completionOf(status) : InstanceStatus.OPEN,
+          editorId: input.editorId ?? null,
+          dueDate: input.dueDate ? isoDateToDate(input.dueDate) : null,
         },
       });
+    }),
+
+  updateTask: protectedProcedure
+    .input(updateProjectTaskInput)
+    .mutation(async ({ ctx, input }) => {
+      const teamId = await assertResourceRole(ctx, "projectTask", input.id);
+      const task = await loadTask(ctx.db, input.id);
+      const project = await loadOpenProject(ctx.db, task.projectId);
+      await assertEditor(ctx.db, input.editorId, teamId);
+
+      const data: Prisma.ProjectTaskUncheckedUpdateInput = {};
+      if (input.task !== undefined) data.task = input.task;
+      if (input.description !== undefined) {
+        data.description = normalizeDescription(input.description);
+      }
+      if (input.editorId !== undefined) data.editorId = input.editorId;
+      if (input.dueDate !== undefined) {
+        data.dueDate = input.dueDate ? isoDateToDate(input.dueDate) : null;
+      }
+      if (input.statusId !== undefined) {
+        const status = findStatus(project.ProjectStatus, input.statusId);
+        data.statusId = status.id;
+        data.status = completionOf(status);
+      }
+
+      return ctx.db.projectTask.update({ where: { id: input.id }, data });
+    }),
+
+  deleteTask: protectedProcedure
+    .input(idInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "projectTask", input.id);
+      const task = await loadTask(ctx.db, input.id);
+      await loadOpenProject(ctx.db, task.projectId);
+      return ctx.db.projectTask.delete({ where: { id: input.id } });
     }),
 
   updateProjectState: protectedProcedure
@@ -138,30 +292,152 @@ export const teamProjectsRouter = createTRPCRouter({
       return updated;
     }),
 
+  /** Checkbox: moves the task to the first done status, or back to the first open one. */
   updateState: protectedProcedure
     .input(updateProjectTaskStateInput)
     .mutation(async ({ ctx, input }) => {
       await assertResourceRole(ctx, "projectTask", input.id);
-      return ctx.db.projectTask.update({
-        where: { id: input.id },
-        data: { status: input.value ? "COMPLETED" : "OPEN" },
-      });
-    }),
+      const task = await loadTask(ctx.db, input.id);
+      const project = await loadOpenProject(ctx.db, task.projectId);
 
-  updateTaskEditor: protectedProcedure
-    .input(updateProjectTaskEditorInput)
-    .mutation(async ({ ctx, input }) => {
-      const teamId = await assertResourceRole(ctx, "projectTask", input.id);
-      // the new editor has to be a member of the same team
-      if (!(await getMemberRole(ctx.db, input.editorId, teamId))) {
-        throw new TRPCError({ code: "BAD_REQUEST" });
-      }
-
+      const status = firstStatus(project.ProjectStatus, input.value);
       return ctx.db.projectTask.update({
         where: { id: input.id },
         data: {
-          editorId: input.editorId,
+          status: input.value ? "COMPLETED" : "OPEN",
+          ...(status && { statusId: status.id }),
         },
       });
+    }),
+
+  createStatus: protectedProcedure
+    .input(createProjectStatusInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "project", input.projectId);
+      const project = await loadOpenProject(ctx.db, input.projectId);
+      if (project.ProjectStatus.length >= PROJECT_STATUS_MAX) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `A project can have at most ${PROJECT_STATUS_MAX} statuses.`,
+        });
+      }
+
+      const order =
+        Math.max(-1, ...project.ProjectStatus.map((status) => status.order)) +
+        1;
+      return ctx.db.projectStatus.create({
+        data: {
+          projectId: input.projectId,
+          name: input.name,
+          color: input.color,
+          done: input.done,
+          order,
+        },
+        select: statusSelect,
+      });
+    }),
+
+  updateStatus: protectedProcedure
+    .input(updateProjectStatusInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "projectStatus", input.id);
+      return ctx.db.$transaction(async (tx) => {
+        const current = await tx.projectStatus.findUnique({
+          where: { id: input.id },
+          select: { projectId: true },
+        });
+        if (!current) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+        const project = await loadOpenProject(tx, current.projectId);
+        const status = findStatus(project.ProjectStatus, input.id);
+
+        const doneChanged =
+          input.done !== undefined && input.done !== status.done;
+        if (doneChanged) {
+          const after = project.ProjectStatus.map((candidate) =>
+            candidate.id === status.id
+              ? { ...candidate, done: input.done! }
+              : candidate,
+          );
+          if (!hasRequiredStatuses(after)) {
+            throw missingStatusesError();
+          }
+          // the tasks in this status follow its new kind
+          await tx.projectTask.updateMany({
+            where: { statusId: status.id },
+            data: { status: completionOf({ done: input.done! }) },
+          });
+        }
+
+        return tx.projectStatus.update({
+          where: { id: input.id },
+          data: {
+            name: input.name,
+            color: input.color,
+            done: input.done,
+          },
+          select: statusSelect,
+        });
+      });
+    }),
+
+  /** Deletes a status; its tasks move to the first remaining status of the same kind. */
+  deleteStatus: protectedProcedure
+    .input(idInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "projectStatus", input.id);
+      return ctx.db.$transaction(async (tx) => {
+        const current = await tx.projectStatus.findUnique({
+          where: { id: input.id },
+          select: { projectId: true },
+        });
+        if (!current) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+        const project = await loadOpenProject(tx, current.projectId);
+        const status = findStatus(project.ProjectStatus, input.id);
+
+        const remaining = project.ProjectStatus.filter(
+          (candidate) => candidate.id !== status.id,
+        );
+        const replacement = replacementStatus(project.ProjectStatus, status);
+        if (!replacement || !hasRequiredStatuses(remaining)) {
+          throw missingStatusesError();
+        }
+
+        await tx.projectTask.updateMany({
+          where: { statusId: status.id },
+          data: {
+            statusId: replacement.id,
+            status: completionOf(replacement),
+          },
+        });
+        await tx.projectStatus.delete({ where: { id: status.id } });
+        return { replacementId: replacement.id };
+      });
+    }),
+
+  reorderStatuses: protectedProcedure
+    .input(reorderProjectStatusesInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "project", input.projectId);
+      const project = await loadOpenProject(ctx.db, input.projectId);
+      const ids = new Set(project.ProjectStatus.map((status) => status.id));
+      if (!input.items.every((item) => ids.has(item.id))) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Invalid status.",
+        });
+      }
+
+      await ctx.db.$transaction(
+        input.items.map((item) =>
+          ctx.db.projectStatus.update({
+            where: { id: item.id },
+            data: { order: item.order },
+          }),
+        ),
+      );
     }),
 });

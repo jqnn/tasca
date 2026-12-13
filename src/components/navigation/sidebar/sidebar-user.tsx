@@ -28,16 +28,7 @@ import {
 } from "~/components/ui/sidebar";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-
-/** Up to two initials from the display name, e.g. "Lena Krause" -> "LK". */
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    parts.length > 1
-      ? `${parts[0]![0]}${parts[parts.length - 1]![0]}`
-      : name.slice(0, 2);
-  return letters.toUpperCase();
-}
+import { initialsOf } from "~/lib/utils";
 
 export function SidebarUser({ session }: { session: Session | null }) {
   const { isMobile } = useSidebar();
@@ -61,7 +52,7 @@ export function SidebarUser({ session }: { session: Session | null }) {
                 aria-hidden="true"
                 className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-md text-xs font-semibold"
               >
-                {initials(name)}
+                {initialsOf(name)}
               </span>
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{name}</span>

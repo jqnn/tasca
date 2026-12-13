@@ -23,6 +23,7 @@ import {
 import { Form } from "~/components/ui/form";
 import { createZodErrorMap } from "~/components/forms/error-map";
 import { isDemoRestrictedError } from "~/lib/demo";
+import { cn } from "~/lib/utils";
 
 /**
  * Throw from `onSubmit` to show a specific (already translated) message as
@@ -61,6 +62,8 @@ export interface FormDialogProps<TInput extends FieldValues, TOutput> {
   ) => Promise<void> | void;
   /** Disables the submit button, e.g. while required options are loading. */
   submitDisabled?: boolean;
+  /** Extra classes of the dialog, e.g. a wider `sm:max-w-lg`. */
+  contentClassName?: string;
   children: (form: FormDialogForm<TInput, TOutput>) => React.ReactNode;
 }
 
@@ -79,6 +82,7 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
   submitLabel,
   onSubmit,
   submitDisabled = false,
+  contentClassName,
   children,
 }: FormDialogProps<TInput, TOutput>) {
   const t = useTranslations();
@@ -115,7 +119,7 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className={cn("sm:max-w-[425px]", contentClassName)}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

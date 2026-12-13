@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMockDb, createTestCaller } from "~/test/router-helpers";
+import {
+  defaultProjectStatuses,
+  hasRequiredStatuses,
+  replacementStatus,
+} from "~/lib/project-status";
+
+vi.mock("~/server/auth", () => ({ auth: vi.fn() }));
+vi.mock("~/server/db", () => ({ db: {} }));
+
+const models = {
+  project: ["findUnique", "create"],
+  projectTask: ["findUnique", "create", "update", "updateMany", "delete"],
+  projectStatus: ["findUnique", "create", "update", "delete"],
+  auditLog: ["create"],
+  team: ["findUnique"],
+  user: ["findUnique"],
+};
+
+const OPEN = { id: 1, name: "Open", color: "gray", order: 0, done: false };
+const DOING = { id: 2, name: "Doing", color: "blue", order: 1, done: false };
+const DONE = { id: 3, name: "Done", color: "green", order: 2, done: true };
+
+let mock: ReturnType<typeof createMockDb>;
+
+/** The project every lookup returns, on the root client and in transactions. */
+function withProject(
+  statuses = [DOING, OPEN, DONE],
+  status: "OPEN" | "COMPLETED" = "OPEN",
+) {
+  const project = { id: 5, teamId: 7, status, ProjectStatus: statuses };
+  mock.db.project!.findUnique!.mockResolvedValue(project);
+  mock.tx.project!.findUnique!.mockResolvedValue(project);
+}
+
+beforeEach(() => {
+  mock = createMockDb(models);
+  // resource lookups: task 9 and every status belong to project 5 of team 7
+  mock.db.projectTask!.findUnique!.mockResolvedValue({
+    id: 9,
+    projectId: 5,
+    project: { teamId: 7 },
+  });
+  mock.db.projectStatus!.findUnique!.mockResolvedValue({
+    project: { teamId: 7 },
+  });
+  mock.tx.projectStatus!.findUnique!.mockResolvedValue({ projectId: 5 });
+  withProject();
+});
+
+describe("project status rules", () => {
+  it("needs at least one open and one done status", () => {
+    expect(hasRequiredStatuses([OPEN, DONE])).toBe(true);
+    expect(hasRequiredStatuses([OPEN, DOING])).toBe(false);
+    expect(hasRequiredStatuses([DONE])).toBe(false);
+  });
+
+  it("moves tasks of a deleted status to the first status of the same kind", () => {
+    expect(replacementStatus([OPEN, DOING, DONE], DOING)).toBe(OPEN);
+    expect(replacementStatus([DOING, OPEN, DONE], OPEN)).toBe(DOING);
+    const archived = { ...DONE, id: 4, order: 3 };
+    expect(replacementStatus([OPEN, DONE, archived], DONE)).toBe(archived);
+  });
+
+  it("names the default statuses in the request language", () => {
+    expect(defaultProjectStatuses("de-DE").map((s) => s.name)).toEqual([
+      "Offen",
+      "In Bearbeitung",
+      "Erledigt",
+    ]);
+    expect(defaultProjectStatuses("en-US").map((s) => s.done)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+});
+
+describe("teamProjects tasks", () => {
+  it("creates a task in the first open status by default", async () => {
+    await createTestCaller(mock).teamProjects.createTask({
+      projectId: 5,
+      task: "Rotate keys",
+      description: "Line 1\nLine 2\n\n",
+      dueDate: "2027-01-31",
+    });
+
+    expect(mock.db.projectTask!.create!.mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        statusId: OPEN.id,
+        status: "OPEN",
+        description: "Line 1\nLine 2",
+        dueDate: new Date("2027-01-31T00:00:00Z"),
+        editorId: null,
+      },
+    });
+  });
+
+  it("rejects impossible due dates", async () => {
+    await expect(
+      createTestCaller(mock).teamProjects.createTask({
+        projectId: 5,
+        task: "x",
+        dueDate: "2027-02-30",
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("completes the task when it moves to a done status", async () => {
+    await createTestCaller(mock).teamProjects.updateTask({
+      id: 9,
+      statusId: DONE.id,
+      dueDate: null,
+    });
+
+    expect(mock.db.projectTask!.update).toHaveBeenCalledWith({
+      where: { id: 9 },
+      data: { statusId: DONE.id, status: "COMPLETED", dueDate: null },
+    });
+  });
+
+  it("ticks a task off into the first done status and reopens into the first open one", async () => {
+    const caller = createTestCaller(mock);
+    await caller.teamProjects.updateState({ id: 9, value: true });
+    await caller.teamProjects.updateState({ id: 9, value: false });
+
+    expect(mock.db.projectTask!.update).toHaveBeenNthCalledWith(1, {
+      where: { id: 9 },
+      data: { status: "COMPLETED", statusId: DONE.id },
+    });
+    expect(mock.db.projectTask!.update).toHaveBeenNthCalledWith(2, {
+      where: { id: 9 },
+      data: { status: "OPEN", statusId: OPEN.id },
+    });
+  });
+
+  it("does not change tasks of a completed project", async () => {
+    withProject(undefined, "COMPLETED");
+
+    await expect(
+      createTestCaller(mock).teamProjects.updateTask({ id: 9, task: "x" }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    await expect(
+      createTestCaller(mock).teamProjects.deleteTask({ id: 9 }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.db.projectTask!.update).not.toHaveBeenCalled();
+    expect(mock.db.projectTask!.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("teamProjects statuses", () => {
+  it("creates new projects with the default statuses", async () => {
+    mock.db.project!.create!.mockResolvedValue({ id: 5, name: "p", teamId: 7 });
+
+    await createTestCaller(mock).teamProjects.create({ teamId: 7, name: "p" });
+
+    expect(mock.db.project!.create!.mock.calls[0]?.[0]).toMatchObject({
+      data: { ProjectStatus: { create: defaultProjectStatuses("en-US") } },
+    });
+  });
+
+  it("appends new statuses at the end", async () => {
+    await createTestCaller(mock).teamProjects.createStatus({
+      projectId: 5,
+      name: "Review",
+      color: "violet",
+      done: false,
+    });
+
+    expect(mock.db.projectStatus!.create!.mock.calls[0]?.[0]).toMatchObject({
+      data: { name: "Review", order: 3 },
+    });
+  });
+
+  it("moves the tasks of a deleted status, in one transaction", async () => {
+    const result = await createTestCaller(mock).teamProjects.deleteStatus({
+      id: DOING.id,
+    });
+
+    expect(result).toEqual({ replacementId: OPEN.id });
+    expect(mock.tx.projectTask!.updateMany).toHaveBeenCalledWith({
+      where: { statusId: DOING.id },
+      data: { statusId: OPEN.id, status: "OPEN" },
+    });
+    expect(mock.tx.projectStatus!.delete).toHaveBeenCalledWith({
+      where: { id: DOING.id },
+    });
+  });
+
+  it("keeps the last done status", async () => {
+    await expect(
+      createTestCaller(mock).teamProjects.deleteStatus({ id: DONE.id }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.tx.projectStatus!.delete).not.toHaveBeenCalled();
+  });
+
+  it("re-evaluates the tasks when a status becomes done", async () => {
+    await createTestCaller(mock).teamProjects.updateStatus({
+      id: DOING.id,
+      done: true,
+    });
+
+    expect(mock.tx.projectTask!.updateMany).toHaveBeenCalledWith({
+      where: { statusId: DOING.id },
+      data: { status: "COMPLETED" },
+    });
+  });
+
+  it("refuses to make the last open status done", async () => {
+    withProject([OPEN, DONE]);
+
+    await expect(
+      createTestCaller(mock).teamProjects.updateStatus({
+        id: OPEN.id,
+        done: true,
+      }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.tx.projectTask!.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("only reorders the project's own statuses", async () => {
+    await expect(
+      createTestCaller(mock).teamProjects.reorderStatuses({
+        projectId: 5,
+        items: [{ id: 99, order: 0 }],
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});

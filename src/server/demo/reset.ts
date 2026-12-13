@@ -18,6 +18,7 @@ import {
   type DemoUserKey,
 } from "./data";
 import { createDemoSignature } from "./signature";
+import { defaultProjectStatuses } from "~/lib/project-status";
 
 export type DemoResetOptions = {
   locale: DemoLocale;
@@ -53,6 +54,11 @@ export async function resetDemoDatabase(
   /** A point in time `days` before now, at a slightly different hour each. */
   const ago = (days: number, hours = 0) =>
     new Date(now - days * DAY - hours * 60 * 60 * 1000);
+  /** Calendar day `days` from now (negative: in the past), as stored by `@db.Date`. */
+  const dueDate = (days: number) =>
+    new Date(
+      `${new Date(now + days * DAY).toISOString().slice(0, 10)}T00:00:00Z`,
+    );
 
   if (!options.adminPassword) {
     log(
@@ -179,22 +185,35 @@ export async function resetDemoDatabase(
     projects: readonly DemoProject[],
   ) => {
     for (const project of projects) {
-      await tx.project.create({
+      const created = await tx.project.create({
         data: {
           teamId,
           createdById: userIds[project.createdBy],
           name: text(project.name),
           description: text(project.description),
           status: project.completed ? "COMPLETED" : "OPEN",
-          ProjectTask: {
-            create: project.tasks.map((task) => ({
-              task: text(task.task),
-              description: task.description ? text(task.description) : null,
-              editorId: task.editor ? userIds[task.editor] : null,
-              status: task.done ? "COMPLETED" : "OPEN",
-            })),
-          },
+          ProjectStatus: { create: defaultProjectStatuses(options.locale) },
         },
+        select: {
+          id: true,
+          ProjectStatus: { select: { id: true }, orderBy: { order: "asc" } },
+        },
+      });
+      // the default statuses: open, in progress, done
+      const [open, inProgress, done] = created.ProjectStatus;
+      await tx.projectTask.createMany({
+        data: project.tasks.map((task, index) => ({
+          projectId: created.id,
+          task: text(task.task),
+          description: task.description ? text(task.description) : null,
+          editorId: task.editor ? userIds[task.editor] : null,
+          status: task.done ? "COMPLETED" : "OPEN",
+          statusId: (task.done ? done : task.inProgress ? inProgress : open)
+            ?.id,
+          dueDate:
+            task.dueInDays === undefined ? null : dueDate(task.dueInDays),
+          createdAt: ago(20 - index, index),
+        })),
       });
     }
   };

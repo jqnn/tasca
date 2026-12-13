@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { parseProjectView, PROJECT_VIEW_COOKIE } from "~/lib/project-view";
 import { api, HydrateClient } from "~/trpc/server";
 import { orNull, parseRouteId } from "~/app/dashboard/teams/[id]/team-data";
 import ProjectDetail from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/project-detail";
@@ -22,12 +24,16 @@ export default async function ProjectPage({
     notFound();
   }
 
+  const view = parseProjectView(
+    (await cookies()).get(PROJECT_VIEW_COOKIE)?.value,
+  );
+
   // Used by ProjectTasksTable for the editor selection.
   void api.teamMember.findAll.prefetch({ id: teamId });
 
   return (
     <HydrateClient>
-      <ProjectDetail project={project} />
+      <ProjectDetail project={project} initialView={view} />
     </HydrateClient>
   );
 }

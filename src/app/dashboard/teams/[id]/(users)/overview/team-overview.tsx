@@ -37,6 +37,38 @@ import {
   type ActivityWeek,
 } from "~/lib/team-overview";
 import { cn } from "~/lib/utils";
+import { localIsoDate } from "~/lib/project-status";
+import { dateToIsoDate } from "~/lib/validators/project";
+
+/** Due date of one of "my tasks", red once it is overdue. */
+function TaskDue({ date }: { date: Date }) {
+  const t = useTranslations();
+  const format = useFormatter();
+  const today = localIsoDate();
+  const due = dateToIsoDate(date);
+
+  return (
+    <span
+      className={cn(
+        "shrink-0 text-xs whitespace-nowrap tabular-nums",
+        due < today
+          ? "text-destructive font-medium"
+          : due === today
+            ? "text-signal-foreground font-medium"
+            : "text-muted-foreground",
+      )}
+    >
+      <span className="sr-only">{t("forms.projectTask.dueDate")}: </span>
+      {due === today
+        ? t("team.project.dueToday")
+        : format.dateTime(date, {
+            day: "numeric",
+            month: "short",
+            timeZone: "UTC",
+          })}
+    </span>
+  );
+}
 
 /** The team's landing page: key figures, own work and what is in flight. */
 export function TeamOverview() {
@@ -146,6 +178,7 @@ export function TeamOverview() {
                             {task.project.name}
                           </span>
                         </span>
+                        {task.dueDate && <TaskDue date={task.dueDate} />}
                       </Link>
                     </li>
                   ))}

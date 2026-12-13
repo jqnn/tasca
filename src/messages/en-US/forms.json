@@ -65,7 +65,10 @@
   "projectTask": {
     "title": "Create task",
     "description": "Create a new task for this project.",
-    "task": "Task"
+    "task": "Title",
+    "status": "Status",
+    "dueDate": "Due date",
+    "descriptionPlaceholder": "Details, links, steps … (multiple lines)"
   },
   "process": {
     "title": "Create process",
@@ -94,5 +97,8 @@
     "title": "Invitation",
     "description": "Invite a user to this team.",
     "user": "User"
+  },
+  "date": {
+    "clear": "Clear date"
   }
 }

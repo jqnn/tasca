@@ -1,6 +1,35 @@
 import { z } from "zod";
 import { InstanceStatus } from "@prisma/client";
-import { description, id, name, task } from "./common";
+import { PROJECT_STATUS_COLORS } from "~/lib/project-status";
+import { description, id, name, reorderItems, task } from "./common";
+import { STATUS_NAME_MAX, TASK_DESCRIPTION_MAX } from "./limits";
+
+/** Calendar day `YYYY-MM-DD` (no time, no time zone). */
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a date (YYYY-MM-DD)")
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return (
+      !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+    );
+  }, "Invalid date");
+
+/** Stored as `@db.Date`, i.e. midnight UTC of that day. */
+export function isoDateToDate(value: string): Date {
+  return new Date(`${value}T00:00:00Z`);
+}
+
+/** Inverse of {@link isoDateToDate}. */
+export function dateToIsoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+/** Multi-line task description. Not trimmed inside: line breaks are content. */
+export const taskDescription = z.string().max(TASK_DESCRIPTION_MAX);
+
+export const statusName = z.string().trim().min(1).max(STATUS_NAME_MAX);
+export const statusColor = z.enum(PROJECT_STATUS_COLORS);
 
 export const findProjectsInput = z.object({
   teamId: id,
@@ -16,22 +45,52 @@ export type CreateProjectInput = z.infer<typeof createProjectInput>;
 
 export const createProjectTaskInput = z.object({
   task,
-  description,
+  description: taskDescription.nullish(),
   projectId: id,
+  /** Defaults to the project's first open status. */
+  statusId: id.optional(),
+  editorId: id.nullish(),
+  dueDate: isoDate.nullish(),
 });
 export type CreateProjectTaskInput = z.infer<typeof createProjectTaskInput>;
+
+/** Changes only the fields that are given; `null` clears a field. */
+export const updateProjectTaskInput = z.object({
+  id,
+  task: task.optional(),
+  description: taskDescription.nullable().optional(),
+  statusId: id.optional(),
+  editorId: id.nullable().optional(),
+  dueDate: isoDate.nullable().optional(),
+});
+export type UpdateProjectTaskInput = z.infer<typeof updateProjectTaskInput>;
 
 export const updateProjectStateInput = z.object({
   id,
   value: z.nativeEnum(InstanceStatus),
 });
 
+/** Ticks a task off (first done status) or reopens it (first open status). */
 export const updateProjectTaskStateInput = z.object({
   id,
   value: z.boolean(),
 });
 
-export const updateProjectTaskEditorInput = z.object({
+export const createProjectStatusInput = z.object({
+  projectId: id,
+  name: statusName,
+  color: statusColor,
+  done: z.boolean(),
+});
+
+export const updateProjectStatusInput = z.object({
   id,
-  editorId: id,
+  name: statusName.optional(),
+  color: statusColor.optional(),
+  done: z.boolean().optional(),
+});
+
+export const reorderProjectStatusesInput = z.object({
+  projectId: id,
+  items: reorderItems,
 });

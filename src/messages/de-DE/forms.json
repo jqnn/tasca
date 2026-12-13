@@ -65,7 +65,10 @@
   "projectTask": {
     "title": "Aufgabe erstellen",
     "description": "Erstelle eine neue Aufgabe für dieses Projekt.",
-    "task": "Aufgabe"
+    "task": "Titel",
+    "status": "Status",
+    "dueDate": "Fällig am",
+    "descriptionPlaceholder": "Details, Links, Schritte … (mehrzeilig)"
   },
   "process": {
     "title": "Prozess erstellen",
@@ -94,5 +97,8 @@
     "title": "Einladung",
     "description": "Lade einen Benutzer zu diesem Team ein.",
     "user": "Benutzer"
+  },
+  "date": {
+    "clear": "Datum entfernen"
   }
 }
