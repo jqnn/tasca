@@ -16,6 +16,8 @@ import {
 import { isUniqueViolation } from "~/server/api/prisma-errors";
 import { assertNotProtectedDemoUser } from "~/server/demo/guard";
 import { actorOf, audit } from "~/server/audit";
+import { getSettings } from "~/server/settings";
+import { createUserRecord } from "~/server/users";
 
 export const userRouter = createTRPCRouter({
   // Full user directory for the admin area; the invite dialog uses `search`.
@@ -73,41 +75,29 @@ export const userRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       // hash outside the transaction: argon2 is deliberately slow
       const password = input.password && (await hashPassword(input.password));
+      const settings = await getSettings(ctx.db);
       try {
-        const created = await ctx.db.$transaction(async (tx) => {
-          const user = await tx.user.create({
-            data: {
+        const created = await ctx.db.$transaction((tx) =>
+          createUserRecord(
+            tx,
+            {
               userName: input.userName,
               displayName: input.displayName,
               role: input.role,
               authMethodId: input.authMethod,
               password,
             },
-          });
-
-          const team = await tx.team.create({
-            data: {
-              name: input.userName,
-              createdById: user.id,
-              personal: true,
-            },
-          });
-
-          await tx.teamMember.create({
-            data: {
-              userId: user.id,
-              teamId: team.id,
-              role: "OWNER",
-            },
-          });
-
-          return user;
-        });
+            { personalTeam: settings.personalTeamOnCreate },
+          ),
+        );
         await audit(ctx.db, {
           action: "USER_CREATED",
           actor: actorOf(ctx),
           target: { id: created.id, name: created.userName },
-          details: { role: created.role },
+          details: {
+            role: created.role,
+            personalTeam: settings.personalTeamOnCreate,
+          },
         });
         return created;
       } catch (error) {

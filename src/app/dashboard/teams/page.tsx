@@ -9,7 +9,7 @@ export default async function TeamsPage() {
 
   // The dashboard layout guarantees a session; prefetch what TeamList reads.
   if (session) {
-    void api.user.getRole.prefetch();
+    void api.team.canCreate.prefetch();
     void api.team.findAll.prefetch();
   }
 

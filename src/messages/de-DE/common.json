@@ -50,6 +50,7 @@
     "overview": "Systemübersicht",
     "users": "Benutzer",
     "authMethods": "Authentifizierungsmethoden",
+    "settings": "Einstellungen",
     "logout": "Abmelden"
   },
   "mutation": {

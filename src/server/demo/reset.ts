@@ -222,6 +222,7 @@ export async function resetDemoDatabase(
     async (tx) => {
       // teams first: their content cascades and no longer blocks the users
       await tx.auditLog.deleteMany();
+      await tx.setting.deleteMany();
       await tx.team.deleteMany();
       await tx.user.deleteMany();
       await tx.authMethod.deleteMany();

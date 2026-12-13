@@ -7,6 +7,7 @@ import {
   IconHistory,
   IconLogin,
   IconSearch,
+  IconSettings,
   IconShieldX,
   IconUser,
   IconUsersGroup,
@@ -37,6 +38,7 @@ const CATEGORY_ICONS: Record<AuditCategory, typeof IconLogin> = {
   users: IconUser,
   teams: IconUsersGroup,
   content: IconChecklist,
+  system: IconSettings,
 };
 
 /** Debounces a fast-changing value, e.g. a search input. */

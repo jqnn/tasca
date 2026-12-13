@@ -140,89 +140,208 @@ async function safeUnbind(client: Client) {
   }
 }
 
-export async function authorizeDirectory(
-  authMethod: DirectoryAuthMethod,
-  userName: string,
-  password: string,
-): Promise<boolean> {
-  const tag = `[${authMethod.type}]`;
+export type DirectoryProfile = {
+  userName: string;
+  displayName: string | null;
+};
 
-  if (authMethod.type !== "LDAP" && authMethod.type !== "AD") return false;
-  // An empty password would turn the user bind into an unauthenticated bind,
-  // which many servers accept.
-  if (!userName || !password) return false;
+/** Attributes holding a human-readable name, in order of preference. */
+const DISPLAY_NAME_ATTRIBUTES = ["displayName", "cn"] as const;
+
+function firstValue(value: unknown): string | null {
+  const first = Array.isArray(value) ? (value as unknown[])[0] : value;
+  if (typeof first === "string") return first.trim() || null;
+  if (Buffer.isBuffer(first)) return first.toString("utf8").trim() || null;
+  return null;
+}
+
+function displayNameOf(entry: Record<string, unknown>): string | null {
+  for (const attribute of DISPLAY_NAME_ATTRIBUTES) {
+    const value = firstValue(entry[attribute]);
+    if (value) return value;
+  }
+  return null;
+}
+
+type ValidDirectoryMethod = DirectoryAuthMethod & {
+  baseDN: string;
+  userName: string;
+  password: string;
+};
+
+/** Checks the configuration; logs and returns null if it is unusable. */
+function prepare(authMethod: DirectoryAuthMethod) {
+  const tag = `[${authMethod.type}]`;
+  if (authMethod.type !== "LDAP" && authMethod.type !== "AD") return null;
   if (!authMethod.baseDN || !authMethod.userName || !authMethod.password) {
     console.error(`${tag} Auth method is missing baseDN or bind credentials.`);
-    return false;
+    return null;
   }
 
   const uidAttribute = getUidAttribute(authMethod);
   if (!uidAttribute) {
     console.error(`${tag} Invalid uidAttribute configured.`);
-    return false;
+    return null;
   }
 
   const endpoints = buildDirectoryEndpoints(authMethod);
   if (endpoints.length === 0) {
     console.error(`${tag} No controllers configured.`);
-    return false;
+    return null;
   }
 
-  const serviceUser = authMethod.userName + (authMethod.accountSuffix ?? "");
-  const filter = buildUserFilter(uidAttribute, userName);
+  return {
+    tag,
+    method: authMethod as ValidDirectoryMethod,
+    uidAttribute,
+    endpoints,
+    serviceUser: authMethod.userName + (authMethod.accountSuffix ?? ""),
+  };
+}
 
-  for (const endpoint of endpoints) {
+/**
+ * Connects to the first reachable controller and binds the service account.
+ * Returns null when no controller accepted the connection.
+ */
+async function connectServiceAccount(
+  config: NonNullable<ReturnType<typeof prepare>>,
+) {
+  for (const endpoint of config.endpoints) {
     const client = new Client({
       url: endpoint.url,
       timeout: OPERATION_TIMEOUT_MS,
       connectTimeout: CONNECT_TIMEOUT_MS,
     });
-
     try {
-      try {
-        if (endpoint.startTLS) {
-          await client.startTLS(startTlsOptions(endpoint.host));
-        }
-        await client.bind(serviceUser, authMethod.password);
-      } catch (error) {
-        // Connection or service-account problem: try the next controller.
-        console.error(
-          `${tag} Could not connect/bind service account to ${endpoint.url}:`,
-          error instanceof Error ? error.message : error,
-        );
-        continue;
+      if (endpoint.startTLS) {
+        await client.startTLS(startTlsOptions(endpoint.host));
       }
-
-      const { searchEntries } = await client.search(authMethod.baseDN, {
-        scope: "sub",
-        filter,
-        attributes: ["dn"],
-        sizeLimit: 2,
-      });
-
-      if (searchEntries.length !== 1 || !searchEntries[0]) {
-        console.warn(
-          `${tag} Expected exactly one directory entry for login, found ${searchEntries.length}.`,
-        );
-        return false;
-      }
-
-      try {
-        await client.bind(searchEntries[0].dn, password);
-        return true;
-      } catch {
-        return false;
-      }
+      await client.bind(config.serviceUser, config.method.password);
+      return { client, endpoint };
     } catch (error) {
+      // Connection or service-account problem: try the next controller.
       console.error(
-        `${tag} Directory lookup failed on ${endpoint.url}:`,
+        `${config.tag} Could not connect/bind service account to ${endpoint.url}:`,
         error instanceof Error ? error.message : error,
       );
-      return false;
-    } finally {
       await safeUnbind(client);
     }
   }
+  return null;
+}
 
-  return false;
+/**
+ * Verifies the credentials against the directory and returns the account's
+ * profile, or null if they are invalid or the directory is unreachable.
+ */
+export async function authenticateDirectory(
+  authMethod: DirectoryAuthMethod,
+  userName: string,
+  password: string,
+): Promise<DirectoryProfile | null> {
+  // An empty password would turn the user bind into an unauthenticated bind,
+  // which many servers accept.
+  if (!userName || !password) return null;
+  const config = prepare(authMethod);
+  if (!config) return null;
+
+  const connection = await connectServiceAccount(config);
+  if (!connection) return null;
+  const { client, endpoint } = connection;
+
+  try {
+    const { searchEntries } = await client.search(config.method.baseDN, {
+      scope: "sub",
+      filter: buildUserFilter(config.uidAttribute, userName),
+      attributes: ["dn", ...DISPLAY_NAME_ATTRIBUTES],
+      sizeLimit: 2,
+    });
+
+    const entry = searchEntries[0];
+    if (searchEntries.length !== 1 || !entry) {
+      console.warn(
+        `${config.tag} Expected exactly one directory entry for login, found ${searchEntries.length}.`,
+      );
+      return null;
+    }
+
+    try {
+      await client.bind(entry.dn, password);
+    } catch {
+      return null;
+    }
+    return { userName, displayName: displayNameOf(entry) };
+  } catch (error) {
+    console.error(
+      `${config.tag} Directory lookup failed on ${endpoint.url}:`,
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  } finally {
+    await safeUnbind(client);
+  }
+}
+
+export async function authorizeDirectory(
+  authMethod: DirectoryAuthMethod,
+  userName: string,
+  password: string,
+): Promise<boolean> {
+  return (await authenticateDirectory(authMethod, userName, password)) != null;
+}
+
+/** Upper bound of accounts read from one directory during a sync. */
+export const DIRECTORY_LIST_MAX = 10_000;
+
+/** AD: user objects that are not disabled (userAccountControl bit 2). */
+const AD_USER_FILTER =
+  "(&(objectCategory=person)(objectClass=user)(sAMAccountName=*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))";
+
+export function buildListFilter(
+  authMethod: Pick<DirectoryAuthMethod, "type">,
+  uidAttribute: string,
+) {
+  if (authMethod.type === "AD") return AD_USER_FILTER;
+  if (!ATTRIBUTE_NAME_PATTERN.test(uidAttribute)) {
+    throw new Error("Invalid LDAP attribute name.");
+  }
+  return `(${uidAttribute}=*)`;
+}
+
+/**
+ * Lists the accounts of a directory (below `usersDN`, else `baseDN`) for the
+ * user sync. Throws with a readable message when the directory cannot be
+ * read, so the sync can report it.
+ */
+export async function listDirectoryUsers(
+  authMethod: DirectoryAuthMethod & { usersDN?: string | null },
+): Promise<DirectoryProfile[]> {
+  const config = prepare(authMethod);
+  if (!config) throw new Error("Incomplete directory configuration.");
+
+  const connection = await connectServiceAccount(config);
+  if (!connection) throw new Error("No controller reachable.");
+  const { client } = connection;
+
+  try {
+    // an empty usersDN means "not set"
+    const base = authMethod.usersDN?.trim() || config.method.baseDN; // eslint-disable-line @typescript-eslint/prefer-nullish-coalescing
+    const { searchEntries } = await client.search(base, {
+      scope: "sub",
+      filter: buildListFilter(authMethod, config.uidAttribute),
+      attributes: [config.uidAttribute, ...DISPLAY_NAME_ATTRIBUTES],
+      sizeLimit: DIRECTORY_LIST_MAX,
+      paged: { pageSize: 500 },
+    });
+
+    const profiles = new Map<string, DirectoryProfile>();
+    for (const entry of searchEntries) {
+      const userName = firstValue(entry[config.uidAttribute]);
+      if (!userName || profiles.has(userName)) continue;
+      profiles.set(userName, { userName, displayName: displayNameOf(entry) });
+    }
+    return [...profiles.values()];
+  } finally {
+    await safeUnbind(client);
+  }
 }

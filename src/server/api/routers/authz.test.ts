@@ -19,6 +19,7 @@ type MockState = {
   members: Record<string, TeamRole>; // `${userId}:${teamId}`
   resourceTeams: Record<string, Record<number, number>>; // model → id → teamId
   invites: Record<number, { userId: number; teamId: number }>;
+  settings: { key: string; value: unknown }[];
 };
 
 const TEAM_A = 1;
@@ -57,6 +58,7 @@ function createState(): MockState {
       30: { userId: MEMBER_A, teamId: TEAM_B },
       31: { userId: OUTSIDER, teamId: TEAM_A },
     },
+    settings: [],
   };
 }
 
@@ -98,6 +100,9 @@ function createMockDb(state: MockState) {
     },
     authMethod: {
       findMany: vi.fn(async () => []),
+    },
+    setting: {
+      findMany: vi.fn(async () => state.settings),
     },
     teamMember: {
       findUnique: vi.fn(async ({ where }: FindArgs) => {
@@ -312,6 +317,10 @@ describe("global admin procedures", () => {
     await expectCode(user.authMethod.delete({ id: 1 }), "FORBIDDEN");
     // the full user directory is admin-only; owners use user.search
     await expectCode(user.user.findAll(), "FORBIDDEN");
+    await expectCode(user.settings.get(), "FORBIDDEN");
+    await expectCode(user.settings.status(), "FORBIDDEN");
+    await expectCode(user.settings.syncDirectories(), "FORBIDDEN");
+    await expectCode(user.settings.pruneAuditLog(), "FORBIDDEN");
     expect(db.user.update).not.toHaveBeenCalled();
     expect(db.user.deleteMany).not.toHaveBeenCalled();
   });
@@ -321,6 +330,7 @@ describe("global admin procedures", () => {
       callerFor(OPERATOR).user.updateRole({ id: 1, role: "USER" }),
       "FORBIDDEN",
     );
+    await expectCode(callerFor(OPERATOR).settings.get(), "FORBIDDEN");
   });
 
   it("allows administrators", async () => {
@@ -601,6 +611,19 @@ describe("teams", () => {
       callerFor(MEMBER_A).team.create({ name: "t", description: null }),
       "FORBIDDEN",
     );
+  });
+
+  it("follows the teamCreationRole setting", async () => {
+    state.settings = [{ key: "teamCreationRole", value: "USER" }];
+    await callerFor(MEMBER_A).team.create({ name: "t", description: null });
+    await expect(callerFor(MEMBER_A).team.canCreate()).resolves.toBe(true);
+
+    state.settings = [{ key: "teamCreationRole", value: "ADMINISTRATOR" }];
+    await expectCode(
+      callerFor(OPERATOR).team.create({ name: "t", description: null }),
+      "FORBIDDEN",
+    );
+    await expect(callerFor(OPERATOR).team.canCreate()).resolves.toBe(false);
   });
 
   it("uses the caller as team creator", async () => {
