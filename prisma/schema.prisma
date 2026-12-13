@@ -166,29 +166,53 @@ model TeamInvite {
 }
 
 model Project {
-  id          Int            @id @default(autoincrement())
-  name        String
-  description String?        @db.Text
-  createdById Int?
-  createdBy   User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  teamId      Int
-  team        Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  status      InstanceStatus @default(OPEN)
-  ProjectTask ProjectTask[]
+  id            Int             @id @default(autoincrement())
+  name          String
+  description   String?         @db.Text
+  createdById   Int?
+  createdBy     User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  teamId        Int
+  team          Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  status        InstanceStatus  @default(OPEN)
+  ProjectTask   ProjectTask[]
+  ProjectStatus ProjectStatus[]
 
   @@index([teamId, status])
 }
 
-model ProjectTask {
-  id          Int            @id @default(autoincrement())
-  task        String
-  description String?        @db.Text
-  editorId    Int?
-  editor      User?          @relation(fields: [editorId], references: [id], onDelete: SetNull)
-  status      InstanceStatus @default(OPEN)
+/// A task status a project's members configure themselves (e.g. "Open",
+/// "In review", "Done"). `done` decides whether a task in this status counts
+/// as completed; every project keeps at least one open and one done status.
+model ProjectStatus {
+  id          Int           @id @default(autoincrement())
+  name        String
+  /// One of PROJECT_STATUS_COLORS in src/lib/project-status.ts.
+  color       String        @db.VarChar(16)
+  order       Int
+  done        Boolean       @default(false)
   projectId   Int
-  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  updatedAt   DateTime       @updatedAt
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  ProjectTask ProjectTask[]
+
+  @@index([projectId, order])
+}
+
+model ProjectTask {
+  id            Int            @id @default(autoincrement())
+  task          String
+  description   String?        @db.Text
+  editorId      Int?
+  editor        User?          @relation(fields: [editorId], references: [id], onDelete: SetNull)
+  /// Mirrors `projectStatus.done` (COMPLETED when done). Kept so progress,
+  /// counts and project completion do not need to join the statuses.
+  status        InstanceStatus @default(OPEN)
+  statusId      Int?
+  projectStatus ProjectStatus? @relation(fields: [statusId], references: [id], onDelete: SetNull)
+  dueDate       DateTime?      @db.Date
+  projectId     Int
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 }
 
 /// Append-only record of security-relevant and administrative events, shown in

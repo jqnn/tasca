@@ -95,12 +95,17 @@ export const teamRouter = createTRPCRouter({
       ctx.db.projectTask.count({ where: myOpenTask }),
       ctx.db.projectTask.findMany({
         where: myOpenTask,
-        orderBy: { updatedAt: "desc" },
+        // most urgent first, tasks without a due date last
+        orderBy: [
+          { dueDate: { sort: "asc", nulls: "last" } },
+          { updatedAt: "desc" },
+        ],
         take: OVERVIEW_LIST_LIMIT,
         select: {
           id: true,
           task: true,
           updatedAt: true,
+          dueDate: true,
           project: { select: { id: true, name: true, teamId: true } },
         },
       }),

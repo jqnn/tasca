@@ -70,5 +70,6 @@
   "fieldTypes": {
     "text": "Text",
     "number": "Zahl"
-  }
+  },
+  "close": "Schließen"
 }

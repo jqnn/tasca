@@ -232,6 +232,7 @@ export type TeamResource =
   | "templateTask"
   | "project"
   | "projectTask"
+  | "projectStatus"
   | "teamInvite";
 
 /**
@@ -313,6 +314,14 @@ export async function resolveTeamId(
     case "projectTask":
       teamId = (
         await database.projectTask.findUnique({
+          where: { id },
+          select: { project: { select: { teamId: true } } },
+        })
+      )?.project.teamId;
+      break;
+    case "projectStatus":
+      teamId = (
+        await database.projectStatus.findUnique({
           where: { id },
           select: { project: { select: { teamId: true } } },
         })

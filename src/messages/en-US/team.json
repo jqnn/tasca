@@ -126,6 +126,72 @@
     "empty": {
       "title": "No tasks yet",
       "description": "Add the first task and assign it to someone in the team."
+    },
+    "unassigned": "Unassigned",
+    "assignedTo": "Assignee: {name}",
+    "changeEditor": "Change assignee",
+    "changeStatus": "Change status “{status}”",
+    "dueToday": "Today",
+    "overdue": "overdue",
+    "markDone": "Mark “{task}” as done",
+    "searchTasks": "Search tasks",
+    "filterStatus": "Filter by status",
+    "filterEditor": "Filter by assignee",
+    "allStatuses": "All statuses",
+    "allEditors": "All assignees",
+    "mine": "Assigned to me",
+    "noMatchingTasks": "No task matches the search and filters.",
+    "resetFilters": "Reset filters",
+    "task": {
+      "createdAt": "Created on {date}",
+      "saved": {
+        "title": "Saved",
+        "message": "The task was updated."
+      }
+    },
+    "statuses": {
+      "manage": "Manage statuses",
+      "title": "Manage statuses",
+      "description": "Choose the statuses tasks in this project move through. Tasks in a status marked “Done” count as completed.",
+      "name": "Status name",
+      "color": "Color",
+      "colors": {
+        "gray": "Gray",
+        "blue": "Blue",
+        "violet": "Violet",
+        "amber": "Yellow",
+        "orange": "Orange",
+        "red": "Red",
+        "green": "Green",
+        "teal": "Teal"
+      },
+      "moveUp": "Move “{name}” up",
+      "moveDown": "Move “{name}” down",
+      "taskCount": "{count, plural, =0 {none} one {# task} other {# tasks}}",
+      "done": "Done",
+      "needsBoth": "A project needs at least one open and one done status.",
+      "delete": "Delete “{name}”",
+      "new": "New status",
+      "newPlaceholder": "New status, e.g. “In review”",
+      "deleteTitle": "Delete status “{name}”?",
+      "deleteMoves": "{count, plural, one {The task in this status moves} other {The # tasks in this status move}} to “{target}”."
+    },
+    "view": {
+      "label": "View",
+      "list": "List",
+      "board": "Board"
+    },
+    "board": {
+      "move": "Move “{task}”",
+      "addTo": "Add task to “{status}”",
+      "emptyColumn": "No tasks",
+      "instructions": "Press space or enter to pick up. Use the left and right arrow keys to move to another column. Press space or enter to drop, escape to cancel.",
+      "announce": {
+        "start": "Picked up “{task}”.",
+        "over": "“{task}” is over column “{status}”.",
+        "end": "Moved “{task}” to “{status}”.",
+        "cancel": "Moving “{task}” was cancelled."
+      }
     }
   },
   "templates": {

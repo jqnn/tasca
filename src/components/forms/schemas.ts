@@ -13,6 +13,8 @@ import {
   PASSWORD_MAX,
   PASSWORD_MIN,
   PLACEHOLDER_MAX,
+  STATUS_NAME_MAX,
+  TASK_DESCRIPTION_MAX,
   TASK_MAX,
   USERNAME_MAX,
   USERNAME_MIN,
@@ -92,10 +94,23 @@ export const createProjectFormSchema = z.object({
   description: descriptionSchema.transform(emptyToUndefined),
 });
 
-export const createProjectTaskFormSchema = z.object({
+/** Create and edit form of a project task. */
+export const projectTaskFormSchema = z.object({
   task: taskSchema,
-  description: requiredDescriptionSchema,
+  description: z.string().max(TASK_DESCRIPTION_MAX),
+  statusId: requiredSelect.transform(Number),
+  /** `"none"` (or empty) means unassigned. */
+  editorId: z
+    .string()
+    .transform((value) =>
+      value === "" || value === "none" ? null : Number(value),
+    ),
+  /** `YYYY-MM-DD` from the native date input, `""` for none. */
+  dueDate: z.string().transform(emptyToNull),
 });
+export type ProjectTaskFormInput = z.input<typeof projectTaskFormSchema>;
+
+export const statusNameSchema = z.string().trim().min(1).max(STATUS_NAME_MAX);
 
 export const createTemplateFormSchema = z.object({
   name: nameSchema,

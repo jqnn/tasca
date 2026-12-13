@@ -7,7 +7,8 @@ import { IconCircleCheck, IconCircleDashed } from "@tabler/icons-react";
 import { api, type RouterOutputs } from "~/trpc/react";
 import ProjectTasksTable from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/project-tasks";
 import { Button } from "~/components/ui/button";
-import { isProjectDone, showErrorToast, showToast } from "~/lib/utils";
+import { cn, isProjectDone, showErrorToast, showToast } from "~/lib/utils";
+import { type ProjectView, storeProjectView } from "~/lib/project-view";
 import { PageHeader } from "~/components/ui/site-header";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { TickStrip } from "~/components/ui/tick-strip";
@@ -17,9 +18,13 @@ type Project = NonNullable<RouterOutputs["teamProjects"]["find"]>;
 
 export default function ProjectDetail({
   project: initialProject,
+  initialView,
 }: {
   project: Project;
+  /** The view remembered in the cookie, read on the server. */
+  initialView: ProjectView;
 }) {
+  const [view, setView] = React.useState(initialView);
   // server-rendered data seeds the query cache so invalidations refresh it
   const { data } = api.teamProjects.find.useQuery(
     { id: initialProject.id },
@@ -61,7 +66,13 @@ export default function ProjectDetail({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div
+      className={cn(
+        "mx-auto w-full",
+        // the board needs room for its columns
+        view === "board" ? "max-w-7xl" : "max-w-3xl",
+      )}
+    >
       <PageHeader
         back={{
           href: `/dashboard/teams/${project.teamId}/projects`,
@@ -90,7 +101,14 @@ export default function ProjectDetail({
         )}
       </PageHeader>
 
-      <ProjectTasksTable project={project} tasks={project.ProjectTask} />
+      <ProjectTasksTable
+        project={project}
+        view={view}
+        onViewChange={(next) => {
+          setView(next);
+          storeProjectView(next);
+        }}
+      />
 
       {project.status === "OPEN" && total > 0 && (
         <CompletionBar

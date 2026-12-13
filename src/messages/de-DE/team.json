@@ -126,6 +126,72 @@
     "empty": {
       "title": "Noch keine Aufgaben",
       "description": "Füge die erste Aufgabe hinzu und weise sie jemandem im Team zu."
+    },
+    "unassigned": "Nicht zugewiesen",
+    "assignedTo": "Bearbeiter: {name}",
+    "changeEditor": "Bearbeiter ändern",
+    "changeStatus": "Status „{status}“ ändern",
+    "dueToday": "Heute",
+    "overdue": "überfällig",
+    "markDone": "„{task}“ als erledigt markieren",
+    "searchTasks": "Aufgaben durchsuchen",
+    "filterStatus": "Nach Status filtern",
+    "filterEditor": "Nach Bearbeiter filtern",
+    "allStatuses": "Alle Status",
+    "allEditors": "Alle Bearbeiter",
+    "mine": "Mir zugewiesen",
+    "noMatchingTasks": "Keine Aufgabe passt zu Suche und Filtern.",
+    "resetFilters": "Filter zurücksetzen",
+    "task": {
+      "createdAt": "Erstellt am {date}",
+      "saved": {
+        "title": "Gespeichert",
+        "message": "Die Aufgabe wurde aktualisiert."
+      }
+    },
+    "statuses": {
+      "manage": "Status verwalten",
+      "title": "Status verwalten",
+      "description": "Lege fest, welche Status die Aufgaben in diesem Projekt durchlaufen. Aufgaben in einem Status mit „Erledigt“ zählen als abgeschlossen.",
+      "name": "Name des Status",
+      "color": "Farbe",
+      "colors": {
+        "gray": "Grau",
+        "blue": "Blau",
+        "violet": "Violett",
+        "amber": "Gelb",
+        "orange": "Orange",
+        "red": "Rot",
+        "green": "Grün",
+        "teal": "Petrol"
+      },
+      "moveUp": "„{name}“ nach oben verschieben",
+      "moveDown": "„{name}“ nach unten verschieben",
+      "taskCount": "{count, plural, =0 {keine} one {# Aufgabe} other {# Aufgaben}}",
+      "done": "Erledigt",
+      "needsBoth": "Ein Projekt braucht mindestens einen offenen und einen erledigten Status.",
+      "delete": "„{name}“ löschen",
+      "new": "Neuer Status",
+      "newPlaceholder": "Neuer Status, z. B. „In Prüfung“",
+      "deleteTitle": "Status „{name}“ löschen?",
+      "deleteMoves": "{count, plural, one {Die Aufgabe in diesem Status wird} other {Die # Aufgaben in diesem Status werden}} nach „{target}“ verschoben."
+    },
+    "view": {
+      "label": "Ansicht",
+      "list": "Liste",
+      "board": "Board"
+    },
+    "board": {
+      "move": "„{task}“ verschieben",
+      "addTo": "Aufgabe in „{status}“ hinzufügen",
+      "emptyColumn": "Keine Aufgaben",
+      "instructions": "Mit Leertaste oder Enter aufnehmen. Mit Pfeil links und rechts in eine andere Spalte bewegen. Mit Leertaste oder Enter ablegen, mit Escape abbrechen.",
+      "announce": {
+        "start": "„{task}“ aufgenommen.",
+        "over": "„{task}“ über Spalte „{status}“.",
+        "end": "„{task}“ nach „{status}“ verschoben.",
+        "cancel": "Verschieben von „{task}“ abgebrochen."
+      }
     }
   },
   "templates": {

@@ -171,13 +171,46 @@ function createMockDb(state: MockState) {
       delete: vi.fn(async () => ({})),
     },
     project: {
-      findUnique: vi.fn(byId("project")),
+      // an open project with one open and one done status
+      findUnique: vi.fn(async (args: FindArgs) => {
+        const project = await byId("project")(args);
+        return project
+          ? {
+              ...project,
+              status: "OPEN",
+              ProjectStatus: [
+                { id: 1, name: "Open", color: "gray", order: 0, done: false },
+                { id: 2, name: "Done", color: "green", order: 1, done: true },
+              ],
+            }
+          : null;
+      }),
       findMany: vi.fn(async () => []),
       update: vi.fn(async () => ({})),
     },
     projectTask: {
-      findUnique: vi.fn(nested("project", "project", { 120: 12, 220: 22 })),
+      // task 120 → project 12 (team A), task 220 → project 22 (team B)
+      findUnique: vi.fn(async (args: FindArgs) => {
+        const projectIds: Record<number, number> = { 120: 12, 220: 22 };
+        const task = await nested("project", "project", projectIds)(args);
+        return task
+          ? {
+              ...task,
+              id: args.where.id,
+              projectId: projectIds[args.where.id as number],
+            }
+          : null;
+      }),
+      create: vi.fn(async () => ({})),
       update: vi.fn(async () => ({})),
+      delete: vi.fn(async () => ({})),
+    },
+    projectStatus: {
+      // status 130 → project 12 (team A), status 230 → project 22 (team B)
+      findUnique: vi.fn(nested("project", "project", { 130: 12, 230: 22 })),
+      create: vi.fn(async () => ({})),
+      update: vi.fn(async () => ({})),
+      delete: vi.fn(async () => ({})),
     },
   };
 
@@ -437,17 +470,76 @@ describe("team-scoped resources", () => {
 
   it("only lets team members become task editors", async () => {
     await expectCode(
-      callerFor(MEMBER_A).teamProjects.updateTaskEditor({
+      callerFor(MEMBER_A).teamProjects.updateTask({
         id: 120,
         editorId: OUTSIDER,
       }),
       "BAD_REQUEST",
     );
-    await callerFor(MEMBER_A).teamProjects.updateTaskEditor({
+    await expectCode(
+      callerFor(MEMBER_A).teamProjects.createTask({
+        projectId: 12,
+        task: "t",
+        editorId: OUTSIDER,
+      }),
+      "BAD_REQUEST",
+    );
+    await callerFor(MEMBER_A).teamProjects.updateTask({
       id: 120,
       editorId: OWNER_A,
     });
     expect(db.projectTask.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("forbids changing another team's project tasks and statuses", async () => {
+    const member = callerFor(MEMBER_A);
+    await expectCode(
+      member.teamProjects.createTask({ projectId: 22, task: "t" }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      member.teamProjects.updateTask({ id: 220, task: "t" }),
+      "FORBIDDEN",
+    );
+    await expectCode(member.teamProjects.deleteTask({ id: 220 }), "FORBIDDEN");
+    await expectCode(
+      member.teamProjects.createStatus({
+        projectId: 22,
+        name: "x",
+        color: "red",
+        done: false,
+      }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      member.teamProjects.updateStatus({ id: 230, name: "x" }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      member.teamProjects.deleteStatus({ id: 230 }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      member.teamProjects.reorderStatuses({
+        projectId: 22,
+        items: [{ id: 230, order: 0 }],
+      }),
+      "FORBIDDEN",
+    );
+    expect(db.projectTask.create).not.toHaveBeenCalled();
+    expect(db.projectTask.update).not.toHaveBeenCalled();
+    expect(db.projectTask.delete).not.toHaveBeenCalled();
+    expect(db.projectStatus.create).not.toHaveBeenCalled();
+    expect(db.projectStatus.update).not.toHaveBeenCalled();
+    expect(db.projectStatus.delete).not.toHaveBeenCalled();
+  });
+
+  it("only accepts statuses of the task's own project", async () => {
+    await expectCode(
+      callerFor(MEMBER_A).teamProjects.updateTask({ id: 120, statusId: 999 }),
+      "BAD_REQUEST",
+    );
+    expect(db.projectTask.update).not.toHaveBeenCalled();
   });
 });
 

@@ -23,6 +23,9 @@ export const DESCRIPTION_MAX = 2_000;
 export const LABEL_MAX = 100;
 export const PLACEHOLDER_MAX = 100;
 export const TASK_MAX = 100;
+/** Multi-line description of a project task (`@db.Text`). */
+export const TASK_DESCRIPTION_MAX = 10_000;
+export const STATUS_NAME_MAX = 40;
 export const FIELD_VALUE_MAX = 10_000;
 
 export const USERNAME_MIN = 3;

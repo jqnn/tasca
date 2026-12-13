@@ -49,6 +49,10 @@ export type DemoProject = {
     description?: DemoText;
     editor?: DemoUserKey;
     done?: boolean;
+    /** Puts an open task into the "In progress" status. */
+    inProgress?: boolean;
+    /** Due date relative to the seed run (negative: overdue). */
+    dueInDays?: number;
   }[];
 };
 
@@ -498,7 +502,13 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
           },
           {
             task: ["Pilot with IT department", "Pilot mit der IT-Abteilung"],
+            description: [
+              "Upgrade the IT department first and collect feedback.\n\n- Check line-of-business apps\n- Note driver issues\n- Update the rollout guide",
+              "Zuerst die IT-Abteilung umstellen und Feedback sammeln.\n\n- Fachanwendungen prüfen\n- Treiberprobleme notieren\n- Rollout-Anleitung anpassen",
+            ],
             editor: "demo",
+            inProgress: true,
+            dueInDays: 3,
           },
           {
             task: [
@@ -509,6 +519,7 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
               "Ten devices per day, department by department.",
               "Zehn Geräte pro Tag, Abteilung für Abteilung.",
             ],
+            dueInDays: 30,
           },
         ],
       },
@@ -528,6 +539,7 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
           {
             task: ["Plan maintenance window", "Wartungsfenster planen"],
             editor: "admin",
+            dueInDays: -2,
           },
           { task: ["Swap switches", "Switches tauschen"] },
         ],
@@ -605,7 +617,12 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
             editor: "sara",
             done: true,
           },
-          { task: ["Order lamps", "Leuchtmittel bestellen"], editor: "anna" },
+          {
+            task: ["Order lamps", "Leuchtmittel bestellen"],
+            editor: "anna",
+            inProgress: true,
+            dueInDays: 0,
+          },
           { task: ["Replace on floor 1", "Etage 1 umrüsten"], editor: "demo" },
           { task: ["Replace on floor 2", "Etage 2 umrüsten"] },
         ],
@@ -631,7 +648,11 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
         createdBy: "sara",
         tasks: [
           { task: ["Book booth", "Stand buchen"], editor: "sara", done: true },
-          { task: ["Order giveaways", "Giveaways bestellen"], editor: "anna" },
+          {
+            task: ["Order giveaways", "Giveaways bestellen"],
+            editor: "anna",
+            dueInDays: 14,
+          },
         ],
       },
     ],

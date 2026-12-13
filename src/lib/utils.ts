@@ -18,6 +18,22 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Up to two initials of a name. Spaces and hyphens separate words:
+ * "Lena Krause" -> "LK", "Demo-Benutzer" -> "DB", "admin" -> "AD".
+ */
+export function initialsOf(name: string) {
+  const parts = name
+    .trim()
+    .split(/[\s-]+/)
+    .filter(Boolean);
+  const letters =
+    parts.length > 1
+      ? `${parts[0]![0]}${parts[parts.length - 1]![0]}`
+      : name.trim().slice(0, 2);
+  return letters.toUpperCase();
+}
+
 export function showToast(title: string, description: string | null = null) {
   toast(title, {
     description: description ?? null,
