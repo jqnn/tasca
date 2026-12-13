@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   IconFolders,
+  IconHome,
   IconLayoutDashboard,
   IconLock,
   IconMailOpened,
@@ -29,6 +30,11 @@ import { SidebarDemoNotice } from "~/components/navigation/sidebar/sidebar-demo-
 
 const data = {
   navMain: [
+    {
+      title: "common.sidebar.home",
+      url: "/dashboard/home",
+      icon: IconHome,
+    },
     {
       title: "common.sidebar.teams",
       url: "/dashboard/teams",
@@ -86,7 +92,7 @@ export function SidebarComponent({
               className="hover:bg-transparent active:bg-transparent"
             >
               <Link
-                href="/dashboard/teams"
+                href="/dashboard/home"
                 aria-label={t("components.navigation.home")}
               >
                 <BrandLogo markClassName="size-7" />

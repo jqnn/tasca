@@ -43,10 +43,11 @@
     }
   },
   "sidebar": {
+    "home": "Übersicht",
     "teams": "Teams",
     "invites": "Einladungen",
     "admin": "Administration",
-    "overview": "Übersicht",
+    "overview": "Systemübersicht",
     "users": "Benutzer",
     "authMethods": "Authentifizierungsmethoden",
     "logout": "Abmelden"
