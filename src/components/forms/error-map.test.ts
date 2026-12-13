@@ -23,13 +23,17 @@ const errorMap = createZodErrorMap(t);
 
 /** Validates like a form dialog does and returns `{ field: message }`. */
 async function messages(
-  schema: z.ZodType<unknown, z.ZodTypeDef, FieldValues>,
+  schema: z.ZodType<unknown, FieldValues>,
   values: FieldValues,
 ) {
-  const result = await zodResolver(schema, { errorMap })(values, undefined, {
-    fields: {},
-    shouldUseNativeValidation: false,
-  });
+  const result = await zodResolver(schema, { error: errorMap })(
+    values,
+    undefined,
+    {
+      fields: {},
+      shouldUseNativeValidation: false,
+    },
+  );
   const errors = result.errors as FieldErrors;
   return Object.fromEntries(
     Object.entries(errors).map(([field, error]) => [field, error?.message]),

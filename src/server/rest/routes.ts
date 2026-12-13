@@ -60,7 +60,7 @@ export type Route = {
 // ---------------------------------------------------------------------------
 // input parsing
 
-type Schema<T> = z.ZodType<T, z.ZodTypeDef, unknown>;
+type Schema<T> = z.ZodType<T>;
 
 function parseBody<T>(schema: Schema<T>, body: unknown): T {
   const result = schema.safeParse(body ?? {});

@@ -120,7 +120,7 @@ function TaskSheetForm({
     unknown,
     z.output<typeof projectTaskFormSchema>
   >({
-    resolver: zodResolver(projectTaskFormSchema, { errorMap }),
+    resolver: zodResolver(projectTaskFormSchema, { error: errorMap }),
     defaultValues: formValuesOf(task),
   });
   const { isSubmitting, isDirty, errors } = form.formState;

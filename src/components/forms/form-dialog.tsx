@@ -48,7 +48,7 @@ export interface FormDialogProps<TInput extends FieldValues, TOutput> {
   title: string;
   description?: string;
   /** Zod schema that validates the raw field values and produces `TOutput`. */
-  schema: z.ZodType<TOutput, z.ZodTypeDef, TInput>;
+  schema: z.ZodType<TOutput, TInput>;
   defaultValues: DefaultValues<TInput>;
   submitLabel: string;
   /**
@@ -90,7 +90,7 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
   const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
 
   const form = useForm<TInput, unknown, TOutput>({
-    resolver: zodResolver(schema, { errorMap }),
+    resolver: zodResolver(schema, { error: errorMap }),
     defaultValues,
   });
   const { isSubmitting, errors } = form.formState;
