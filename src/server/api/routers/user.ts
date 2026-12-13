@@ -19,7 +19,10 @@ import {
 import { EMAIL_TAKEN_MESSAGE } from "~/lib/user-errors";
 import { isImageDataUrl } from "~/server/avatar";
 import { isUniqueViolation } from "~/server/api/prisma-errors";
-import { assertNotProtectedDemoUser } from "~/server/demo/guard";
+import {
+  assertNotProtectedDemoUser,
+  assertProfileImageAllowedInDemo,
+} from "~/server/demo/guard";
 import { actorOf, audit } from "~/server/audit";
 import { getSettings } from "~/server/settings";
 import { createUserRecord } from "~/server/users";
@@ -242,8 +245,7 @@ export const userRouter = createTRPCRouter({
   updateProfileImage: protectedProcedure
     .input(updateProfileImageInput)
     .mutation(async ({ ctx, input }) => {
-      // the shared demo accounts are seen by every visitor
-      await assertNotProtectedDemoUser(ctx.db, ctx.user.id);
+      assertProfileImageAllowedInDemo();
       if (input.image && !isImageDataUrl(input.image)) {
         throw new TRPCError({
           code: "BAD_REQUEST",

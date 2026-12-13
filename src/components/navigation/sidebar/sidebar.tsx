@@ -117,7 +117,7 @@ export function SidebarComponent({
         {demo && (
           <SidebarDemoNotice resetIntervalMinutes={demo.resetIntervalMinutes} />
         )}
-        <SidebarUser session={session} />
+        <SidebarUser session={session} demo={!!demo} />
       </SidebarFooter>
     </Sidebar>
   );

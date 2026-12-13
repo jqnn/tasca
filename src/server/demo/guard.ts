@@ -38,3 +38,11 @@ export function assertAuthMethodAllowedInDemo(type: string) {
     throw demoRestrictedError();
   }
 }
+
+/**
+ * Profile pictures are uploaded content that every visitor of a public demo
+ * would see, so the feature is switched off there.
+ */
+export function assertProfileImageAllowedInDemo() {
+  if (isDemoMode()) throw demoRestrictedError();
+}
