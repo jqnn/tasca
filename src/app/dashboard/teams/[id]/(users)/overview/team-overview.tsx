@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  IconAlertTriangle,
-  IconArrowRight,
   IconChecklist,
   IconCircleCheck,
   IconFolder,
@@ -25,6 +23,11 @@ import {
 } from "~/components/ui/tooltip";
 import { ProcessRow } from "~/components/cards/process-row";
 import { ProjectRow } from "~/components/cards/project-row";
+import {
+  Panel,
+  PanelEmpty,
+  StatTile,
+} from "~/components/overview/overview-parts";
 import CreateTaskByTemplateDialog from "~/app/dashboard/teams/[id]/(users)/processes/(dialogs)/create-task";
 import {
   bucketActivity,
@@ -218,94 +221,6 @@ export function TeamOverview() {
         />
       )}
     </div>
-  );
-}
-
-function StatTile({
-  href,
-  icon,
-  label,
-  value,
-  hint,
-  warning = false,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-  hint: string;
-  warning?: boolean;
-}) {
-  const format = useFormatter();
-  return (
-    <Link
-      href={href}
-      className="group bg-card hover:border-foreground/20 focus-visible:ring-ring/50 flex flex-col gap-3 rounded-xl border p-4 transition-colors outline-none focus-visible:ring-[3px] sm:p-5"
-    >
-      <span className="text-muted-foreground flex items-center gap-2 text-sm [&_svg]:size-4">
-        <span aria-hidden="true">{icon}</span>
-        <span className="truncate">{label}</span>
-      </span>
-      <span className="font-display text-3xl leading-none font-semibold tabular-nums">
-        {format.number(value)}
-      </span>
-      <span
-        className={cn(
-          "flex items-center gap-1 text-xs",
-          warning ? "text-signal-foreground" : "text-muted-foreground",
-        )}
-      >
-        {warning && (
-          <IconAlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
-        )}
-        <span className="truncate">{hint}</span>
-      </span>
-    </Link>
-  );
-}
-
-function Panel({
-  title,
-  description,
-  link,
-  className,
-  children,
-}: {
-  title: string;
-  description?: string;
-  link?: { href: string; label: string };
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={cn("flex min-w-0 flex-col", className)}>
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="font-display text-base font-semibold">{title}</h2>
-          {description && (
-            <p className="text-muted-foreground text-xs">{description}</p>
-          )}
-        </div>
-        {link && (
-          <Link
-            href={link.href}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex shrink-0 items-center gap-1 rounded-sm text-sm transition-colors outline-none focus-visible:ring-[3px]"
-          >
-            {link.label}
-            <IconArrowRight aria-hidden="true" className="size-4" />
-          </Link>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function PanelEmpty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="text-muted-foreground flex flex-1 items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center text-sm">
-      {children}
-    </p>
   );
 }
 
