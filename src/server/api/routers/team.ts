@@ -7,6 +7,8 @@ import {
 import { TRPCError } from "@trpc/server";
 import { createTeamInput, idInput } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
+import { getSettings } from "~/server/settings";
+import { hasGlobalRole } from "~/lib/settings";
 import { processListInclude } from "~/server/api/routers/instances";
 import {
   OVERVIEW_ACTIVITY_WEEKS,
@@ -18,6 +20,12 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 
 export const teamRouter = createTRPCRouter({
+  /** Whether the caller may create teams (see the `teamCreationRole` setting). */
+  canCreate: protectedProcedure.query(async ({ ctx }) => {
+    const settings = await getSettings(ctx.db);
+    return hasGlobalRole(ctx.user.role, settings.teamCreationRole);
+  }),
+
   findAll: protectedProcedure.query(async ({ ctx }) => {
     return ctx.db.teamMember.findMany({
       where: { userId: ctx.user.id },
@@ -148,7 +156,8 @@ export const teamRouter = createTRPCRouter({
   create: protectedProcedure
     .input(createTeamInput)
     .mutation(async ({ ctx, input }) => {
-      if (ctx.user.role === "USER") {
+      const settings = await getSettings(ctx.db);
+      if (!hasGlobalRole(ctx.user.role, settings.teamCreationRole)) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 

@@ -3,7 +3,10 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
 import { env } from "~/env";
 import { db } from "~/server/db";
-import { authorizeDirectory } from "~/server/auth/directory";
+import {
+  authenticateDirectory,
+  authorizeDirectory,
+} from "~/server/auth/directory";
 import {
   hashPassword,
   verifyDummyPassword,
@@ -17,6 +20,11 @@ import {
   resetFailedLogins,
 } from "~/server/auth/rate-limit";
 import { audit } from "~/server/audit";
+import { getSettings } from "~/server/settings";
+import { createUserRecord } from "~/server/users";
+import { isUniqueViolation } from "~/server/api/prisma-errors";
+import { userName as userNameSchema } from "~/lib/validators";
+import { DISPLAY_NAME_MAX } from "~/lib/validators/limits";
 
 const credentialsSchema = z.object({
   username: z.string().min(1).max(255),
@@ -40,6 +48,65 @@ type AuthenticatedUser = {
   displayName: string | null;
 };
 
+/**
+ * Creates the account of a user who signs in for the first time with valid
+ * LDAP/AD credentials, if the `directoryAutoProvision` setting allows it.
+ * Tries the directories in id order; returns null if none accepts them.
+ */
+async function provisionDirectoryUser(
+  userName: string,
+  password: string,
+): Promise<AuthenticatedUser | null> {
+  const settings = await getSettings(db);
+  if (!settings.directoryAutoProvision) return null;
+  if (!userNameSchema.safeParse(userName).success) return null;
+
+  const methods = await db.authMethod.findMany({
+    where: { type: { in: ["LDAP", "AD"] } },
+    omit: { password: false },
+    orderBy: { id: "asc" },
+  });
+
+  for (const method of methods) {
+    const profile = await authenticateDirectory(method, userName, password);
+    if (!profile) continue;
+
+    try {
+      const user = await db.$transaction((tx) =>
+        createUserRecord(
+          tx,
+          {
+            userName,
+            displayName:
+              profile.displayName?.slice(0, DISPLAY_NAME_MAX) ?? null,
+            role: settings.defaultRole,
+            authMethodId: method.id,
+            password: null,
+          },
+          { personalTeam: settings.personalTeamOnCreate },
+        ),
+      );
+      await audit(db, {
+        action: "USER_PROVISIONED",
+        actor: { id: user.id, name: user.userName },
+        target: { id: user.id, name: user.userName },
+        details: { authMethod: method.description, role: user.role },
+      });
+      return {
+        id: user.id,
+        userName: user.userName,
+        displayName: user.displayName,
+      };
+    } catch (error) {
+      // created concurrently (e.g. a double submit): treat as a normal login
+      if (isUniqueViolation(error))
+        return verifyCredentials(userName, password);
+      throw error;
+    }
+  }
+  return null;
+}
+
 /** Returns the user if the credentials are valid, otherwise null. */
 async function verifyCredentials(
   userName: string,
@@ -51,6 +118,8 @@ async function verifyCredentials(
   });
 
   if (!user) {
+    const provisioned = await provisionDirectoryUser(userName, password);
+    if (provisioned) return provisioned;
     await verifyDummyPassword(password);
     return null;
   }

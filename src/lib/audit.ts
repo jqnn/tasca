@@ -12,6 +12,7 @@ export const AUDIT_CATEGORIES = {
   auth: ["LOGIN_SUCCEEDED", "LOGIN_FAILED"],
   users: [
     "USER_CREATED",
+    "USER_PROVISIONED",
     "USER_DELETED",
     "USER_ROLE_CHANGED",
     "AUTH_METHOD_CREATED",
@@ -38,6 +39,7 @@ export const AUDIT_CATEGORIES = {
     "PROJECT_COMPLETED",
     "PROJECT_REOPENED",
   ],
+  system: ["SETTINGS_UPDATED", "DIRECTORY_SYNCED", "AUDIT_LOG_PRUNED"],
 } as const;
 
 export type AuditCategory = keyof typeof AUDIT_CATEGORIES;

@@ -4,8 +4,17 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  if (process.env.DEMO !== "true") return;
 
-  const { startDemoResetScheduler } = await import("~/server/demo/scheduler");
-  startDemoResetScheduler();
+  if (process.env.DEMO === "true") {
+    // demo data is replaced periodically; no directory sync or retention
+    const { startDemoResetScheduler } = await import("~/server/demo/scheduler");
+    startDemoResetScheduler();
+    return;
+  }
+
+  const [{ startMaintenanceScheduler }, { db }] = await Promise.all([
+    import("~/server/maintenance"),
+    import("~/server/db"),
+  ]);
+  startMaintenanceScheduler(db);
 }

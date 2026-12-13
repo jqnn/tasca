@@ -17,10 +17,8 @@ export function TeamList() {
   const [showCreating, setShowCreating] = React.useState(false);
   const router = useRouter();
 
-  const { data: role, status: roleStatus } = api.user.getRole.useQuery();
+  const { data: canCreate = false } = api.team.canCreate.useQuery();
   const { data: teams, status } = api.team.findAll.useQuery();
-
-  const canCreate = roleStatus === "success" && role !== "USER";
 
   // personal team first, then alphabetically
   const sorted = [...(teams ?? [])].sort(
