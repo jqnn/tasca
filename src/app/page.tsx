@@ -9,7 +9,7 @@ import { getDemoConfig } from "~/server/demo/config";
 export default async function LoginPage() {
   const session = await auth();
   if (session?.user?.id) {
-    redirect("/dashboard/teams");
+    redirect("/dashboard/home");
   }
 
   const t = await getTranslations("login");

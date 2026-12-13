@@ -11,6 +11,7 @@ import { teamMemberRouter } from "~/server/api/routers/team-members";
 import { teamProjectsRouter } from "~/server/api/routers/team-projects";
 import { adminRouter } from "~/server/api/routers/admin";
 import { settingsRouter } from "~/server/api/routers/settings";
+import { homeRouter } from "~/server/api/routers/home";
 
 /**
  * This is the primary router for your server.
@@ -30,6 +31,7 @@ export const appRouter = createTRPCRouter({
   teamProjects: teamProjectsRouter,
   admin: adminRouter,
   settings: settingsRouter,
+  home: homeRouter,
 });
 
 // export type definition of API

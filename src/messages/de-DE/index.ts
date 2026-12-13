@@ -8,6 +8,7 @@ import formsLocale from "./forms.json";
 import componentsLocale from "./components.json";
 import demoLocale from "./demo.json";
 import adminLocale from "./admin.json";
+import homeLocale from "./home.json";
 
 const messages = {
   common: commonLocale,
@@ -20,6 +21,7 @@ const messages = {
   components: componentsLocale,
   demo: demoLocale,
   admin: adminLocale,
+  home: homeLocale,
 };
 
 export default messages;

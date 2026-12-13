@@ -1,0 +1,76 @@
+{
+  "title": "Hallo, {name}",
+  "description": "Das Wichtigste aus all deinen Teams auf einen Blick – und alles, was du für die Arbeit mit tasca wissen musst.",
+  "figures": "Kennzahlen",
+  "stats": {
+    "myTasks": "Meine Aufgaben",
+    "myTasksHint": "{count, plural, =0 {Gerade nichts zu tun} one {in # Team} other {in # Teams}}",
+    "openProcesses": "Offene Prozesse",
+    "completed": "Abgeschlossen",
+    "openProjects": "Offene Projekte"
+  },
+  "invites": {
+    "title": "{count, plural, one {Du hast eine offene Einladung} other {Du hast # offene Einladungen}}",
+    "description": "Tritt einem Team bei, um seine Prozesse und Projekte zu sehen: {teams}",
+    "action": "Einladungen ansehen"
+  },
+  "myTasks": {
+    "title": "Meine Aufgaben",
+    "description": "Dir zugewiesene Projektaufgaben aus allen Teams",
+    "empty": "Dir sind gerade keine offenen Aufgaben zugewiesen."
+  },
+  "teams": {
+    "title": "Meine Teams",
+    "description": "Deine Rolle und die offene Arbeit je Team",
+    "empty": "Du bist noch in keinem Team. Sobald du eine Einladung annimmst, erscheint das Team hier.",
+    "processes": "{count, plural, =0 {keine offenen Prozesse} one {# offener Prozess} other {# offene Prozesse}}",
+    "projects": "{count, plural, =0 {keine offenen Projekte} one {# offenes Projekt} other {# offene Projekte}}",
+    "myTasks": "{count, plural, one {# Aufgabe für dich} other {# Aufgaben für dich}}"
+  },
+  "myProcesses": {
+    "title": "Von dir gestartet",
+    "description": "Offene Prozesse, die du gestartet hast",
+    "empty": "Du hast gerade keine offenen Prozesse gestartet."
+  },
+  "guide": {
+    "title": "So arbeitest du mit tasca",
+    "description": "Die wichtigsten Begriffe und Abläufe in Kürze.",
+    "teams": {
+      "title": "Teams",
+      "text": "Alle Arbeit gehört zu einem Team. Dein persönlicher Bereich ist ein Team nur für dich, anderen Teams trittst du über eine Einladung bei."
+    },
+    "templates": {
+      "title": "Vorlagen",
+      "text": "Eine Vorlage legt fest, welche Angaben und Aufgaben ein Prozess hat, und ob er am Ende unterschrieben wird. Besitzer und Administratoren eines Teams pflegen sie."
+    },
+    "processes": {
+      "title": "Prozesse",
+      "text": "Ein Prozess ist eine Checkliste aus einer Vorlage. Fülle die Angaben aus, hake die Aufgaben ab und schließe ihn ab, sobald alles erledigt ist."
+    },
+    "projects": {
+      "title": "Projekte",
+      "text": "Für einmalige Vorhaben: Lege Aufgaben an, weise sie Teammitgliedern zu und schließe das Projekt ab, wenn alle Aufgaben erledigt sind."
+    }
+  },
+  "permissions": {
+    "title": "Deine Rechte",
+    "role": "Deine Rolle in tasca",
+    "global": {
+      "user": "Du arbeitest in den Teams mit, in die du eingeladen wirst.",
+      "operator": "Du arbeitest in deinen Teams mit und kannst eigene Teams anlegen.",
+      "administrator": "Du kannst Teams anlegen und verwaltest zusätzlich Benutzer, Anmeldemethoden und die Systemübersicht."
+    },
+    "teamRoles": "Rollen im Team",
+    "team": {
+      "member": "Startet und bearbeitet Prozesse und Projekte.",
+      "administrator": "Pflegt zusätzlich die Vorlagen des Teams.",
+      "owner": "Verwaltet zusätzlich Mitglieder und Einladungen und kann das Team löschen."
+    }
+  },
+  "tips": {
+    "title": "Gut zu wissen",
+    "autosave": "Angaben in Prozessen werden automatisch gespeichert.",
+    "stale": "Prozesse, die länger als {days} Tage offen sind, werden als festhängend markiert.",
+    "theme": "Hell- und Dunkelmodus sowie Abmelden findest du im Benutzermenü unten links."
+  }
+}

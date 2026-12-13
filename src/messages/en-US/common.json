@@ -43,10 +43,11 @@
     }
   },
   "sidebar": {
+    "home": "Overview",
     "teams": "Teams",
     "invites": "Invitations",
     "admin": "Administration",
-    "overview": "Overview",
+    "overview": "System overview",
     "users": "Users",
     "authMethods": "Authentication methods",
     "settings": "Settings",

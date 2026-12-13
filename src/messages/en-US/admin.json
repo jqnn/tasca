@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "Overview",
+    "title": "System overview",
     "description": "Usage, teams and recent activity across this tasca instance."
   },
   "kpi": {
