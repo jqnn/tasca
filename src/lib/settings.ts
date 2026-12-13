@@ -8,6 +8,31 @@ import { Role } from "@prisma/client";
 export const DIRECTORY_SYNC_INTERVAL_MIN_HOURS = 1;
 export const DIRECTORY_SYNC_INTERVAL_MAX_HOURS = 168;
 export const AUDIT_RETENTION_MAX_DAYS = 3650;
+export const RATE_LIMIT_MAX_PER_MINUTE = 100_000;
+/**
+ * Lowest website limit besides 0 (off): a lower value would keep the
+ * administrators themselves from using the website, including this setting.
+ */
+export const WEB_RATE_LIMIT_MIN_PER_MINUTE = 60;
+
+/** Requests per minute; 0 disables the limit, else at least `min`. */
+function rateLimitSchema(min: number) {
+  return z
+    .number()
+    .int()
+    .min(0)
+    .max(RATE_LIMIT_MAX_PER_MINUTE)
+    .superRefine((value, ctx) => {
+      if (value !== 0 && value < min) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.too_small,
+          minimum: min,
+          inclusive: true,
+          type: "number",
+        });
+      }
+    });
+}
 
 export const settingsSchema = z.object({
   /** Create a personal team ("personal area") for every new user. */
@@ -29,6 +54,10 @@ export const settingsSchema = z.object({
   directorySyncImportUsers: z.boolean(),
   /** Delete audit log entries older than this; 0 keeps them forever. */
   auditRetentionDays: z.number().int().min(0).max(AUDIT_RETENTION_MAX_DAYS),
+  /** Requests per minute per signed-in user (else per IP) on the website. */
+  webRateLimitPerMinute: rateLimitSchema(WEB_RATE_LIMIT_MIN_PER_MINUTE),
+  /** Requests per minute per API key on the REST API. */
+  apiRateLimitPerMinute: rateLimitSchema(1),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -38,7 +67,10 @@ export const SETTING_KEYS = Object.keys(
   settingsSchema.shape,
 ) as readonly SettingKey[];
 
-/** Values used until an administrator changes them (= previous behaviour). */
+/**
+ * Values used until an administrator changes them (= previous behaviour,
+ * except for the rate limits, which are new and on by default).
+ */
 export const DEFAULT_SETTINGS: Settings = {
   personalTeamOnCreate: true,
   defaultRole: Role.USER,
@@ -48,7 +80,15 @@ export const DEFAULT_SETTINGS: Settings = {
   directorySyncIntervalHours: 24,
   directorySyncImportUsers: false,
   auditRetentionDays: 0,
+  webRateLimitPerMinute: 300,
+  apiRateLimitPerMinute: 120,
 };
+
+/** Settings an administrator cannot change in demo mode. */
+export const DEMO_LOCKED_SETTING_KEYS: readonly SettingKey[] = [
+  "webRateLimitPerMinute",
+  "apiRateLimitPerMinute",
+];
 
 const ROLE_RANK: Record<Role, number> = {
   USER: 0,

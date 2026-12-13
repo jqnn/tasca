@@ -8,6 +8,8 @@ Read and change teams, projects, project tasks and processes of tasca from scrip
 
 **Authentication.** Create an API key in tasca under *API keys* (user menu) and send it with every request, either as `Authorization: Bearer <key>` or as `X-API-Key: <key>`. A key acts as the user who created it, with that user's current role and team memberships: it can see and change exactly what the user can in the web interface. Keys can be revoked at any time and stop working when the user is deleted.
 
+**Rate limit.** Each API key may send a limited number of requests per minute, set by an administrator. Short bursts up to the limit are fine; the limit then refills continuously over the minute. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds until the full limit is available again). Above the limit, requests fail with `429 TOO_MANY_REQUESTS`; wait the number of seconds in `Retry-After` before sending the next one.
+
 **Requests.** Request bodies are JSON (`Content-Type: application/json`). Unknown fields are rejected, so typos do not go unnoticed. Ids are positive integers, timestamps are ISO 8601 in UTC and calendar days (`dueDate`) are `YYYY-MM-DD`.
 
 **Responses.** Successful responses wrap the result in `data` (lists, too). `DELETE` returns `204 No Content`. Errors return `{ "error": { "code", "message", "issues"? } }` with a matching HTTP status.
@@ -97,6 +99,7 @@ Errors use the HTTP status codes below and always have the same body. Validation
 | 405 | `METHOD_NOT_ALLOWED` | The endpoint exists but not with this method; see the `Allow` header. |
 | 409 | `CONFLICT` | The resource's state does not allow the change, e.g. the project is completed or not all tasks are done yet. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | A body was sent without `Content-Type: application/json`. |
+| 429 | `TOO_MANY_REQUESTS` | The API key sent more requests than the rate limit allows; see the `Retry-After` header. |
 
 ```json
 {
@@ -123,7 +126,7 @@ The user the API key belongs to.
 
 Returns the user the API key belongs to. Handy to check that a key works.
 
-**Response** `200 OK` — [`Me`](#me). The user. Possible errors: 401.
+**Response** `200 OK` — [`Me`](#me). The user. Possible errors: 401, 429.
 
 **Example**
 
@@ -153,7 +156,7 @@ Teams the user is a member of. Every other resource belongs to exactly one team.
 
 All teams you are a member of, including your personal area.
 
-**Response** `200 OK` — list of [`Team`](#team). The teams. Possible errors: 401.
+**Response** `200 OK` — list of [`Team`](#team). The teams. Possible errors: 401, 429.
 
 **Example**
 
@@ -188,7 +191,7 @@ curl "https://tasca.example.com/api/v1/teams" \
 | --- | --- | --- | --- | --- |
 | `teamId` | path | `integer` | yes | Id of the team. |
 
-**Response** `200 OK` — [`Team`](#team). The team. Possible errors: 401, 403, 404.
+**Response** `200 OK` — [`Team`](#team). The team. Possible errors: 401, 403, 404, 429.
 
 **Example**
 
@@ -223,7 +226,7 @@ Use the user ids as `assigneeId` when creating or updating project tasks.
 | --- | --- | --- | --- | --- |
 | `teamId` | path | `integer` | yes | Id of the team. |
 
-**Response** `200 OK` — list of [`TeamMember`](#teammember). The members. Possible errors: 401, 403, 404.
+**Response** `200 OK` — list of [`TeamMember`](#teammember). The members. Possible errors: 401, 403, 404, 429.
 
 **Example**
 
@@ -265,7 +268,7 @@ By default only open projects, ordered by id.
 | `teamId` | path | `integer` | yes | Id of the team. |
 | `includeCompleted` | query | `boolean` | no | Also return completed projects. — default: false |
 
-**Response** `200 OK` — list of [`Project`](#project). The projects. Possible errors: 400, 401, 403, 404.
+**Response** `200 OK` — list of [`Project`](#project). The projects. Possible errors: 400, 401, 403, 404, 429.
 
 **Example**
 
@@ -312,7 +315,7 @@ The project starts with the default statuses "Open", "In progress" and "Done" (n
 | `name` | `string` | yes | 1–100 characters |
 | `description` | `string \| null` | no | max. 2000 characters |
 
-**Response** `201 Created` — [`ProjectDetail`](#projectdetail). The created project. Possible errors: 400, 401, 403, 404.
+**Response** `201 Created` — [`ProjectDetail`](#projectdetail). The created project. Possible errors: 400, 401, 403, 404, 429.
 
 **Example**
 
@@ -378,7 +381,7 @@ Includes the project's statuses.
 | --- | --- | --- | --- | --- |
 | `projectId` | path | `integer` | yes | Id of the project. |
 
-**Response** `200 OK` — [`ProjectDetail`](#projectdetail). The project. Possible errors: 401, 403, 404.
+**Response** `200 OK` — [`ProjectDetail`](#projectdetail). The project. Possible errors: 401, 403, 404, 429.
 
 **Example**
 
@@ -445,7 +448,7 @@ A project can only be completed when all of its tasks are completed (409 otherwi
 | --- | --- | --- | --- |
 | `status` | `"OPEN" \| "COMPLETED"` | yes |  |
 
-**Response** `200 OK` — [`ProjectDetail`](#projectdetail). The updated project. Possible errors: 400, 401, 403, 404, 409.
+**Response** `200 OK` — [`ProjectDetail`](#projectdetail). The updated project. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -517,7 +520,7 @@ Ordered by id. The filters can be combined.
 | `statusId` | query | `integer` | no | Only tasks in this status. |
 | `assigneeId` | query | `integer \| "none"` | no | Only tasks of this user, or `none` for unassigned tasks. |
 
-**Response** `200 OK` — list of [`Task`](#task). The tasks. Possible errors: 400, 401, 403, 404.
+**Response** `200 OK` — list of [`Task`](#task). The tasks. Possible errors: 400, 401, 403, 404, 429.
 
 **Example**
 
@@ -577,7 +580,7 @@ Only `title` is required. Without `statusId` the task starts in the project's fi
 | `assigneeId` | `integer \| null` | no | A member of the project's team. |
 | `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD. |
 
-**Response** `201 Created` — [`Task`](#task). The created task. Possible errors: 400, 401, 403, 404, 409.
+**Response** `201 Created` — [`Task`](#task). The created task. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -630,7 +633,7 @@ curl -X POST "https://tasca.example.com/api/v1/projects/12/tasks" \
 | --- | --- | --- | --- | --- |
 | `taskId` | path | `integer` | yes | Id of the task. |
 
-**Response** `200 OK` — [`Task`](#task). The task. Possible errors: 401, 403, 404.
+**Response** `200 OK` — [`Task`](#task). The task. Possible errors: 401, 403, 404, 429.
 
 **Example**
 
@@ -690,7 +693,7 @@ Only the given fields change. `null` clears description, assignee or due date.
 | `assigneeId` | `integer \| null` | no |  |
 | `dueDate` | `string (date) \| null` | no |  |
 
-**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 400, 401, 403, 404, 409.
+**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -739,7 +742,7 @@ Moves the task to the project's first done status, like ticking it off in the we
 | --- | --- | --- | --- | --- |
 | `taskId` | path | `integer` | yes | Id of the task. |
 
-**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 401, 403, 404, 409.
+**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -787,7 +790,7 @@ Moves the task back to the project's first open status. No request body.
 | --- | --- | --- | --- | --- |
 | `taskId` | path | `integer` | yes | Id of the task. |
 
-**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 401, 403, 404, 409.
+**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -833,7 +836,7 @@ curl -X POST "https://tasca.example.com/api/v1/tasks/140/reopen" \
 | --- | --- | --- | --- | --- |
 | `taskId` | path | `integer` | yes | Id of the task. |
 
-**Response** `204 No Content` — no content. The task was deleted. Possible errors: 401, 403, 404, 409.
+**Response** `204 No Content` — no content. The task was deleted. Possible errors: 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -858,7 +861,7 @@ Ordered as on the board.
 | --- | --- | --- | --- | --- |
 | `projectId` | path | `integer` | yes | Id of the project. |
 
-**Response** `200 OK` — list of [`Status`](#status). The statuses. Possible errors: 401, 403, 404.
+**Response** `200 OK` — list of [`Status`](#status). The statuses. Possible errors: 401, 403, 404, 429.
 
 **Example**
 
@@ -915,7 +918,7 @@ The status is added at the end of the board.
 | `color` | `"gray" \| "blue" \| "violet" \| "amber" \| "orange" \| "red" \| "green" \| "teal"` | yes |  |
 | `done` | `boolean` | yes |  |
 
-**Response** `201 Created` — [`Status`](#status). The created status. Possible errors: 400, 401, 403, 404, 409.
+**Response** `201 Created` — [`Status`](#status). The created status. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -962,7 +965,7 @@ Changes only the given fields. Turning the last open or the last done status int
 | `color` | `"gray" \| "blue" \| "violet" \| "amber" \| "orange" \| "red" \| "green" \| "teal"` | no |  |
 | `done` | `boolean` | no | Changing it also changes `completed` of the status' tasks. |
 
-**Response** `200 OK` — [`Status`](#status). The updated status. Possible errors: 400, 401, 403, 404, 409.
+**Response** `200 OK` — [`Status`](#status). The updated status. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -999,7 +1002,7 @@ Its tasks move to the first remaining status of the same kind (open or done). Th
 | --- | --- | --- | --- | --- |
 | `statusId` | path | `integer` | yes | Id of the status. |
 
-**Response** `204 No Content` — no content. The status was deleted. Possible errors: 401, 403, 404, 409.
+**Response** `204 No Content` — no content. The status was deleted. Possible errors: 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -1024,7 +1027,7 @@ Templates a process can be started from, ordered by id.
 | --- | --- | --- | --- | --- |
 | `teamId` | path | `integer` | yes | Id of the team. |
 
-**Response** `200 OK` — list of [`Template`](#template). The templates. Possible errors: 401, 403, 404.
+**Response** `200 OK` — list of [`Template`](#template). The templates. Possible errors: 401, 403, 404, 429.
 
 **Example**
 
@@ -1068,7 +1071,7 @@ Ordered by id and paginated: pass the returned `nextCursor` as `cursor` to get t
 | `limit` | query | `integer` | no | Page size. — 1–100, default: 50 |
 | `cursor` | query | `integer` | no | `nextCursor` of the previous page. |
 
-**Response** `200 OK` — page of [`Process`](#process) with `nextCursor`. A page of processes. Possible errors: 400, 401, 403, 404.
+**Response** `200 OK` — page of [`Process`](#process) with `nextCursor`. A page of processes. Possible errors: 400, 401, 403, 404, 429.
 
 **Example**
 
@@ -1123,7 +1126,7 @@ Creates a process from a template of the team, with all of its tasks open and it
 | --- | --- | --- | --- |
 | `templateId` | `integer` | yes | A template of the same team. |
 
-**Response** `201 Created` — [`ProcessDetail`](#processdetail). The created process. Possible errors: 400, 401, 403, 404.
+**Response** `201 Created` — [`ProcessDetail`](#processdetail). The created process. Possible errors: 400, 401, 403, 404, 429.
 
 **Example**
 
@@ -1207,7 +1210,7 @@ Includes its tasks and fields in template order.
 | --- | --- | --- | --- | --- |
 | `processId` | path | `integer` | yes | Id of the process. |
 
-**Response** `200 OK` — [`ProcessDetail`](#processdetail). The process. Possible errors: 401, 403, 404.
+**Response** `200 OK` — [`ProcessDetail`](#processdetail). The process. Possible errors: 401, 403, 404, 429.
 
 **Example**
 
@@ -1293,7 +1296,7 @@ A process can only be completed when all tasks are completed and all fields are 
 | --- | --- | --- | --- |
 | `status` | `"OPEN" \| "COMPLETED"` | yes |  |
 
-**Response** `200 OK` — [`ProcessDetail`](#processdetail). The updated process. Possible errors: 400, 401, 403, 404, 409.
+**Response** `200 OK` — [`ProcessDetail`](#processdetail). The updated process. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -1382,7 +1385,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
 | --- | --- | --- | --- |
 | `completed` | `boolean` | yes |  |
 
-**Response** `200 OK` — [`ProcessTask`](#processtask). The updated task. Possible errors: 400, 401, 403, 404, 409.
+**Response** `200 OK` — [`ProcessTask`](#processtask). The updated task. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -1427,7 +1430,7 @@ The value is stored as text, also for number fields.
 | --- | --- | --- | --- |
 | `value` | `string` | yes | max. 10000 characters |
 
-**Response** `200 OK` — [`ProcessField`](#processfield). The updated field. Possible errors: 400, 401, 403, 404, 409.
+**Response** `200 OK` — [`ProcessField`](#processfield). The updated field. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 

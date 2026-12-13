@@ -7,6 +7,14 @@ import {
   type ApiKeyPrincipal,
 } from "~/server/api-keys";
 import { INT_MAX } from "~/lib/validators";
+import { getClientIp } from "~/server/auth/rate-limit";
+import {
+  consumeRateLimit,
+  ipClient,
+  peekRateLimit,
+  rateLimitHeaders,
+  type RateLimitResult,
+} from "~/server/rate-limit";
 import { apiError, type ApiError, toApiError } from "./errors";
 import { localizedApi, toApiLocale } from "./localize";
 import { buildOpenApiDocument } from "./openapi";
@@ -41,6 +49,10 @@ function errorResponse(error: ApiError, headers?: HeadersInit) {
     },
     headers,
   );
+}
+
+function rateLimitedResponse(result: RateLimitResult) {
+  return errorResponse(apiError("TOO_MANY_REQUESTS"), rateLimitHeaders(result));
 }
 
 const ID_SEGMENT = /^[1-9]\d{0,9}$/;
@@ -127,6 +139,8 @@ export async function handleApiRequest(
   { db }: HandleApiRequestOptions,
 ): Promise<Response> {
   const method = request.method.toUpperCase();
+  // `RateLimit-*` headers, sent with every response once the key is known
+  let limitHeaders: Record<string, string> = {};
 
   try {
     if (segments.length === 1 && segments[0] === "openapi.json") {
@@ -162,13 +176,29 @@ export async function handleApiRequest(
         "WWW-Authenticate": 'Bearer realm="tasca"',
       });
     }
+
+    // Invalid keys count against the client's IP address, so guessing keys
+    // is limited too, and a client over that limit does not reach the database.
+    const ip = ipClient(getClientIp(request));
+    const ipLimit = await peekRateLimit(db, "api", ip);
+    if (!ipLimit.allowed) return rateLimitedResponse(ipLimit);
+
     const principal = await authenticateApiKey(db, key);
     if (!principal) {
+      await consumeRateLimit(db, "api", ip);
       return errorResponse(
         apiError("UNAUTHORIZED", "The API key is invalid or has expired."),
         { "WWW-Authenticate": 'Bearer realm="tasca", error="invalid_token"' },
       );
     }
+
+    const rateLimit = await consumeRateLimit(
+      db,
+      "api",
+      `key:${principal.apiKeyId}`,
+    );
+    if (!rateLimit.allowed) return rateLimitedResponse(rateLimit);
+    limitHeaders = rateLimitHeaders(rateLimit);
 
     const body =
       method === "GET" || method === "DELETE"
@@ -189,9 +219,9 @@ export async function handleApiRequest(
       query: new URL(request.url).searchParams,
       body,
     });
-    return json(result.status, result.body);
+    return json(result.status, result.body, limitHeaders);
   } catch (error) {
-    return errorResponse(toApiError(error));
+    return errorResponse(toApiError(error), limitHeaders);
   }
 }
 

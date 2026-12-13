@@ -154,6 +154,7 @@ export function NumberSetting({
   min,
   max,
   dimmed,
+  disabled,
 }: {
   control: SettingsControl;
   name: KeysOfType<number>;
@@ -164,6 +165,7 @@ export function NumberSetting({
   min: number;
   max: number;
   dimmed?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <FormField
@@ -184,6 +186,7 @@ export function NumberSetting({
                   min={min}
                   max={max}
                   step={1}
+                  disabled={disabled}
                   className="w-28 tabular-nums"
                   value={
                     value === undefined || Number.isNaN(value) ? "" : value

@@ -128,7 +128,7 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "description": "Instanzweite Einstellungen für Benutzer, Teams, Verzeichnis-Synchronisation und das Audit-Log.",
+    "description": "Instanzweite Einstellungen für Benutzer, Teams, Verzeichnis-Synchronisation, das Audit-Log und die Anfragebegrenzung.",
     "save": "Änderungen speichern",
     "discard": "Verwerfen",
     "saved": "Einstellungen gespeichert",
@@ -190,6 +190,16 @@
       "lastPrune": "Letzte Bereinigung {time}, {count, plural, =0 {nichts gelöscht} one {# Eintrag gelöscht} other {# Einträge gelöscht}}.",
       "pruneNow": "Jetzt bereinigen",
       "pruned": "{count, plural, =0 {Keine Einträge alt genug} one {# Eintrag gelöscht} other {# Einträge gelöscht}}"
+    },
+    "rateLimit": {
+      "title": "Anfragebegrenzung",
+      "description": "Schützt tasca vor Überlastung, wenn ein Client in kurzer Zeit zu viele Anfragen sendet.",
+      "web": "Website",
+      "webHint": "Anfragen pro Minute für jeden angemeldeten Benutzer; Anmeldeversuche und nicht angemeldete Besucher zählen pro IP-Adresse. Kurze Spitzen bis zum Limit sind erlaubt. 0 schaltet die Begrenzung ab, sonst mindestens {min}.",
+      "api": "REST-API",
+      "apiHint": "Anfragen pro Minute für jeden API-Schlüssel. Anfragen über dem Limit schlagen mit 429 Too Many Requests fehl. 0 schaltet die Begrenzung ab.",
+      "perMinute": "pro Minute",
+      "perInstance": "Anfragen werden auf jeder Serverinstanz im Speicher gezählt; nach einem Neustart beginnt die Zählung von vorn."
     }
   }
 }

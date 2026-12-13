@@ -15,7 +15,9 @@ import {
   AUDIT_RETENTION_MAX_DAYS,
   DIRECTORY_SYNC_INTERVAL_MAX_HOURS,
   DIRECTORY_SYNC_INTERVAL_MIN_HOURS,
+  RATE_LIMIT_MAX_PER_MINUTE,
   settingsSchema,
+  WEB_RATE_LIMIT_MIN_PER_MINUTE,
   type Settings,
 } from "~/lib/settings";
 import { beautifyRole, showErrorToast, showToast } from "~/lib/utils";
@@ -28,7 +30,12 @@ import {
 import { DirectorySyncStatus } from "~/app/dashboard/(admin)/settings/directory-sync-status";
 import { AuditRetentionStatus } from "~/app/dashboard/(admin)/settings/audit-retention-status";
 
-export function SettingsForm() {
+export function SettingsForm({
+  demo = false,
+}: {
+  /** Rate limits cannot be changed on demo instances. */
+  demo?: boolean;
+}) {
   const { data } = api.settings.get.useQuery();
 
   if (!data) {
@@ -40,10 +47,16 @@ export function SettingsForm() {
       </div>
     );
   }
-  return <LoadedSettingsForm settings={data} />;
+  return <LoadedSettingsForm settings={data} demo={demo} />;
 }
 
-function LoadedSettingsForm({ settings }: { settings: Settings }) {
+function LoadedSettingsForm({
+  settings,
+  demo,
+}: {
+  settings: Settings;
+  demo: boolean;
+}) {
   const t = useTranslations();
   const utils = api.useUtils();
   const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
@@ -195,6 +208,41 @@ function LoadedSettingsForm({ settings }: { settings: Settings }) {
             retentionDays={settings.auditRetentionDays}
             dirty={isDirty}
           />
+        </Section>
+
+        <Section
+          title={t("admin.settings.rateLimit.title")}
+          description={t("admin.settings.rateLimit.description")}
+        >
+          <Panel className="divide-y">
+            <NumberSetting
+              control={control}
+              name="webRateLimitPerMinute"
+              label={t("admin.settings.rateLimit.web")}
+              description={t("admin.settings.rateLimit.webHint", {
+                min: WEB_RATE_LIMIT_MIN_PER_MINUTE,
+              })}
+              unit={t("admin.settings.rateLimit.perMinute")}
+              min={0}
+              max={RATE_LIMIT_MAX_PER_MINUTE}
+              disabled={demo}
+            />
+            <NumberSetting
+              control={control}
+              name="apiRateLimitPerMinute"
+              label={t("admin.settings.rateLimit.api")}
+              description={t("admin.settings.rateLimit.apiHint")}
+              unit={t("admin.settings.rateLimit.perMinute")}
+              min={0}
+              max={RATE_LIMIT_MAX_PER_MINUTE}
+              disabled={demo}
+            />
+          </Panel>
+          <p className="text-muted-foreground px-1 text-sm">
+            {demo
+              ? t("demo.rateLimits")
+              : t("admin.settings.rateLimit.perInstance")}
+          </p>
         </Section>
 
         <div

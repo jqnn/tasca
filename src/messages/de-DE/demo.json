@@ -19,5 +19,6 @@
     "switchAccount": "Konto wechseln"
   },
   "authMethods": "Verzeichnisanbindungen (Active Directory, LDAP) können in der Demo nicht angelegt werden.",
-  "restricted": "Diese Aktion ist in der Demo deaktiviert."
+  "restricted": "Diese Aktion ist in der Demo deaktiviert.",
+  "rateLimits": "Die Anfragebegrenzung kann in der Demo nicht geändert werden."
 }

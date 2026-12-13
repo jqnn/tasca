@@ -497,6 +497,7 @@ const schemas: Record<string, JsonSchema> = {
               "METHOD_NOT_ALLOWED",
               "CONFLICT",
               "UNSUPPORTED_MEDIA_TYPE",
+              "TOO_MANY_REQUESTS",
               "INTERNAL_SERVER_ERROR",
             ],
           },
@@ -1215,6 +1216,8 @@ export const API_INTRO = {
     "",
     "**Authentication.** Create an API key in tasca under *API keys* (user menu) and send it with every request, either as `Authorization: Bearer <key>` or as `X-API-Key: <key>`. A key acts as the user who created it, with that user's current role and team memberships: it can see and change exactly what the user can in the web interface. Keys can be revoked at any time and stop working when the user is deleted.",
     "",
+    "**Rate limit.** Each API key may send a limited number of requests per minute, set by an administrator. Short bursts up to the limit are fine; the limit then refills continuously over the minute. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds until the full limit is available again). Above the limit, requests fail with `429 TOO_MANY_REQUESTS`; wait the number of seconds in `Retry-After` before sending the next one.",
+    "",
     "**Requests.** Request bodies are JSON (`Content-Type: application/json`). Unknown fields are rejected, so typos do not go unnoticed. Ids are positive integers, timestamps are ISO 8601 in UTC and calendar days (`dueDate`) are `YYYY-MM-DD`.",
     "",
     '**Responses.** Successful responses wrap the result in `data` (lists, too). `DELETE` returns `204 No Content`. Errors return `{ "error": { "code", "message", "issues"? } }` with a matching HTTP status.',
@@ -1271,12 +1274,23 @@ export const API_ERROR_DOCS: {
     code: "UNSUPPORTED_MEDIA_TYPE",
     description: "A body was sent without `Content-Type: application/json`.",
   },
+  {
+    status: 429,
+    code: "TOO_MANY_REQUESTS",
+    description:
+      "The API key sent more requests than the rate limit allows; see the `Retry-After` header.",
+  },
 ];
 
 // ---------------------------------------------------------------------------
 // OpenAPI document
 
-export type ApiErrorResponseStatus = ApiErrorStatus | 401;
+/** Every endpoint can also return these. */
+export const API_COMMON_ERROR_STATUSES = [401, 429] as const;
+
+export type ApiErrorResponseStatus =
+  | ApiErrorStatus
+  | (typeof API_COMMON_ERROR_STATUSES)[number];
 
 export const API_ERROR_RESPONSES: Record<ApiErrorResponseStatus, string> = {
   400: "Invalid request (VALIDATION_ERROR, INVALID_JSON or BAD_REQUEST).",
@@ -1284,6 +1298,7 @@ export const API_ERROR_RESPONSES: Record<ApiErrorResponseStatus, string> = {
   403: "Not allowed for your team role.",
   404: "The resource does not exist.",
   409: "The state of the resource does not allow the change.",
+  429: "Rate limit exceeded; see the Retry-After header.",
 };
 
 function responseSchema(response: ApiResponse): JsonSchema | undefined {
@@ -1312,7 +1327,7 @@ export function buildOpenApiDocument(serverUrl: string, api: LocalizedApi) {
   const tagNames = new Map(api.tags.map((tag) => [tag.key, tag.name]));
 
   for (const endpoint of api.endpoints) {
-    const errors = [401, ...endpoint.errors].sort(
+    const errors = [...API_COMMON_ERROR_STATUSES, ...endpoint.errors].sort(
       (a, b) => a - b,
     ) as ApiErrorResponseStatus[];
     const responses: Record<string, unknown> = {

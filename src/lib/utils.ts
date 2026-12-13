@@ -9,6 +9,7 @@ import type {
   TeamRole,
 } from "@prisma/client";
 import type { MessageKey, Translator as TranslationFunction } from "~/lib/i18n";
+import { wasRecentlyRateLimited } from "~/lib/rate-limit";
 import {
   isInstanceComplete,
   isProjectComplete,
@@ -42,6 +43,8 @@ export function showToast(title: string, description: string | null = null) {
 }
 
 export function showErrorToast(t: TranslationFunction, message?: MessageKey) {
+  // the rate limit shows its own toast (see `TRPCReactProvider`)
+  if (!message && wasRecentlyRateLimited()) return;
   showToast(
     t("errors.unexpected.title"),
     message ? t(message) : t("errors.unexpected.message"),

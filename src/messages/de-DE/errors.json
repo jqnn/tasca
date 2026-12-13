@@ -8,5 +8,9 @@
     "title": "Unerwarteter Fehler",
     "message": "Bitte versuche es später erneut oder kontaktiere einen Administrator.",
     "retry": "Erneut versuchen"
+  },
+  "rateLimited": {
+    "title": "Zu viele Anfragen",
+    "message": "Bitte warte einen Moment und versuche es dann erneut."
   }
 }

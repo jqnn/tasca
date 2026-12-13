@@ -15,6 +15,7 @@ export const API_ERROR_STATUS = {
   METHOD_NOT_ALLOWED: 405,
   CONFLICT: 409,
   UNSUPPORTED_MEDIA_TYPE: 415,
+  TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
 } as const;
 
@@ -47,6 +48,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   METHOD_NOT_ALLOWED: "This method is not allowed on this resource.",
   CONFLICT: "The request conflicts with the current state of the resource.",
   UNSUPPORTED_MEDIA_TYPE: "The request body must be application/json.",
+  TOO_MANY_REQUESTS:
+    "Too many requests. Retry after the number of seconds in the Retry-After header.",
   INTERNAL_SERVER_ERROR: "An unexpected error occurred.",
 };
 

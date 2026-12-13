@@ -19,5 +19,6 @@
     "switchAccount": "Switch account"
   },
   "authMethods": "Directory connections (Active Directory, LDAP) cannot be added in the demo.",
-  "restricted": "This action is disabled in the demo."
+  "restricted": "This action is disabled in the demo.",
+  "rateLimits": "Rate limits cannot be changed in the demo."
 }

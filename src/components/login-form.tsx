@@ -50,7 +50,7 @@ export function LoginForm({
       const result = await authClient.signIn.credentials(credentials);
 
       if (result.error) {
-        setError(t("error"));
+        setError(result.error.status === 429 ? t("rateLimited") : t("error"));
         return;
       }
 

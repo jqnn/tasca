@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, createTRPCRouter } from "~/server/api/trpc";
-import { settingsSchema } from "~/lib/settings";
+import { DEMO_LOCKED_SETTING_KEYS, settingsSchema } from "~/lib/settings";
 import { actorOf, audit } from "~/server/audit";
 import {
   getLastAuditPrune,
@@ -13,6 +13,9 @@ import {
   runDirectorySync,
 } from "~/server/directory-sync";
 import { pruneAuditLog } from "~/server/maintenance";
+import { isDemoMode } from "~/server/demo/config";
+import { demoRestrictedError } from "~/server/demo/guard";
+import { invalidateRateLimits } from "~/server/rate-limit";
 
 export const settingsRouter = createTRPCRouter({
   get: adminProcedure.query(({ ctx }) => getSettings(ctx.db)),
@@ -20,8 +23,19 @@ export const settingsRouter = createTRPCRouter({
   update: adminProcedure
     .input(settingsSchema)
     .mutation(async ({ ctx, input }) => {
+      if (isDemoMode()) {
+        // the rate limits protect the public demo from its own visitors
+        const current = await getSettings(ctx.db);
+        if (
+          DEMO_LOCKED_SETTING_KEYS.some((key) => current[key] !== input[key])
+        ) {
+          throw demoRestrictedError();
+        }
+      }
+
       const { settings, changed } = await updateSettings(ctx.db, input);
       if (changed.length > 0) {
+        invalidateRateLimits();
         await audit(ctx.db, {
           action: "SETTINGS_UPDATED",
           actor: actorOf(ctx),

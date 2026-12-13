@@ -6,6 +6,7 @@ import { handleApiRequest, matchRoutes } from "./handler";
 import { routes } from "./routes";
 import { API_LOCALES, localizedApi } from "./localize";
 import { API_ENDPOINTS, buildOpenApiDocument } from "./openapi";
+import { resetRateLimits } from "~/server/rate-limit";
 
 const BASE = "http://tasca.test/api/v1";
 const { key } = generateApiKey();
@@ -91,7 +92,9 @@ const taskRow = {
 };
 
 beforeEach(() => {
+  resetRateLimits();
   db = createMockDb();
+  db.setting.findMany.mockResolvedValue([]);
   db.apiKey.findUnique.mockResolvedValue({
     id: 1,
     expiresAt: null,
@@ -103,6 +106,60 @@ beforeEach(() => {
 });
 
 describe("REST API", () => {
+  describe("rate limit", () => {
+    function limitTo(perMinute: number) {
+      db.setting.findMany.mockResolvedValue([
+        { key: "apiRateLimitPerMinute", value: perMinute },
+      ] as never);
+    }
+
+    it("limits the requests of an API key", async () => {
+      limitTo(2);
+      const first = await request("GET", "/me");
+      expect(first.status).toBe(200);
+      expect(first.headers.get("ratelimit-limit")).toBe("2");
+      expect(first.headers.get("ratelimit-remaining")).toBe("1");
+      expect((await request("GET", "/me")).status).toBe(200);
+
+      const rejected = await request("GET", "/me");
+      expect(rejected.status).toBe(429);
+      expect(rejected.headers.get("retry-after")).toBe("30");
+      expect((await json(rejected)).error?.code).toBe("TOO_MANY_REQUESTS");
+
+      // another key has its own limit
+      db.apiKey.findUnique.mockResolvedValue({
+        id: 2,
+        expiresAt: null,
+        lastUsedAt: new Date(),
+        user,
+      } as never);
+      expect((await request("GET", "/me")).status).toBe(200);
+    });
+
+    it("limits invalid keys per IP before looking them up", async () => {
+      limitTo(2);
+      db.apiKey.findUnique.mockResolvedValue(null);
+      const headers = { "x-forwarded-for": "203.0.113.7" };
+      expect((await request("GET", "/me", { headers })).status).toBe(401);
+      expect((await request("GET", "/me", { headers })).status).toBe(401);
+      expect((await request("GET", "/me", { headers })).status).toBe(429);
+      expect(db.apiKey.findUnique.mock.calls).toHaveLength(2);
+      const other = { "x-forwarded-for": "203.0.113.8" };
+      expect((await request("GET", "/me", { headers: other })).status).toBe(
+        401,
+      );
+    });
+
+    it("sends no headers when turned off", async () => {
+      limitTo(0);
+      for (let i = 0; i < 5; i++) {
+        const response = await request("GET", "/me");
+        expect(response.status).toBe(200);
+        expect(response.headers.has("ratelimit-limit")).toBe(false);
+      }
+    });
+  });
+
   describe("authentication", () => {
     it("requires an API key", async () => {
       const response = await request("GET", "/me", { auth: false });

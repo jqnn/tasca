@@ -3,6 +3,7 @@ import {
   QueryClient,
 } from "@tanstack/react-query";
 import SuperJSON from "superjson";
+import { isRateLimitedError } from "~/lib/rate-limit";
 
 export const createQueryClient = () =>
   new QueryClient({
@@ -14,6 +15,12 @@ export const createQueryClient = () =>
         // data can stay fresh a little longer.
         staleTime: 30 * 1000,
         refetchOnWindowFocus: false,
+        // as by default (3 retries in the browser, none on the server), but
+        // retrying right away does not help against the rate limit
+        retry: (failureCount, error) =>
+          typeof window !== "undefined" &&
+          failureCount < 3 &&
+          !isRateLimitedError(error),
       },
       dehydrate: {
         serializeData: SuperJSON.serialize,

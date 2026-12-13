@@ -7,6 +7,7 @@ import {
 } from "~/components/ui/site-header";
 import { api, HydrateClient } from "~/trpc/server";
 import { SettingsForm } from "~/app/dashboard/(admin)/settings/settings-form";
+import { isDemoMode } from "~/server/demo/config";
 
 // Access is restricted to ADMINISTRATORs by the (admin) layout.
 export default async function SettingsPage() {
@@ -27,7 +28,7 @@ export default async function SettingsPage() {
           description={t("admin.settings.description")}
         />
         <HydrateClient>
-          <SettingsForm />
+          <SettingsForm demo={isDemoMode()} />
         </HydrateClient>
       </PageBody>
     </>

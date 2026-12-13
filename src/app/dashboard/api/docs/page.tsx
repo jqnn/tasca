@@ -15,7 +15,10 @@ import {
   toApiLocale,
   type LocalizedApi,
 } from "~/server/rest/localize";
-import type { ApiEndpoint } from "~/server/rest/openapi";
+import {
+  API_COMMON_ERROR_STATUSES,
+  type ApiEndpoint,
+} from "~/server/rest/openapi";
 import {
   constraintsOf,
   curlExample,
@@ -54,6 +57,7 @@ const HTTP_STATUS_TEXT: Record<number, string> = {
   403: "Forbidden",
   404: "Not Found",
   409: "Conflict",
+  429: "Too Many Requests",
 };
 
 function FieldRows({
@@ -211,7 +215,7 @@ function Endpoint({
         </p>
         <p className="text-muted-foreground text-xs">
           {t("possibleErrors")}:{" "}
-          {[401, ...endpoint.errors]
+          {[...API_COMMON_ERROR_STATUSES, ...endpoint.errors]
             .sort((a, b) => a - b)
             .map((status) => `${status} ${HTTP_STATUS_TEXT[status]}`)
             .join(", ")}
