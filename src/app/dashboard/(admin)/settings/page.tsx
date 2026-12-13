@@ -21,7 +21,7 @@ export default async function SettingsPage() {
         <SiteTitle title={t("common.sidebar.settings")} as="p" />
       </SiteHeader>
 
-      <PageBody className="max-w-4xl pb-0 lg:pb-0">
+      <PageBody className="pb-0 lg:pb-0">
         <PageHeader
           title={t("admin.settings.title")}
           description={t("admin.settings.description")}

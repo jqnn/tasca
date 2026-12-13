@@ -95,7 +95,7 @@ export default function ProcessDetail({
   ].filter(Boolean);
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="w-full">
       <PageHeader
         back={{
           href: `/dashboard/teams/${instance.teamId}/processes`,
