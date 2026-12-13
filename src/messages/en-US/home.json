@@ -71,6 +71,6 @@
     "title": "Good to know",
     "autosave": "Details in processes are saved automatically.",
     "stale": "Processes open for more than {days} days are flagged as stuck.",
-    "theme": "Light and dark mode as well as logging out are in the user menu at the bottom left."
+    "theme": "Light and dark mode, your profile picture and API keys are under Settings in the user menu at the bottom left. You can also log out there."
   }
 }

@@ -71,6 +71,6 @@
     "title": "Gut zu wissen",
     "autosave": "Angaben in Prozessen werden automatisch gespeichert.",
     "stale": "Prozesse, die länger als {days} Tage offen sind, werden als festhängend markiert.",
-    "theme": "Hell- und Dunkelmodus sowie Abmelden findest du im Benutzermenü unten links."
+    "theme": "Hell- und Dunkelmodus, Profilbild und API-Schlüssel findest du im Benutzermenü unten links unter Einstellungen. Dort meldest du dich auch ab."
   }
 }

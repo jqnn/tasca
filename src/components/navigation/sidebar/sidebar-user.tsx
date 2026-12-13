@@ -7,6 +7,7 @@ import {
   IconMoon,
   IconPhoto,
   IconSelector,
+  IconSettings,
   IconSun,
 } from "@tabler/icons-react";
 import type { Session } from "~/server/auth/session";
@@ -20,6 +21,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import {
@@ -81,47 +85,55 @@ export function SidebarUser({
             align="end"
             sideOffset={8}
           >
-            <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-              {t("components.userMenu.theme")}
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={theme ?? "system"}
-              onValueChange={setTheme}
-            >
-              <DropdownMenuRadioItem value="light">
-                <IconSun aria-hidden="true" />
-                {t("components.userMenu.light")}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark">
-                <IconMoon aria-hidden="true" />
-                {t("components.userMenu.dark")}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="system">
-                <IconDeviceDesktop aria-hidden="true" />
-                {t("components.userMenu.system")}
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            {!demo && (
-              <DropdownMenuItem
-                onSelect={() => {
-                  if (isMobile) setOpenMobile(false);
-                  setImageOpen(true);
-                }}
-              >
-                <IconPhoto aria-hidden="true" />
-                {t("user.profileImage.menu")}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem asChild>
-              <Link
-                href={"/dashboard/api"}
-                onClick={() => isMobile && setOpenMobile(false)}
-              >
-                <IconKey aria-hidden="true" />
-                {t("api.keys.title")}
-              </Link>
-            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <IconSettings aria-hidden="true" />
+                {t("common.sidebar.settings")}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="min-w-48 rounded-lg">
+                <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+                  {t("components.userMenu.theme")}
+                </DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={theme ?? "system"}
+                  onValueChange={setTheme}
+                >
+                  <DropdownMenuRadioItem value="light">
+                    <IconSun aria-hidden="true" />
+                    {t("components.userMenu.light")}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="dark">
+                    <IconMoon aria-hidden="true" />
+                    {t("components.userMenu.dark")}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="system">
+                    <IconDeviceDesktop aria-hidden="true" />
+                    {t("components.userMenu.system")}
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                {!demo && (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      if (isMobile) setOpenMobile(false);
+                      setImageOpen(true);
+                    }}
+                  >
+                    <IconPhoto aria-hidden="true" />
+                    {t("user.profileImage.menu")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                  <Link
+                    href={"/dashboard/api"}
+                    onClick={() => isMobile && setOpenMobile(false)}
+                  >
+                    <IconKey aria-hidden="true" />
+                    {t("api.keys.title")}
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href={"/logout"}>
