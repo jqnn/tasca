@@ -1,0 +1,112 @@
+{
+  "keys": {
+    "title": "API-Schlüssel",
+    "description": "Persönliche Schlüssel für die REST-API von tasca. Ein Schlüssel handelt in deinem Namen: Er kann alles sehen und ändern, was du in tasca kannst.",
+    "new": "Neuer API-Schlüssel",
+    "docs": "API-Dokumentation",
+    "empty": {
+      "title": "Noch keine API-Schlüssel",
+      "description": "Erstelle einen Schlüssel, um aus Skripten und anderen Tools Aufgaben anzulegen, Prozesse zu starten und mehr."
+    },
+    "createdOn": "Erstellt am {date}",
+    "lastUsed": "Zuletzt verwendet {date}",
+    "neverUsed": "Noch nie verwendet",
+    "expiresOn": "Läuft ab am {date}",
+    "noExpiry": "Läuft nicht ab",
+    "expired": "Abgelaufen",
+    "revoke": "Widerrufen",
+    "revokeLabel": "{name} widerrufen",
+    "limit": "Du hast das Limit von {max} API-Schlüsseln erreicht. Widerrufe zuerst einen Schlüssel, den du nicht mehr brauchst.",
+    "dialog": {
+      "title": "API-Schlüssel widerrufen?",
+      "description": "Skripte und Tools, die ihn verwenden, verlieren sofort den Zugriff. Das kann nicht rückgängig gemacht werden."
+    },
+    "revoking": {
+      "title": "Widerrufen",
+      "message": "Der API-Schlüssel wird widerrufen..."
+    },
+    "revoked": {
+      "title": "Widerrufen",
+      "message": "Der API-Schlüssel funktioniert nicht mehr."
+    }
+  },
+  "create": {
+    "title": "Neuer API-Schlüssel",
+    "description": "Benenne den Schlüssel nach dem Skript oder Tool, das ihn verwendet, damit du ihn später wiedererkennst.",
+    "name": "Name",
+    "namePlaceholder": "z. B. Ticket-Sync",
+    "expiry": "Ablauf",
+    "expiryOptions": {
+      "30": "30 Tage",
+      "90": "90 Tage",
+      "365": "1 Jahr",
+      "never": "Nie"
+    }
+  },
+  "created": {
+    "title": "API-Schlüssel kopieren",
+    "description": "Der Schlüssel wird nur dieses eine Mal angezeigt. Bewahre ihn sicher auf, z. B. in einem Passwortmanager oder den Secrets deiner CI.",
+    "key": "API-Schlüssel",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren fehlgeschlagen. Markiere den Schlüssel und kopiere ihn von Hand.",
+    "example": "Ausprobieren",
+    "done": "Fertig"
+  },
+  "docs": {
+    "title": "API-Dokumentation",
+    "subtitle": "Referenz der REST-API von tasca: Authentifizierung, Konventionen, Fehler und alle Endpunkte.",
+    "keys": "API-Schlüssel",
+    "openapi": "OpenAPI-Dokument",
+    "contents": "Inhalt",
+    "introduction": "Einführung",
+    "introductionText": "Mit der REST-API arbeiten Skripte und andere Tools mit tasca: Teams und Projekte abrufen, Aufgaben anlegen und ändern, Prozesse starten und ausfüllen. Sie verwendet JSON sowie die üblichen HTTP-Methoden und Statuscodes. Alle Endpunkte liegen unter dieser Basis-URL:",
+    "openapiText": "Eine maschinenlesbare Beschreibung gibt es als OpenAPI-3.1-Dokument. Importiere es in Postman, Insomnia oder einen Client-Generator.",
+    "authentication": "Authentifizierung",
+    "authenticationText": "Erstelle auf der Seite API-Schlüssel einen Schlüssel und sende ihn bei jeder Anfrage im Authorization-Header. Alternativ wird der Header X-API-Key akzeptiert.",
+    "authenticationScope": "Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. API-Schlüssel lassen sich nur in der Weboberfläche verwalten. Widerrufene und abgelaufene Schlüssel sowie Schlüssel gelöschter Benutzer werden mit 401 abgelehnt.",
+    "quickstart": "Schnellstart: Aufgabe anlegen",
+    "quickstartSteps": {
+      "teams": "Das Team finden, zu dem das Projekt gehört.",
+      "projects": "Das Projekt in diesem Team finden.",
+      "create": "Die Aufgabe anlegen. Nur der Titel ist Pflicht."
+    },
+    "conventions": "Konventionen",
+    "conventionList": {
+      "envelope": "Erfolgreiche Antworten liefern das Ergebnis in der Eigenschaft data, auch Listen. DELETE antwortet mit 204 ohne Inhalt.",
+      "json": "Request-Bodies sind JSON und brauchen den Header Content-Type: application/json. Unbekannte Felder werden mit 400 abgelehnt, damit Tippfehler auffallen.",
+      "formats": "Ids sind positive Ganzzahlen. Zeitstempel sind ISO 8601 in UTC, Kalendertage (z. B. dueDate) sind YYYY-MM-DD.",
+      "partial": "PATCH ändert nur die gesendeten Felder. null leert ein optionales Feld.",
+      "pagination": "Prozesslisten sind seitenweise: Übergib den zurückgegebenen nextCursor als cursor, um die nächste Seite zu laden; auf der letzten Seite ist er null.",
+      "permissions": "Die Teamberechtigungen sind dieselben wie in der Weboberfläche. Abgeschlossene Projekte und Prozesse sind schreibgeschützt, bis sie wieder geöffnet werden (409)."
+    },
+    "errors": "Fehler",
+    "errorsText": "Fehler verwenden die folgenden HTTP-Statuscodes und haben immer denselben Body. Validierungsfehler listen jedes Problem in issues auf. Die Fehlermeldungen (message) der API selbst sind englisch.",
+    "status": "Status",
+    "code": "Code",
+    "meaning": "Bedeutung",
+    "endpoints": "Endpunkte",
+    "objects": "Objekte",
+    "objectsText": "Die Objekte, die die Endpunkte zurückgeben.",
+    "parameters": "Parameter",
+    "requestBody": "Request-Body",
+    "response": "Antwort",
+    "noContent": "Kein Inhalt",
+    "listOf": "Liste von {name}",
+    "pageOf": "Seite von {name} mit nextCursor",
+    "example": "Beispiel",
+    "exampleRequest": "Beispielanfrage",
+    "exampleResponse": "Beispielantwort",
+    "name": "Name",
+    "in": "Ort",
+    "inPath": "Pfad",
+    "inQuery": "Query",
+    "field": "Feld",
+    "type": "Typ",
+    "description": "Beschreibung",
+    "required": "Pflicht",
+    "optional": "optional",
+    "possibleErrors": "Mögliche Fehler",
+    "or": "oder"
+  }
+}

@@ -1,0 +1,419 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { db as Db } from "~/server/db";
+import { generateApiKey } from "~/server/api-keys";
+import { createMockDb, type MockDb } from "~/test/trpc";
+import { handleApiRequest, matchRoutes } from "./handler";
+import { routes } from "./routes";
+import { API_LOCALES, localizedApi } from "./localize";
+import { API_ENDPOINTS, buildOpenApiDocument } from "./openapi";
+
+const BASE = "http://tasca.test/api/v1";
+const { key } = generateApiKey();
+const user = {
+  id: 4,
+  role: "USER" as const,
+  userName: "j.doe",
+  displayName: null,
+};
+
+const OPEN = { id: 31, name: "Open", color: "gray", order: 0, done: false };
+const DONE = { id: 33, name: "Done", color: "green", order: 2, done: true };
+
+let db: MockDb;
+
+function request(
+  method: string,
+  path: string,
+  {
+    body,
+    headers = {},
+    auth = true,
+  }: {
+    body?: unknown;
+    headers?: Record<string, string>;
+    auth?: boolean;
+  } = {},
+) {
+  const init: RequestInit = {
+    method,
+    headers: {
+      ...(auth && { authorization: `Bearer ${key}` }),
+      ...(body !== undefined && { "content-type": "application/json" }),
+      ...headers,
+    },
+    body:
+      body === undefined
+        ? undefined
+        : typeof body === "string"
+          ? body
+          : JSON.stringify(body),
+  };
+  const segments = path.split("?")[0]!.split("/").filter(Boolean);
+  return handleApiRequest(new Request(`${BASE}${path}`, init), segments, {
+    db: db as unknown as typeof Db,
+  });
+}
+
+async function json(response: Response) {
+  return (await response.json()) as {
+    data?: unknown;
+    error?: { code: string; message: string; issues?: unknown[] };
+  };
+}
+
+function withProject(status: "OPEN" | "COMPLETED" = "OPEN") {
+  db.project.findUnique.mockResolvedValue({
+    id: 12,
+    teamId: 3,
+    name: "Office move",
+    description: null,
+    status,
+    createdById: 4,
+    ProjectStatus: [OPEN, DONE],
+    ProjectTask: [],
+  } as never);
+}
+
+const taskRow = {
+  id: 140,
+  projectId: 12,
+  task: "Order moving boxes",
+  description: null,
+  status: "OPEN",
+  statusId: 31,
+  editorId: 4,
+  editor: { id: 4, userName: "j.doe", displayName: null },
+  projectStatus: OPEN,
+  dueDate: new Date("2027-02-15T00:00:00Z"),
+  createdAt: new Date("2026-12-13T09:30:00Z"),
+  updatedAt: new Date("2026-12-13T09:30:00Z"),
+  project: { teamId: 3 },
+};
+
+beforeEach(() => {
+  db = createMockDb();
+  db.apiKey.findUnique.mockResolvedValue({
+    id: 1,
+    expiresAt: null,
+    lastUsedAt: new Date(),
+    user,
+  } as never);
+  db.user.findUnique.mockResolvedValue({ id: 4, role: "USER" } as never);
+  db.teamMember.findUnique.mockResolvedValue({ role: "MEMBER" } as never);
+});
+
+describe("REST API", () => {
+  describe("authentication", () => {
+    it("requires an API key", async () => {
+      const response = await request("GET", "/me", { auth: false });
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toContain("Bearer");
+      expect((await json(response)).error?.code).toBe("UNAUTHORIZED");
+    });
+
+    it("rejects unknown and expired keys", async () => {
+      db.apiKey.findUnique.mockResolvedValue(null);
+      expect((await request("GET", "/me")).status).toBe(401);
+
+      db.apiKey.findUnique.mockResolvedValue({
+        id: 1,
+        expiresAt: new Date(Date.now() - 1000),
+        lastUsedAt: null,
+        user,
+      } as never);
+      expect((await request("GET", "/me")).status).toBe(401);
+    });
+
+    it("accepts the X-API-Key header", async () => {
+      const response = await request("GET", "/me", {
+        auth: false,
+        headers: { "x-api-key": key },
+      });
+      expect(response.status).toBe(200);
+      expect((await json(response)).data).toEqual({
+        id: 4,
+        userName: "j.doe",
+        displayName: null,
+        role: "USER",
+      });
+    });
+
+    it("serves the OpenAPI document without a key", async () => {
+      const response = await request("GET", "/openapi.json", { auth: false });
+      expect(response.status).toBe(200);
+      const document = (await response.json()) as {
+        openapi: string;
+        servers: { url: string }[];
+      };
+      expect(document.openapi).toBe("3.1.0");
+      expect(document.servers[0]!.url).toBe(BASE);
+    });
+
+    it("serves the OpenAPI document in German with ?lang=de", async () => {
+      const english = (await (
+        await request("GET", "/openapi.json", { auth: false })
+      ).json()) as { info: { title: string } };
+      const german = (await (
+        await request("GET", "/openapi.json?lang=de", { auth: false })
+      ).json()) as { info: { title: string }; tags: { name: string }[] };
+      expect(english.info.title).toBe("tasca REST API");
+      expect(german.info.title).toBe("tasca REST-API");
+      expect(german.tags.map((tag) => tag.name)).toContain("Projektaufgaben");
+    });
+  });
+
+  describe("routing", () => {
+    it("answers unknown endpoints with 404 and wrong methods with 405", async () => {
+      expect((await request("GET", "/nope")).status).toBe(404);
+      expect((await request("GET", "/tasks/abc")).status).toBe(404);
+      expect((await request("GET", "/tasks/0")).status).toBe(404);
+
+      const response = await request("PUT", "/tasks/140");
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET, PATCH, DELETE");
+    });
+
+    it("matches literal segments and ids", () => {
+      const [match] = matchRoutes(["tasks", "140", "complete"]);
+      expect(match?.route.path).toBe("/tasks/{taskId}/complete");
+      expect(match?.params).toEqual({ taskId: 140 });
+      expect(matchRoutes(["tasks", "99999999999"])).toEqual([]);
+    });
+  });
+
+  describe("project tasks", () => {
+    it("creates a task as the key's user", async () => {
+      withProject();
+      db.projectTask.create.mockResolvedValue({ id: 140 } as never);
+      db.projectTask.findUnique.mockResolvedValue(taskRow as never);
+
+      const response = await request("POST", "/projects/12/tasks", {
+        body: {
+          title: "Order moving boxes",
+          assigneeId: 4,
+          dueDate: "2027-02-15",
+        },
+      });
+
+      expect(response.status).toBe(201);
+      expect(db.projectTask.create.mock.calls[0]?.[0]).toEqual({
+        data: {
+          task: "Order moving boxes",
+          description: null,
+          projectId: 12,
+          statusId: 31,
+          status: "OPEN",
+          editorId: 4,
+          dueDate: new Date("2027-02-15T00:00:00Z"),
+        },
+      });
+      expect((await json(response)).data).toEqual({
+        id: 140,
+        projectId: 12,
+        title: "Order moving boxes",
+        description: null,
+        completed: false,
+        status: OPEN,
+        assignee: { id: 4, userName: "j.doe", displayName: null },
+        dueDate: "2027-02-15",
+        createdAt: "2026-12-13T09:30:00.000Z",
+        updatedAt: "2026-12-13T09:30:00.000Z",
+      });
+      // membership was checked for the key's user
+      expect(db.teamMember.findUnique.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({
+          where: { userId_teamId: { userId: 4, teamId: 3 } },
+        }),
+      );
+    });
+
+    it("rejects unknown fields and invalid values with the field path", async () => {
+      withProject();
+      const response = await request("POST", "/projects/12/tasks", {
+        body: { title: "", priority: 1 },
+      });
+      expect(response.status).toBe(400);
+      const { error } = await json(response);
+      expect(error?.code).toBe("VALIDATION_ERROR");
+      expect(error?.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: "body.title" }),
+          expect.objectContaining({ path: "body" }),
+        ]),
+      );
+      expect(db.projectTask.create.mock.calls).toHaveLength(0);
+    });
+
+    it("needs a JSON body", async () => {
+      const invalid = await request("POST", "/projects/12/tasks", {
+        body: "{nope",
+      });
+      expect(invalid.status).toBe(400);
+      expect((await json(invalid)).error?.code).toBe("INVALID_JSON");
+
+      const wrongType = await request("POST", "/projects/12/tasks", {
+        body: "title=x",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+      });
+      expect(wrongType.status).toBe(415);
+    });
+
+    it("names invalid references in the API's terms", async () => {
+      withProject();
+      db.teamMember.findUnique
+        .mockResolvedValueOnce({ role: "MEMBER" } as never)
+        .mockResolvedValueOnce(null);
+      const response = await request("POST", "/projects/12/tasks", {
+        body: { title: "Task", assigneeId: 999 },
+      });
+      expect(response.status).toBe(400);
+      expect((await json(response)).error).toEqual({
+        code: "BAD_REQUEST",
+        message:
+          "Invalid assigneeId: the user is not a member of the project's team.",
+      });
+    });
+
+    it("forbids projects of other teams", async () => {
+      withProject();
+      db.teamMember.findUnique.mockResolvedValue(null);
+      const response = await request("POST", "/projects/12/tasks", {
+        body: { title: "Sneaky" },
+      });
+      expect(response.status).toBe(403);
+      expect(db.projectTask.create.mock.calls).toHaveLength(0);
+    });
+
+    it("answers changes to completed projects with 409", async () => {
+      withProject("COMPLETED");
+      const response = await request("POST", "/projects/12/tasks", {
+        body: { title: "Too late" },
+      });
+      expect(response.status).toBe(409);
+      expect((await json(response)).error).toEqual({
+        code: "CONFLICT",
+        message: "The project is completed.",
+      });
+    });
+
+    it("filters the task list", async () => {
+      db.project.findUnique.mockResolvedValue({
+        id: 12,
+        teamId: 3,
+        status: "OPEN",
+        ProjectStatus: [OPEN, DONE],
+        ProjectTask: [
+          { ...taskRow, id: 2 },
+          { ...taskRow, id: 1, status: "COMPLETED", statusId: 33 },
+          { ...taskRow, id: 3, editorId: null, editor: null },
+        ],
+      } as never);
+
+      const all = await json(await request("GET", "/projects/12/tasks"));
+      expect((all.data as { id: number }[]).map((task) => task.id)).toEqual([
+        1, 2, 3,
+      ]);
+
+      const open = await json(
+        await request("GET", "/projects/12/tasks?completed=false"),
+      );
+      expect((open.data as { id: number }[]).map((task) => task.id)).toEqual([
+        2, 3,
+      ]);
+
+      const unassigned = await json(
+        await request("GET", "/projects/12/tasks?assigneeId=none"),
+      );
+      expect(
+        (unassigned.data as { id: number }[]).map((task) => task.id),
+      ).toEqual([3]);
+
+      const invalid = await request("GET", "/projects/12/tasks?completed=yes");
+      expect(invalid.status).toBe(400);
+    });
+
+    it("deletes a task with 204", async () => {
+      withProject();
+      db.projectTask.findUnique.mockResolvedValue(taskRow as never);
+      db.projectTask.delete.mockResolvedValue(taskRow as never);
+      const response = await request("DELETE", "/tasks/140");
+      expect(response.status).toBe(204);
+      expect(await response.text()).toBe("");
+      expect(db.projectTask.delete.mock.calls[0]?.[0]).toEqual({
+        where: { id: 140 },
+      });
+    });
+  });
+
+  describe("processes", () => {
+    it("only updates tasks of the given process", async () => {
+      db.instanceTemplate.findUnique.mockResolvedValue({
+        id: 57,
+        teamId: 3,
+        status: "OPEN",
+        createdAt: new Date(),
+        closedAt: null,
+        template: { id: 9, name: "Laptop setup", description: null },
+        createdBy: null,
+        Signature: null,
+        InstanceField: [],
+        InstanceTask: [
+          {
+            id: 801,
+            status: "OPEN",
+            updatedAt: new Date(),
+            task: { task: "Install", description: "", order: 0 },
+          },
+        ],
+      } as never);
+
+      const response = await request("PATCH", "/processes/57/tasks/999", {
+        body: { completed: true },
+      });
+      expect(response.status).toBe(404);
+      expect(db.instanceTask.update.mock.calls).toHaveLength(0);
+    });
+  });
+});
+
+describe("API description", () => {
+  const key = (method: string, path: string) => `${method} ${path}`;
+
+  it("documents every route and nothing else", () => {
+    expect(new Set(API_ENDPOINTS.map((e) => key(e.method, e.path)))).toEqual(
+      new Set(routes.map((r) => key(r.method, r.path))),
+    );
+  });
+
+  it("documents every path parameter", () => {
+    for (const endpoint of API_ENDPOINTS) {
+      const names = [...endpoint.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+      const documented = (endpoint.parameters ?? [])
+        .filter((parameter) => parameter.in === "path")
+        .map((parameter) => parameter.name);
+      expect(documented, endpoint.operationId).toEqual(names);
+    }
+  });
+
+  it("uses unique operation ids and resolvable schema references", () => {
+    const ids = API_ENDPOINTS.map((endpoint) => endpoint.operationId);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    for (const locale of API_LOCALES) {
+      const document = buildOpenApiDocument(BASE, localizedApi(locale));
+      const refs = JSON.stringify(document).matchAll(
+        /"#\/components\/schemas\/(\w+)"/g,
+      );
+      for (const [, name] of refs) {
+        expect(document.components.schemas, name).toHaveProperty(name!);
+      }
+      const tags = new Set(document.tags.map((tag) => tag.name));
+      for (const operations of Object.values(document.paths)) {
+        for (const operation of Object.values(operations)) {
+          const [tag] = (operation as { tags: string[] }).tags;
+          expect(tags, locale).toContain(tag);
+        }
+      }
+    }
+  });
+});

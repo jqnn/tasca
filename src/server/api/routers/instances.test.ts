@@ -7,7 +7,7 @@ vi.mock("~/server/db", () => ({ db: {} }));
 
 const models = {
   template: ["findUnique"],
-  instanceTemplate: ["findUnique", "create", "update"],
+  instanceTemplate: ["findUnique", "findMany", "create", "update"],
   instanceField: ["findUnique", "update", "createMany", "create"],
   instanceTask: ["findUnique", "update", "createMany", "create"],
   signature: ["findUnique", "update", "create"],
@@ -19,6 +19,42 @@ let mock: ReturnType<typeof createMockDb>;
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   mock = createMockDb(models);
+});
+
+describe("instance.findAll", () => {
+  it("pages through all processes without skipping one", async () => {
+    const rows = [1, 2, 3, 4, 5].map((id) => ({ id }));
+    // what Prisma returns for `cursor`/`skip`/`take` ordered by id
+    mock.db.instanceTemplate!.findMany!.mockImplementation(
+      (args: { take: number; skip?: number; cursor?: { id: number } }) => {
+        const start = args.cursor
+          ? rows.findIndex((row) => row.id === args.cursor!.id)
+          : 0;
+        // returned synchronously; the router awaits it either way
+        return rows.slice(
+          start + (args.skip ?? 0),
+          start + (args.skip ?? 0) + args.take,
+        );
+      },
+    );
+
+    const caller = createTestCaller(mock);
+    const seen: number[] = [];
+    let cursor: number | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof caller.instance.findAll>> =
+        await caller.instance.findAll({
+          teamId: 7,
+          completed: true,
+          limit: 2,
+          cursor,
+        });
+      seen.push(...page.instances.map((instance) => instance.id));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+
+    expect(seen).toEqual([1, 2, 3, 4, 5]);
+  });
 });
 
 describe("instance.create", () => {

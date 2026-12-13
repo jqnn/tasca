@@ -2,6 +2,7 @@
 
 import {
   IconDeviceDesktop,
+  IconKey,
   IconLogout,
   IconMoon,
   IconSelector,
@@ -31,7 +32,7 @@ import { useTranslations } from "next-intl";
 import { initialsOf } from "~/lib/utils";
 
 export function SidebarUser({ session }: { session: Session | null }) {
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const t = useTranslations();
   if (!(session && session.user)) return;
@@ -94,6 +95,16 @@ export function SidebarUser({ session }: { session: Session | null }) {
                 {t("components.userMenu.system")}
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link
+                href={"/dashboard/api"}
+                onClick={() => isMobile && setOpenMobile(false)}
+              >
+                <IconKey aria-hidden="true" />
+                {t("api.keys.title")}
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href={"/logout"}>

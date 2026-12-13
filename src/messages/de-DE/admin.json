@@ -95,6 +95,8 @@
     "actions": {
       "LOGIN_SUCCEEDED": "<b>{actor}</b> hat sich angemeldet",
       "LOGIN_FAILED": "Fehlgeschlagene Anmeldung als <b>{actor}</b>",
+      "API_KEY_CREATED": "<b>{actor}</b> hat den API-Schlüssel <b>{target}</b> erstellt",
+      "API_KEY_DELETED": "<b>{actor}</b> hat den API-Schlüssel <b>{target}</b> gelöscht",
       "USER_CREATED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> angelegt",
       "USER_PROVISIONED": "<b>{actor}</b> wurde bei der ersten Anmeldung über das Verzeichnis angelegt",
       "USER_DELETED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> gelöscht",

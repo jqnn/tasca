@@ -65,8 +65,9 @@ export const instanceRouter = createTRPCRouter({
       const instances = await ctx.db.instanceTemplate.findMany({
         where,
         take: input.limit + 1,
+        // `nextCursor` is the id of the first row of the next page, so the
+        // cursor row itself is included (no `skip`)
         cursor: input.cursor ? { id: input.cursor } : undefined,
-        skip: input.cursor ? 1 : 0,
         orderBy: { id: "asc" },
         include: processListInclude,
       });

@@ -42,3 +42,8 @@ export const ORDER_MAX = 10_000;
 
 export const SEARCH_QUERY_MAX = 64;
 export const SEARCH_TAKE_MAX = 20;
+
+export const API_KEY_NAME_MAX = 100;
+/** Active and expired keys a single user may hold. */
+export const API_KEYS_PER_USER_MAX = 25;
+export const API_KEY_EXPIRY_MAX_DAYS = 3650;

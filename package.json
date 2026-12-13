@@ -13,6 +13,7 @@
     "db:seed": "npx tsx prisma/seed.ts",
     "db:seed:build": "esbuild prisma/seed.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/seed.mjs --external:@prisma/client --external:.prisma/client '--external:@node-rs/*' \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "dev": "next dev --turbo",
+    "docs:api": "tsx scripts/generate-api-docs.ts",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",

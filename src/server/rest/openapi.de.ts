@@ -1,0 +1,324 @@
+/**
+ * German texts of the API description in `openapi.ts`. Field names, enum
+ * values and error codes stay English: they are part of the API itself.
+ */
+import { PROJECT_STATUS_MAX } from "~/lib/project-status";
+import type { ApiTranslation } from "./localize";
+
+export const API_TRANSLATION_DE: ApiTranslation = {
+  title: "tasca REST-API",
+  intro: [
+    "Teams, Projekte, Projektaufgaben und Prozesse von tasca aus Skripten und anderen Tools lesen und ändern.",
+    "",
+    "**Authentifizierung.** Erstelle in tasca unter *API-Schlüssel* (Benutzermenü) einen API-Schlüssel und sende ihn bei jeder Anfrage mit, entweder als `Authorization: Bearer <key>` oder als `X-API-Key: <key>`. Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. Schlüssel lassen sich jederzeit widerrufen und funktionieren nicht mehr, sobald der Benutzer gelöscht wird.",
+    "",
+    "**Anfragen.** Request-Bodies sind JSON (`Content-Type: application/json`). Unbekannte Felder werden abgelehnt, damit Tippfehler nicht unbemerkt bleiben. Ids sind positive Ganzzahlen, Zeitstempel sind ISO 8601 in UTC und Kalendertage (`dueDate`) sind `YYYY-MM-DD`.",
+    "",
+    '**Antworten.** Erfolgreiche Antworten liefern das Ergebnis in `data` (auch Listen). `DELETE` antwortet mit `204 No Content`. Fehler liefern `{ "error": { "code", "message", "issues"? } }` mit passendem HTTP-Status.',
+  ].join("\n"),
+
+  tags: {
+    Account: {
+      name: "Konto",
+      description: "Der Benutzer, dem der API-Schlüssel gehört.",
+    },
+    Teams: {
+      name: "Teams",
+      description:
+        "Teams, in denen der Benutzer Mitglied ist. Jede andere Ressource gehört zu genau einem Team.",
+    },
+    Projects: {
+      name: "Projekte",
+      description:
+        "Projekte mit frei formulierten Aufgaben. Aufgaben und Status lassen sich nur ändern, solange das Projekt offen ist.",
+    },
+    "Project tasks": {
+      name: "Projektaufgaben",
+      description:
+        "Aufgaben eines Projekts. Jede Aufgabe steht in einem der Status des Projekts; sie gilt als erledigt, wenn ihr Status ein Erledigt-Status ist.",
+    },
+    "Project statuses": {
+      name: "Projektstatus",
+      description: `Die Spalten des Boards eines Projekts, z. B. „Offen“, „In Prüfung“, „Erledigt“. Ein Projekt hat höchstens ${PROJECT_STATUS_MAX} Status und behält immer mindestens einen offenen und einen Erledigt-Status.`,
+    },
+    Processes: {
+      name: "Prozesse",
+      description:
+        "Vorlagen und die daraus gestarteten Prozesse: Checklisten aus Aufgaben und Feldern, die nacheinander abgearbeitet werden.",
+    },
+  },
+
+  pathParameters: {
+    teamId: "Id des Teams.",
+    projectId: "Id des Projekts.",
+    taskId: "Id der Aufgabe.",
+    statusId: "Id des Status.",
+    processId: "Id des Prozesses.",
+  },
+
+  endpoints: {
+    getMe: {
+      summary: "Aktuellen Benutzer abrufen",
+      description:
+        "Liefert den Benutzer, dem der API-Schlüssel gehört. Praktisch, um zu prüfen, ob ein Schlüssel funktioniert.",
+      response: "Der Benutzer.",
+    },
+    listTeams: {
+      summary: "Eigene Teams auflisten",
+      description:
+        "Alle Teams, in denen du Mitglied bist, einschließlich deines persönlichen Bereichs.",
+      response: "Die Teams.",
+    },
+    getTeam: {
+      summary: "Team abrufen",
+      response: "Das Team.",
+    },
+    listTeamMembers: {
+      summary: "Mitglieder eines Teams auflisten",
+      description:
+        "Verwende die Benutzer-Ids als `assigneeId`, wenn du Projektaufgaben anlegst oder änderst.",
+      response: "Die Mitglieder.",
+    },
+    listProjects: {
+      summary: "Projekte eines Teams auflisten",
+      description: "Standardmäßig nur offene Projekte, sortiert nach Id.",
+      response: "Die Projekte.",
+      parameters: {
+        includeCompleted: "Auch abgeschlossene Projekte zurückgeben.",
+      },
+    },
+    createProject: {
+      summary: "Projekt anlegen",
+      description:
+        "Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch).",
+      response: "Das angelegte Projekt.",
+    },
+    getProject: {
+      summary: "Projekt abrufen",
+      description: "Enthält die Status des Projekts.",
+      response: "Das Projekt.",
+    },
+    updateProject: {
+      summary: "Projekt abschließen oder wieder öffnen",
+      description:
+        "Ein Projekt lässt sich nur abschließen, wenn alle seine Aufgaben erledigt sind (sonst 409). Ein abgeschlossenes Projekt ist schreibgeschützt, bis es wieder geöffnet wird.",
+      response: "Das geänderte Projekt.",
+    },
+    listTasks: {
+      summary: "Aufgaben eines Projekts auflisten",
+      description: "Sortiert nach Id. Die Filter lassen sich kombinieren.",
+      response: "Die Aufgaben.",
+      parameters: {
+        completed: "Nur erledigte (`true`) oder nur offene (`false`) Aufgaben.",
+        statusId: "Nur Aufgaben in diesem Status.",
+        assigneeId:
+          "Nur Aufgaben dieses Bearbeiters, oder `none` für nicht zugewiesene Aufgaben.",
+      },
+    },
+    createTask: {
+      summary: "Aufgabe anlegen",
+      description:
+        "Nur `title` ist Pflicht. Ohne `statusId` startet die Aufgabe im ersten offenen Status des Projekts.",
+      response: "Die angelegte Aufgabe.",
+    },
+    getTask: {
+      summary: "Aufgabe abrufen",
+      response: "Die Aufgabe.",
+    },
+    updateTask: {
+      summary: "Aufgabe ändern",
+      description:
+        "Ändert nur die gesendeten Felder. Wird die Aufgabe in einen Erledigt-Status verschoben, ist sie erledigt.",
+      response: "Die geänderte Aufgabe.",
+    },
+    completeTask: {
+      summary: "Aufgabe erledigen",
+      description:
+        "Verschiebt die Aufgabe in den ersten Erledigt-Status des Projekts, wie das Abhaken in der Weboberfläche. Ohne Request-Body.",
+      response: "Die geänderte Aufgabe.",
+    },
+    reopenTask: {
+      summary: "Aufgabe wieder öffnen",
+      description:
+        "Verschiebt die Aufgabe zurück in den ersten offenen Status des Projekts. Ohne Request-Body.",
+      response: "Die geänderte Aufgabe.",
+    },
+    deleteTask: {
+      summary: "Aufgabe löschen",
+      response: "Die Aufgabe wurde gelöscht.",
+    },
+    listStatuses: {
+      summary: "Status eines Projekts auflisten",
+      description: "Sortiert wie auf dem Board.",
+      response: "Die Status.",
+    },
+    createStatus: {
+      summary: "Status anlegen",
+      description: "Der Status wird am Ende des Boards angefügt.",
+      response: "Der angelegte Status.",
+    },
+    updateStatus: {
+      summary: "Status ändern",
+      description:
+        "Ändert nur die gesendeten Felder. Den letzten offenen oder den letzten Erledigt-Status in die jeweils andere Art umzuwandeln, wird mit 409 abgelehnt.",
+      response: "Der geänderte Status.",
+    },
+    deleteStatus: {
+      summary: "Status löschen",
+      description:
+        "Seine Aufgaben wandern in den ersten verbleibenden Status derselben Art (offen oder erledigt). Der letzte offene und der letzte Erledigt-Status lassen sich nicht löschen (409).",
+      response: "Der Status wurde gelöscht.",
+    },
+    listTemplates: {
+      summary: "Vorlagen eines Teams auflisten",
+      description:
+        "Vorlagen, aus denen sich ein Prozess starten lässt, sortiert nach Id.",
+      response: "Die Vorlagen.",
+    },
+    listProcesses: {
+      summary: "Prozesse eines Teams auflisten",
+      description:
+        "Sortiert nach Id und seitenweise: Übergib den zurückgegebenen `nextCursor` als `cursor`, um die nächste Seite zu laden. Auf der letzten Seite ist `nextCursor` `null`.",
+      response: "Eine Seite mit Prozessen.",
+      parameters: {
+        includeCompleted: "Auch abgeschlossene Prozesse zurückgeben.",
+        limit: "Seitengröße.",
+        cursor: "`nextCursor` der vorherigen Seite.",
+      },
+    },
+    createProcess: {
+      summary: "Prozess starten",
+      description:
+        "Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und allen Feldern leer.",
+      response: "Der gestartete Prozess.",
+    },
+    getProcess: {
+      summary: "Prozess abrufen",
+      description:
+        "Enthält seine Aufgaben und Felder in der Reihenfolge der Vorlage.",
+      response: "Der Prozess.",
+    },
+    updateProcess: {
+      summary: "Prozess abschließen oder wieder öffnen",
+      description:
+        "Ein Prozess lässt sich nur abschließen, wenn alle Aufgaben erledigt und alle Felder ausgefüllt sind (sonst 409). Ein abgeschlossener Prozess ist schreibgeschützt, bis er wieder geöffnet wird.",
+      response: "Der geänderte Prozess.",
+    },
+    updateProcessTask: {
+      summary: "Prozessaufgabe erledigen oder wieder öffnen",
+      response: "Die geänderte Aufgabe.",
+      parameters: { taskId: "Id der Prozessaufgabe." },
+    },
+    updateProcessField: {
+      summary: "Prozessfeld ausfüllen",
+      description:
+        "Der Wert wird als Text gespeichert, auch bei Zahlenfeldern.",
+      response: "Das geänderte Feld.",
+      parameters: { fieldId: "Id des Prozessfelds." },
+    },
+  },
+
+  schemas: {
+    User: { description: "Öffentliches Profil eines Benutzers." },
+    Me: { properties: { role: "Globale Rolle." } },
+    Team: {
+      properties: {
+        personal: "Persönlicher Bereich eines einzelnen Benutzers.",
+        role: "Deine Rolle im Team.",
+      },
+    },
+    ProjectDetail: { properties: { statuses: "Sortiert wie auf dem Board." } },
+    Status: {
+      properties: { done: "Aufgaben in diesem Status gelten als erledigt." },
+    },
+    Task: {
+      properties: {
+        completed: "Ob der Status der Aufgabe ein Erledigt-Status ist.",
+      },
+    },
+    ProcessDetail: {
+      properties: {
+        signature:
+          "Unterschriften lassen sich nur in der Weboberfläche leisten; das Bild wird nicht ausgegeben.",
+      },
+    },
+    ProcessField: {
+      properties: { value: "Leer, bis das Feld ausgefüllt ist." },
+    },
+    CreateTask: {
+      properties: {
+        description: "Mehrzeiliger Text; Zeilenumbrüche bleiben erhalten.",
+        statusId:
+          "Ein Status des Projekts. Standard ist der erste offene Status.",
+        assigneeId: "Ein Mitglied des Teams, zu dem das Projekt gehört.",
+        dueDate: "Kalendertag, YYYY-MM-DD.",
+      },
+    },
+    UpdateTask: {
+      description:
+        "Nur die gesendeten Felder ändern sich. `null` leert Beschreibung, Bearbeiter oder Fälligkeitsdatum.",
+    },
+    UpdateStatus: {
+      properties: {
+        done: "Eine Änderung ändert auch `completed` der Aufgaben in diesem Status.",
+      },
+    },
+    CreateProcess: {
+      properties: { templateId: "Eine Vorlage desselben Teams." },
+    },
+    Error: {
+      properties: {
+        issues: "Nur bei VALIDATION_ERROR.",
+        path: 'z. B. "body.title" oder "query.limit"',
+      },
+    },
+  },
+
+  errors: {
+    VALIDATION_ERROR:
+      "Ein Feld, ein Query-Parameter oder der Body ist ungültig. `issues` listet jedes Problem mit seinem Pfad auf.",
+    "INVALID_JSON / BAD_REQUEST":
+      "Der Body ist kein gültiges JSON, oder ein referenziertes Objekt (Status, Bearbeiter, …) ist für diese Ressource nicht gültig.",
+    UNAUTHORIZED:
+      "Es wurde kein API-Schlüssel gesendet, oder er ist unbekannt, widerrufen oder abgelaufen.",
+    FORBIDDEN:
+      "Du bist kein Mitglied des Teams, zu dem die Ressource gehört, oder deine Teamrolle reicht nicht aus.",
+    NOT_FOUND: "Der Endpunkt oder die Ressource existiert nicht.",
+    METHOD_NOT_ALLOWED:
+      "Den Endpunkt gibt es, aber nicht mit dieser Methode; siehe den `Allow`-Header.",
+    CONFLICT:
+      "Der Zustand der Ressource erlaubt die Änderung nicht, z. B. ist das Projekt abgeschlossen oder es sind noch nicht alle Aufgaben erledigt.",
+    UNSUPPORTED_MEDIA_TYPE:
+      "Es wurde ein Body ohne `Content-Type: application/json` gesendet.",
+  },
+
+  errorResponses: {
+    400: "Ungültige Anfrage (VALIDATION_ERROR, INVALID_JSON oder BAD_REQUEST).",
+    401: "Fehlender, ungültiger oder abgelaufener API-Schlüssel.",
+    403: "Für deine Teamrolle nicht erlaubt.",
+    404: "Die Ressource existiert nicht.",
+    409: "Der Zustand der Ressource erlaubt die Änderung nicht.",
+  },
+
+  examples: {
+    "Workplace and infrastructure": "Arbeitsplatz und Infrastruktur",
+    "Office move": "Büroumzug",
+    "Move to the new building in March.": "Umzug ins neue Gebäude im März.",
+    "Order moving boxes": "Umzugskartons bestellen",
+    "60 boxes, delivered to the 2nd floor.":
+      "60 Kartons, Lieferung in den 2. Stock.",
+    Open: "Offen",
+    "In progress": "In Bearbeitung",
+    Done: "Erledigt",
+    "In review": "In Prüfung",
+    Review: "Prüfung",
+    "Laptop setup": "Laptop einrichten",
+    "Prepare a laptop for a new colleague.":
+      "Einen Laptop für neue Kolleginnen und Kollegen vorbereiten.",
+    "Install operating system": "Betriebssystem installieren",
+    "Use the current company image.": "Das aktuelle Firmen-Image verwenden.",
+    "Join the domain": "In die Domäne aufnehmen",
+    "Serial number": "Seriennummer",
+    "e.g. 5CG1234XYZ": "z. B. 5CG1234XYZ",
+  },
+};

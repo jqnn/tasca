@@ -1,0 +1,1392 @@
+/**
+ * Description of the REST API: the single source for the OpenAPI document
+ * (`GET /api/v1/openapi.json`), the documentation page in the dashboard
+ * (`/dashboard/api/docs`) and `docs/API*.md`. Every route in `routes.ts` needs
+ * an entry here. The texts are English; translations live in `openapi.de.ts`.
+ */
+import {
+  PROJECT_STATUS_COLORS,
+  PROJECT_STATUS_MAX,
+} from "~/lib/project-status";
+import {
+  DESCRIPTION_MAX,
+  FIELD_VALUE_MAX,
+  NAME_MAX,
+  STATUS_NAME_MAX,
+  TASK_DESCRIPTION_MAX,
+  TASK_MAX,
+} from "~/lib/validators/limits";
+import type { LocalizedApi } from "./localize";
+import type { HttpMethod } from "./routes";
+
+type JsonSchema = Record<string, unknown>;
+
+export type ApiParameter = {
+  name: string;
+  in: "path" | "query";
+  description: string;
+  required?: boolean;
+  schema: JsonSchema;
+  /** Used in the generated example requests. */
+  example?: string | number | boolean;
+};
+
+export type ApiResponse = {
+  status: number;
+  description: string;
+  /** Name of a schema in `components.schemas`, wrapped in `{ data }`. */
+  schema?: string;
+  list?: boolean;
+  /** List responses that also carry `nextCursor`. */
+  paginated?: boolean;
+  example?: unknown;
+};
+
+export type ApiEndpoint = {
+  method: HttpMethod;
+  path: string;
+  tag: ApiTag;
+  operationId: string;
+  summary: string;
+  description?: string;
+  parameters?: ApiParameter[];
+  requestBody?: { schema: string; example: unknown };
+  response: ApiResponse;
+  /** Error codes besides 401 that the endpoint can return. */
+  errors: ApiErrorStatus[];
+};
+
+type ApiErrorStatus = 400 | 403 | 404 | 409;
+
+export const API_TAGS = [
+  {
+    name: "Account",
+    description: "The user the API key belongs to.",
+  },
+  {
+    name: "Teams",
+    description:
+      "Teams the user is a member of. Every other resource belongs to exactly one team.",
+  },
+  {
+    name: "Projects",
+    description:
+      "Projects with free-form tasks. Changes to tasks and statuses are only possible while the project is open.",
+  },
+  {
+    name: "Project tasks",
+    description:
+      "Tasks of a project. Each task is in one of the project's statuses; a task counts as completed when its status is a done status.",
+  },
+  {
+    name: "Project statuses",
+    description: `The columns of a project's board, e.g. "Open", "In review", "Done". A project has at most ${PROJECT_STATUS_MAX} statuses and always keeps at least one open and one done status.`,
+  },
+  {
+    name: "Processes",
+    description:
+      "Templates and the processes started from them: checklists of tasks and fields that are worked through one by one.",
+  },
+] as const;
+
+export type ApiTag = (typeof API_TAGS)[number]["name"];
+
+// ---------------------------------------------------------------------------
+// schemas
+
+const idSchema = { type: "integer", minimum: 1, format: "int32" } as const;
+const dateTime = { type: "string", format: "date-time" } as const;
+const nullable = (schema: JsonSchema): JsonSchema => ({
+  anyOf: [schema, { type: "null" }],
+});
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+const state = {
+  type: "string",
+  enum: ["OPEN", "COMPLETED"],
+} as const;
+
+const schemas: Record<string, JsonSchema> = {
+  User: {
+    type: "object",
+    description: "Public profile of a user.",
+    required: ["id", "userName", "displayName"],
+    properties: {
+      id: idSchema,
+      userName: { type: "string" },
+      displayName: nullable({ type: "string" }),
+    },
+  },
+  Me: {
+    type: "object",
+    required: ["id", "userName", "displayName", "role"],
+    properties: {
+      id: idSchema,
+      userName: { type: "string" },
+      displayName: nullable({ type: "string" }),
+      role: {
+        type: "string",
+        enum: ["ADMINISTRATOR", "OPERATOR", "USER"],
+        description: "Global role.",
+      },
+    },
+  },
+  Team: {
+    type: "object",
+    required: [
+      "id",
+      "name",
+      "description",
+      "personal",
+      "createdAt",
+      "memberCount",
+      "role",
+    ],
+    properties: {
+      id: idSchema,
+      name: { type: "string" },
+      description: nullable({ type: "string" }),
+      personal: {
+        type: "boolean",
+        description: "Personal area of a single user.",
+      },
+      createdAt: dateTime,
+      memberCount: { type: "integer" },
+      role: {
+        type: "string",
+        enum: ["OWNER", "ADMINISTRATOR", "MEMBER"],
+        description: "Your role in the team.",
+      },
+    },
+  },
+  TeamMember: {
+    type: "object",
+    required: ["user", "role", "joinedAt"],
+    properties: {
+      user: ref("User"),
+      role: { type: "string", enum: ["OWNER", "ADMINISTRATOR", "MEMBER"] },
+      joinedAt: dateTime,
+    },
+  },
+  Progress: {
+    type: "object",
+    required: ["total", "completed"],
+    properties: {
+      total: { type: "integer" },
+      completed: { type: "integer" },
+    },
+  },
+  Project: {
+    type: "object",
+    required: [
+      "id",
+      "teamId",
+      "name",
+      "description",
+      "status",
+      "createdById",
+      "progress",
+    ],
+    properties: {
+      id: idSchema,
+      teamId: idSchema,
+      name: { type: "string" },
+      description: nullable({ type: "string" }),
+      status: state,
+      createdById: nullable(idSchema),
+      progress: ref("Progress"),
+    },
+  },
+  ProjectDetail: {
+    allOf: [
+      ref("Project"),
+      {
+        type: "object",
+        required: ["statuses"],
+        properties: {
+          statuses: {
+            type: "array",
+            items: ref("Status"),
+            description: "Ordered as on the board.",
+          },
+        },
+      },
+    ],
+  },
+  Status: {
+    type: "object",
+    required: ["id", "name", "color", "order", "done"],
+    properties: {
+      id: idSchema,
+      name: { type: "string" },
+      color: { type: "string", enum: [...PROJECT_STATUS_COLORS] },
+      order: { type: "integer" },
+      done: {
+        type: "boolean",
+        description: "Tasks in this status count as completed.",
+      },
+    },
+  },
+  Task: {
+    type: "object",
+    required: [
+      "id",
+      "projectId",
+      "title",
+      "description",
+      "completed",
+      "status",
+      "assignee",
+      "dueDate",
+      "createdAt",
+      "updatedAt",
+    ],
+    properties: {
+      id: idSchema,
+      projectId: idSchema,
+      title: { type: "string" },
+      description: nullable({ type: "string" }),
+      completed: {
+        type: "boolean",
+        description: "Whether the task's status is a done status.",
+      },
+      status: nullable(ref("Status")),
+      assignee: nullable(ref("User")),
+      dueDate: nullable({ type: "string", format: "date" }),
+      createdAt: dateTime,
+      updatedAt: dateTime,
+    },
+  },
+  Template: {
+    type: "object",
+    required: [
+      "id",
+      "teamId",
+      "name",
+      "description",
+      "needsSignature",
+      "createdAt",
+      "createdBy",
+    ],
+    properties: {
+      id: idSchema,
+      teamId: idSchema,
+      name: { type: "string" },
+      description: nullable({ type: "string" }),
+      needsSignature: { type: "boolean" },
+      createdAt: dateTime,
+      createdBy: nullable(ref("User")),
+    },
+  },
+  Process: {
+    type: "object",
+    required: [
+      "id",
+      "teamId",
+      "template",
+      "status",
+      "createdAt",
+      "closedAt",
+      "createdBy",
+      "progress",
+    ],
+    properties: {
+      id: idSchema,
+      teamId: idSchema,
+      template: {
+        type: "object",
+        required: ["id", "name"],
+        properties: { id: idSchema, name: { type: "string" } },
+      },
+      status: state,
+      createdAt: dateTime,
+      closedAt: nullable(dateTime),
+      createdBy: nullable(ref("User")),
+      progress: ref("Progress"),
+    },
+  },
+  ProcessDetail: {
+    allOf: [
+      ref("Process"),
+      {
+        type: "object",
+        required: ["tasks", "fields", "signature"],
+        properties: {
+          template: {
+            type: "object",
+            required: ["id", "name", "description"],
+            properties: {
+              id: idSchema,
+              name: { type: "string" },
+              description: nullable({ type: "string" }),
+            },
+          },
+          tasks: { type: "array", items: ref("ProcessTask") },
+          fields: { type: "array", items: ref("ProcessField") },
+          signature: {
+            type: "object",
+            required: ["required", "signed"],
+            properties: {
+              required: { type: "boolean" },
+              signed: { type: "boolean" },
+            },
+            description:
+              "Signatures can only be given in the web interface; the image is not exposed.",
+          },
+        },
+      },
+    ],
+  },
+  ProcessTask: {
+    type: "object",
+    required: ["id", "title", "description", "order", "completed", "updatedAt"],
+    properties: {
+      id: idSchema,
+      title: { type: "string" },
+      description: { type: "string" },
+      order: { type: "integer" },
+      completed: { type: "boolean" },
+      updatedAt: dateTime,
+    },
+  },
+  ProcessField: {
+    type: "object",
+    required: [
+      "id",
+      "label",
+      "placeholder",
+      "type",
+      "order",
+      "value",
+      "updatedAt",
+    ],
+    properties: {
+      id: idSchema,
+      label: { type: "string" },
+      placeholder: nullable({ type: "string" }),
+      type: { type: "string", enum: ["TEXT", "NUMBER"] },
+      order: { type: "integer" },
+      value: { type: "string", description: "Empty until filled in." },
+      updatedAt: dateTime,
+    },
+  },
+  CreateProject: {
+    type: "object",
+    additionalProperties: false,
+    required: ["name"],
+    properties: {
+      name: { type: "string", minLength: 1, maxLength: NAME_MAX },
+      description: nullable({ type: "string", maxLength: DESCRIPTION_MAX }),
+    },
+  },
+  UpdateState: {
+    type: "object",
+    additionalProperties: false,
+    required: ["status"],
+    properties: { status: state },
+  },
+  CreateTask: {
+    type: "object",
+    additionalProperties: false,
+    required: ["title"],
+    properties: {
+      title: { type: "string", minLength: 1, maxLength: TASK_MAX },
+      description: nullable({
+        type: "string",
+        maxLength: TASK_DESCRIPTION_MAX,
+        description: "Multi-line text; line breaks are kept.",
+      }),
+      statusId: {
+        ...idSchema,
+        description:
+          "A status of the project. Defaults to the first open status.",
+      },
+      assigneeId: nullable({
+        ...idSchema,
+        description: "A member of the project's team.",
+      }),
+      dueDate: nullable({
+        type: "string",
+        format: "date",
+        description: "Calendar day, YYYY-MM-DD.",
+      }),
+    },
+  },
+  UpdateTask: {
+    type: "object",
+    additionalProperties: false,
+    minProperties: 1,
+    description:
+      "Only the given fields change. `null` clears description, assignee or due date.",
+    properties: {
+      title: { type: "string", minLength: 1, maxLength: TASK_MAX },
+      description: nullable({
+        type: "string",
+        maxLength: TASK_DESCRIPTION_MAX,
+      }),
+      statusId: idSchema,
+      assigneeId: nullable(idSchema),
+      dueDate: nullable({ type: "string", format: "date" }),
+    },
+  },
+  CreateStatus: {
+    type: "object",
+    additionalProperties: false,
+    required: ["name", "color", "done"],
+    properties: {
+      name: { type: "string", minLength: 1, maxLength: STATUS_NAME_MAX },
+      color: { type: "string", enum: [...PROJECT_STATUS_COLORS] },
+      done: { type: "boolean" },
+    },
+  },
+  UpdateStatus: {
+    type: "object",
+    additionalProperties: false,
+    minProperties: 1,
+    properties: {
+      name: { type: "string", minLength: 1, maxLength: STATUS_NAME_MAX },
+      color: { type: "string", enum: [...PROJECT_STATUS_COLORS] },
+      done: {
+        type: "boolean",
+        description:
+          "Changing it also changes `completed` of the status' tasks.",
+      },
+    },
+  },
+  CreateProcess: {
+    type: "object",
+    additionalProperties: false,
+    required: ["templateId"],
+    properties: {
+      templateId: {
+        ...idSchema,
+        description: "A template of the same team.",
+      },
+    },
+  },
+  UpdateProcessTask: {
+    type: "object",
+    additionalProperties: false,
+    required: ["completed"],
+    properties: { completed: { type: "boolean" } },
+  },
+  UpdateProcessField: {
+    type: "object",
+    additionalProperties: false,
+    required: ["value"],
+    properties: {
+      value: { type: "string", maxLength: FIELD_VALUE_MAX },
+    },
+  },
+  Error: {
+    type: "object",
+    required: ["error"],
+    properties: {
+      error: {
+        type: "object",
+        required: ["code", "message"],
+        properties: {
+          code: {
+            type: "string",
+            enum: [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "INVALID_JSON",
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "METHOD_NOT_ALLOWED",
+              "CONFLICT",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "INTERNAL_SERVER_ERROR",
+            ],
+          },
+          message: { type: "string" },
+          issues: {
+            type: "array",
+            description: "Only for VALIDATION_ERROR.",
+            items: {
+              type: "object",
+              required: ["path", "message"],
+              properties: {
+                path: {
+                  type: "string",
+                  description: 'e.g. "body.title" or "query.limit"',
+                },
+                message: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// examples
+
+const exampleUser = { id: 4, userName: "j.doe", displayName: "Jane Doe" };
+const exampleStatuses = [
+  { id: 31, name: "Open", color: "gray", order: 0, done: false },
+  { id: 32, name: "In progress", color: "blue", order: 1, done: false },
+  { id: 33, name: "Done", color: "green", order: 2, done: true },
+];
+const exampleProject = {
+  id: 12,
+  teamId: 3,
+  name: "Office move",
+  description: "Move to the new building in March.",
+  status: "OPEN",
+  createdById: 4,
+  progress: { total: 8, completed: 3 },
+};
+const exampleTask = {
+  id: 140,
+  projectId: 12,
+  title: "Order moving boxes",
+  description: "60 boxes, delivered to the 2nd floor.",
+  completed: false,
+  status: exampleStatuses[0],
+  assignee: exampleUser,
+  dueDate: "2027-02-15",
+  createdAt: "2026-12-13T09:30:00.000Z",
+  updatedAt: "2026-12-13T09:30:00.000Z",
+};
+const exampleProcess = {
+  id: 57,
+  teamId: 3,
+  template: { id: 9, name: "Laptop setup" },
+  status: "OPEN",
+  createdAt: "2026-12-12T08:00:00.000Z",
+  closedAt: null,
+  createdBy: exampleUser,
+  progress: { total: 2, completed: 1 },
+};
+const exampleProcessTask = {
+  id: 801,
+  title: "Install operating system",
+  description: "Use the current company image.",
+  order: 0,
+  completed: true,
+  updatedAt: "2026-12-12T08:20:00.000Z",
+};
+const exampleProcessField = {
+  id: 402,
+  label: "Serial number",
+  placeholder: "e.g. 5CG1234XYZ",
+  type: "TEXT",
+  order: 0,
+  value: "5CG1234XYZ",
+  updatedAt: "2026-12-12T08:05:00.000Z",
+};
+const exampleProcessDetail = {
+  ...exampleProcess,
+  template: {
+    id: 9,
+    name: "Laptop setup",
+    description: "Prepare a laptop for a new colleague.",
+  },
+  tasks: [
+    exampleProcessTask,
+    {
+      id: 802,
+      title: "Join the domain",
+      description: "",
+      order: 1,
+      completed: false,
+      updatedAt: "2026-12-12T08:00:00.000Z",
+    },
+  ],
+  fields: [exampleProcessField],
+  signature: { required: false, signed: false },
+};
+
+// ---------------------------------------------------------------------------
+// parameters
+
+const pathId = (name: string, what: string, example: number): ApiParameter => ({
+  name,
+  in: "path",
+  required: true,
+  description: `Id of the ${what}.`,
+  schema: idSchema,
+  example,
+});
+
+const teamId = pathId("teamId", "team", 3);
+const projectId = pathId("projectId", "project", 12);
+const taskId = pathId("taskId", "task", 140);
+const statusId = pathId("statusId", "status", 34);
+const processId = pathId("processId", "process", 57);
+
+// ---------------------------------------------------------------------------
+// endpoints
+
+export const API_ENDPOINTS: ApiEndpoint[] = [
+  {
+    method: "GET",
+    path: "/me",
+    tag: "Account",
+    operationId: "getMe",
+    summary: "Get the current user",
+    description:
+      "Returns the user the API key belongs to. Handy to check that a key works.",
+    response: {
+      status: 200,
+      description: "The user.",
+      schema: "Me",
+      example: { ...exampleUser, role: "USER" },
+    },
+    errors: [],
+  },
+
+  {
+    method: "GET",
+    path: "/teams",
+    tag: "Teams",
+    operationId: "listTeams",
+    summary: "List your teams",
+    description: "All teams you are a member of, including your personal area.",
+    response: {
+      status: 200,
+      description: "The teams.",
+      schema: "Team",
+      list: true,
+      example: [
+        {
+          id: 3,
+          name: "IT",
+          description: "Workplace and infrastructure",
+          personal: false,
+          createdAt: "2026-01-10T12:00:00.000Z",
+          memberCount: 6,
+          role: "MEMBER",
+        },
+      ],
+    },
+    errors: [],
+  },
+  {
+    method: "GET",
+    path: "/teams/{teamId}",
+    tag: "Teams",
+    operationId: "getTeam",
+    summary: "Get a team",
+    parameters: [teamId],
+    response: {
+      status: 200,
+      description: "The team.",
+      schema: "Team",
+      example: {
+        id: 3,
+        name: "IT",
+        description: "Workplace and infrastructure",
+        personal: false,
+        createdAt: "2026-01-10T12:00:00.000Z",
+        memberCount: 6,
+        role: "MEMBER",
+      },
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "GET",
+    path: "/teams/{teamId}/members",
+    tag: "Teams",
+    operationId: "listTeamMembers",
+    summary: "List the members of a team",
+    description:
+      "Use the user ids as `assigneeId` when creating or updating project tasks.",
+    parameters: [teamId],
+    response: {
+      status: 200,
+      description: "The members.",
+      schema: "TeamMember",
+      list: true,
+      example: [
+        {
+          user: exampleUser,
+          role: "OWNER",
+          joinedAt: "2026-01-10T12:00:00.000Z",
+        },
+      ],
+    },
+    errors: [403, 404],
+  },
+
+  {
+    method: "GET",
+    path: "/teams/{teamId}/projects",
+    tag: "Projects",
+    operationId: "listProjects",
+    summary: "List the projects of a team",
+    description: "By default only open projects, ordered by id.",
+    parameters: [
+      teamId,
+      {
+        name: "includeCompleted",
+        in: "query",
+        description: "Also return completed projects.",
+        schema: { type: "boolean", default: false },
+      },
+    ],
+    response: {
+      status: 200,
+      description: "The projects.",
+      schema: "Project",
+      list: true,
+      example: [exampleProject],
+    },
+    errors: [400, 403, 404],
+  },
+  {
+    method: "POST",
+    path: "/teams/{teamId}/projects",
+    tag: "Projects",
+    operationId: "createProject",
+    summary: "Create a project",
+    description:
+      'The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German).',
+    parameters: [teamId],
+    requestBody: {
+      schema: "CreateProject",
+      example: {
+        name: "Office move",
+        description: "Move to the new building in March.",
+      },
+    },
+    response: {
+      status: 201,
+      description: "The created project.",
+      schema: "ProjectDetail",
+      example: {
+        ...exampleProject,
+        progress: { total: 0, completed: 0 },
+        statuses: exampleStatuses,
+      },
+    },
+    errors: [400, 403, 404],
+  },
+  {
+    method: "GET",
+    path: "/projects/{projectId}",
+    tag: "Projects",
+    operationId: "getProject",
+    summary: "Get a project",
+    description: "Includes the project's statuses.",
+    parameters: [projectId],
+    response: {
+      status: 200,
+      description: "The project.",
+      schema: "ProjectDetail",
+      example: { ...exampleProject, statuses: exampleStatuses },
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "PATCH",
+    path: "/projects/{projectId}",
+    tag: "Projects",
+    operationId: "updateProject",
+    summary: "Complete or reopen a project",
+    description:
+      "A project can only be completed when all of its tasks are completed (409 otherwise). A completed project is read-only until it is reopened.",
+    parameters: [projectId],
+    requestBody: { schema: "UpdateState", example: { status: "COMPLETED" } },
+    response: {
+      status: 200,
+      description: "The updated project.",
+      schema: "ProjectDetail",
+      example: {
+        ...exampleProject,
+        status: "COMPLETED",
+        progress: { total: 8, completed: 8 },
+        statuses: exampleStatuses,
+      },
+    },
+    errors: [400, 403, 404, 409],
+  },
+
+  {
+    method: "GET",
+    path: "/projects/{projectId}/tasks",
+    tag: "Project tasks",
+    operationId: "listTasks",
+    summary: "List the tasks of a project",
+    description: "Ordered by id. The filters can be combined.",
+    parameters: [
+      projectId,
+      {
+        name: "completed",
+        in: "query",
+        description: "Only completed (`true`) or only open (`false`) tasks.",
+        schema: { type: "boolean" },
+      },
+      {
+        name: "statusId",
+        in: "query",
+        description: "Only tasks in this status.",
+        schema: idSchema,
+      },
+      {
+        name: "assigneeId",
+        in: "query",
+        description: "Only tasks of this user, or `none` for unassigned tasks.",
+        schema: { anyOf: [idSchema, { type: "string", enum: ["none"] }] },
+      },
+    ],
+    response: {
+      status: 200,
+      description: "The tasks.",
+      schema: "Task",
+      list: true,
+      example: [exampleTask],
+    },
+    errors: [400, 403, 404],
+  },
+  {
+    method: "POST",
+    path: "/projects/{projectId}/tasks",
+    tag: "Project tasks",
+    operationId: "createTask",
+    summary: "Create a task",
+    description:
+      "Only `title` is required. Without `statusId` the task starts in the project's first open status.",
+    parameters: [projectId],
+    requestBody: {
+      schema: "CreateTask",
+      example: {
+        title: "Order moving boxes",
+        description: "60 boxes, delivered to the 2nd floor.",
+        assigneeId: 4,
+        dueDate: "2027-02-15",
+      },
+    },
+    response: {
+      status: 201,
+      description: "The created task.",
+      schema: "Task",
+      example: exampleTask,
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "GET",
+    path: "/tasks/{taskId}",
+    tag: "Project tasks",
+    operationId: "getTask",
+    summary: "Get a task",
+    parameters: [taskId],
+    response: {
+      status: 200,
+      description: "The task.",
+      schema: "Task",
+      example: exampleTask,
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "PATCH",
+    path: "/tasks/{taskId}",
+    tag: "Project tasks",
+    operationId: "updateTask",
+    summary: "Update a task",
+    description:
+      "Changes only the given fields. Moving a task to a done status completes it.",
+    parameters: [taskId],
+    requestBody: {
+      schema: "UpdateTask",
+      example: { statusId: 32, assigneeId: null },
+    },
+    response: {
+      status: 200,
+      description: "The updated task.",
+      schema: "Task",
+      example: { ...exampleTask, status: exampleStatuses[1], assignee: null },
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "POST",
+    path: "/tasks/{taskId}/complete",
+    tag: "Project tasks",
+    operationId: "completeTask",
+    summary: "Complete a task",
+    description:
+      "Moves the task to the project's first done status, like ticking it off in the web interface. No request body.",
+    parameters: [taskId],
+    response: {
+      status: 200,
+      description: "The updated task.",
+      schema: "Task",
+      example: { ...exampleTask, completed: true, status: exampleStatuses[2] },
+    },
+    errors: [403, 404, 409],
+  },
+  {
+    method: "POST",
+    path: "/tasks/{taskId}/reopen",
+    tag: "Project tasks",
+    operationId: "reopenTask",
+    summary: "Reopen a task",
+    description:
+      "Moves the task back to the project's first open status. No request body.",
+    parameters: [taskId],
+    response: {
+      status: 200,
+      description: "The updated task.",
+      schema: "Task",
+      example: exampleTask,
+    },
+    errors: [403, 404, 409],
+  },
+  {
+    method: "DELETE",
+    path: "/tasks/{taskId}",
+    tag: "Project tasks",
+    operationId: "deleteTask",
+    summary: "Delete a task",
+    parameters: [taskId],
+    response: { status: 204, description: "The task was deleted." },
+    errors: [403, 404, 409],
+  },
+
+  {
+    method: "GET",
+    path: "/projects/{projectId}/statuses",
+    tag: "Project statuses",
+    operationId: "listStatuses",
+    summary: "List the statuses of a project",
+    description: "Ordered as on the board.",
+    parameters: [projectId],
+    response: {
+      status: 200,
+      description: "The statuses.",
+      schema: "Status",
+      list: true,
+      example: exampleStatuses,
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "POST",
+    path: "/projects/{projectId}/statuses",
+    tag: "Project statuses",
+    operationId: "createStatus",
+    summary: "Create a status",
+    description: "The status is added at the end of the board.",
+    parameters: [projectId],
+    requestBody: {
+      schema: "CreateStatus",
+      example: { name: "In review", color: "amber", done: false },
+    },
+    response: {
+      status: 201,
+      description: "The created status.",
+      schema: "Status",
+      example: {
+        id: 34,
+        name: "In review",
+        color: "amber",
+        order: 3,
+        done: false,
+      },
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "PATCH",
+    path: "/statuses/{statusId}",
+    tag: "Project statuses",
+    operationId: "updateStatus",
+    summary: "Update a status",
+    description:
+      "Changes only the given fields. Turning the last open or the last done status into the other kind is rejected with 409.",
+    parameters: [statusId],
+    requestBody: { schema: "UpdateStatus", example: { name: "Review" } },
+    response: {
+      status: 200,
+      description: "The updated status.",
+      schema: "Status",
+      example: {
+        id: 34,
+        name: "Review",
+        color: "amber",
+        order: 3,
+        done: false,
+      },
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "DELETE",
+    path: "/statuses/{statusId}",
+    tag: "Project statuses",
+    operationId: "deleteStatus",
+    summary: "Delete a status",
+    description:
+      "Its tasks move to the first remaining status of the same kind (open or done). The last open and the last done status cannot be deleted (409).",
+    parameters: [statusId],
+    response: { status: 204, description: "The status was deleted." },
+    errors: [403, 404, 409],
+  },
+
+  {
+    method: "GET",
+    path: "/teams/{teamId}/templates",
+    tag: "Processes",
+    operationId: "listTemplates",
+    summary: "List the templates of a team",
+    description: "Templates a process can be started from, ordered by id.",
+    parameters: [teamId],
+    response: {
+      status: 200,
+      description: "The templates.",
+      schema: "Template",
+      list: true,
+      example: [
+        {
+          id: 9,
+          teamId: 3,
+          name: "Laptop setup",
+          description: "Prepare a laptop for a new colleague.",
+          needsSignature: false,
+          createdAt: "2026-02-01T10:00:00.000Z",
+          createdBy: exampleUser,
+        },
+      ],
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "GET",
+    path: "/teams/{teamId}/processes",
+    tag: "Processes",
+    operationId: "listProcesses",
+    summary: "List the processes of a team",
+    description:
+      "Ordered by id and paginated: pass the returned `nextCursor` as `cursor` to get the next page. `nextCursor` is `null` on the last page.",
+    parameters: [
+      teamId,
+      {
+        name: "includeCompleted",
+        in: "query",
+        description: "Also return completed processes.",
+        schema: { type: "boolean", default: false },
+      },
+      {
+        name: "limit",
+        in: "query",
+        description: "Page size.",
+        schema: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+      },
+      {
+        name: "cursor",
+        in: "query",
+        description: "`nextCursor` of the previous page.",
+        schema: idSchema,
+      },
+    ],
+    response: {
+      status: 200,
+      description: "A page of processes.",
+      schema: "Process",
+      list: true,
+      paginated: true,
+      example: [exampleProcess],
+    },
+    errors: [400, 403, 404],
+  },
+  {
+    method: "POST",
+    path: "/teams/{teamId}/processes",
+    tag: "Processes",
+    operationId: "createProcess",
+    summary: "Start a process",
+    description:
+      "Creates a process from a template of the team, with all of its tasks open and its fields empty.",
+    parameters: [teamId],
+    requestBody: { schema: "CreateProcess", example: { templateId: 9 } },
+    response: {
+      status: 201,
+      description: "The created process.",
+      schema: "ProcessDetail",
+      example: {
+        ...exampleProcessDetail,
+        progress: { total: 2, completed: 0 },
+        tasks: exampleProcessDetail.tasks.map((task) => ({
+          ...task,
+          completed: false,
+        })),
+        fields: [{ ...exampleProcessField, value: "" }],
+      },
+    },
+    errors: [400, 403, 404],
+  },
+  {
+    method: "GET",
+    path: "/processes/{processId}",
+    tag: "Processes",
+    operationId: "getProcess",
+    summary: "Get a process",
+    description: "Includes its tasks and fields in template order.",
+    parameters: [processId],
+    response: {
+      status: 200,
+      description: "The process.",
+      schema: "ProcessDetail",
+      example: exampleProcessDetail,
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "PATCH",
+    path: "/processes/{processId}",
+    tag: "Processes",
+    operationId: "updateProcess",
+    summary: "Complete or reopen a process",
+    description:
+      "A process can only be completed when all tasks are completed and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.",
+    parameters: [processId],
+    requestBody: { schema: "UpdateState", example: { status: "COMPLETED" } },
+    response: {
+      status: 200,
+      description: "The updated process.",
+      schema: "ProcessDetail",
+      example: {
+        ...exampleProcessDetail,
+        status: "COMPLETED",
+        closedAt: "2026-12-12T09:00:00.000Z",
+        progress: { total: 2, completed: 2 },
+        tasks: exampleProcessDetail.tasks.map((task) => ({
+          ...task,
+          completed: true,
+        })),
+      },
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "PATCH",
+    path: "/processes/{processId}/tasks/{taskId}",
+    tag: "Processes",
+    operationId: "updateProcessTask",
+    summary: "Complete or reopen a process task",
+    parameters: [processId, pathId("taskId", "process task", 801)],
+    requestBody: { schema: "UpdateProcessTask", example: { completed: true } },
+    response: {
+      status: 200,
+      description: "The updated task.",
+      schema: "ProcessTask",
+      example: exampleProcessTask,
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "PATCH",
+    path: "/processes/{processId}/fields/{fieldId}",
+    tag: "Processes",
+    operationId: "updateProcessField",
+    summary: "Fill in a process field",
+    description: "The value is stored as text, also for number fields.",
+    parameters: [processId, pathId("fieldId", "process field", 402)],
+    requestBody: {
+      schema: "UpdateProcessField",
+      example: { value: "5CG1234XYZ" },
+    },
+    response: {
+      status: 200,
+      description: "The updated field.",
+      schema: "ProcessField",
+      example: exampleProcessField,
+    },
+    errors: [400, 403, 404, 409],
+  },
+];
+
+// ---------------------------------------------------------------------------
+// shared texts
+
+export const API_INTRO = {
+  title: "tasca REST API",
+  version: "1.0.0",
+  description: [
+    "Read and change teams, projects, project tasks and processes of tasca from scripts and other tools.",
+    "",
+    "**Authentication.** Create an API key in tasca under *API keys* (user menu) and send it with every request, either as `Authorization: Bearer <key>` or as `X-API-Key: <key>`. A key acts as the user who created it, with that user's current role and team memberships: it can see and change exactly what the user can in the web interface. Keys can be revoked at any time and stop working when the user is deleted.",
+    "",
+    "**Requests.** Request bodies are JSON (`Content-Type: application/json`). Unknown fields are rejected, so typos do not go unnoticed. Ids are positive integers, timestamps are ISO 8601 in UTC and calendar days (`dueDate`) are `YYYY-MM-DD`.",
+    "",
+    '**Responses.** Successful responses wrap the result in `data` (lists, too). `DELETE` returns `204 No Content`. Errors return `{ "error": { "code", "message", "issues"? } }` with a matching HTTP status.',
+  ].join("\n"),
+};
+
+export const API_ERROR_DOCS: {
+  status: number;
+  code: string;
+  description: string;
+}[] = [
+  {
+    status: 400,
+    code: "VALIDATION_ERROR",
+    description:
+      "A field, query parameter or the body is invalid. `issues` lists every problem with its path.",
+  },
+  {
+    status: 400,
+    code: "INVALID_JSON / BAD_REQUEST",
+    description:
+      "The body is not valid JSON, or a referenced object (status, assignee, …) is not valid for this resource.",
+  },
+  {
+    status: 401,
+    code: "UNAUTHORIZED",
+    description: "No API key was sent, or it is unknown, revoked or expired.",
+  },
+  {
+    status: 403,
+    code: "FORBIDDEN",
+    description:
+      "You are not a member of the team the resource belongs to, or your team role is too low.",
+  },
+  {
+    status: 404,
+    code: "NOT_FOUND",
+    description: "The endpoint or the resource does not exist.",
+  },
+  {
+    status: 405,
+    code: "METHOD_NOT_ALLOWED",
+    description:
+      "The endpoint exists but not with this method; see the `Allow` header.",
+  },
+  {
+    status: 409,
+    code: "CONFLICT",
+    description:
+      "The resource's state does not allow the change, e.g. the project is completed or not all tasks are done yet.",
+  },
+  {
+    status: 415,
+    code: "UNSUPPORTED_MEDIA_TYPE",
+    description: "A body was sent without `Content-Type: application/json`.",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// OpenAPI document
+
+export type ApiErrorResponseStatus = ApiErrorStatus | 401;
+
+export const API_ERROR_RESPONSES: Record<ApiErrorResponseStatus, string> = {
+  400: "Invalid request (VALIDATION_ERROR, INVALID_JSON or BAD_REQUEST).",
+  401: "Missing, invalid or expired API key.",
+  403: "Not allowed for your team role.",
+  404: "The resource does not exist.",
+  409: "The state of the resource does not allow the change.",
+};
+
+function responseSchema(response: ApiResponse): JsonSchema | undefined {
+  if (!response.schema) return undefined;
+  const item = ref(response.schema);
+  const data = response.list ? { type: "array", items: item } : item;
+  return {
+    type: "object",
+    required: response.paginated ? ["data", "nextCursor"] : ["data"],
+    properties: {
+      data,
+      ...(response.paginated && { nextCursor: nullable(idSchema) }),
+    },
+  };
+}
+
+function exampleBody(response: ApiResponse) {
+  if (response.example === undefined) return undefined;
+  return response.paginated
+    ? { data: response.example, nextCursor: null }
+    : { data: response.example };
+}
+
+export function buildOpenApiDocument(serverUrl: string, api: LocalizedApi) {
+  const paths: Record<string, Record<string, unknown>> = {};
+  const tagNames = new Map(api.tags.map((tag) => [tag.key, tag.name]));
+
+  for (const endpoint of api.endpoints) {
+    const errors = [401, ...endpoint.errors].sort(
+      (a, b) => a - b,
+    ) as ApiErrorResponseStatus[];
+    const responses: Record<string, unknown> = {
+      [endpoint.response.status]: {
+        description: endpoint.response.description,
+        ...(endpoint.response.schema && {
+          content: {
+            "application/json": {
+              schema: responseSchema(endpoint.response),
+              example: exampleBody(endpoint.response),
+            },
+          },
+        }),
+      },
+    };
+    for (const status of errors) {
+      responses[status] = {
+        description: api.errorResponses[status],
+        content: { "application/json": { schema: ref("Error") } },
+      };
+    }
+
+    paths[endpoint.path] ??= {};
+    paths[endpoint.path]![endpoint.method.toLowerCase()] = {
+      operationId: endpoint.operationId,
+      tags: [tagNames.get(endpoint.tag)],
+      summary: endpoint.summary,
+      ...(endpoint.description && { description: endpoint.description }),
+      ...(endpoint.parameters && { parameters: endpoint.parameters }),
+      ...(endpoint.requestBody && {
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: ref(endpoint.requestBody.schema),
+              example: endpoint.requestBody.example,
+            },
+          },
+        },
+      }),
+      responses,
+    };
+  }
+
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: api.title,
+      version: API_INTRO.version,
+      description: api.intro,
+    },
+    servers: [{ url: serverUrl }],
+    security: [{ bearerAuth: [] }, { apiKeyHeader: [] }],
+    tags: api.tags.map((tag) => ({
+      name: tag.name,
+      description: tag.description,
+    })),
+    paths,
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          description: "`Authorization: Bearer tasca_…`",
+        },
+        apiKeyHeader: {
+          type: "apiKey",
+          in: "header",
+          name: "X-API-Key",
+        },
+      },
+      schemas: api.schemas,
+    },
+  };
+}
+
+export const API_SCHEMAS = schemas;
