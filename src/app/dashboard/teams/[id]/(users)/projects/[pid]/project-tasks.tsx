@@ -39,7 +39,7 @@ import { StatusSettingsDialog } from "~/app/dashboard/teams/[id]/(users)/project
 import { TaskBoard } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-board";
 import {
   DueDate,
-  EditorMenu,
+  EditorSelect,
   StatusMenu,
   type TaskPatch,
   useQuickUpdate,
@@ -75,10 +75,23 @@ function TaskRow({
   const [checked, setChecked] = useProjectTaskCheck(task);
   const firstLine = task.description?.split("\n").find((line) => line.trim());
 
+  // A click anywhere on the row opens the task. Controls in the row (checkbox,
+  // status, editor) keep their own behaviour, and so do clicks inside their
+  // popups, which React bubbles up through the portal.
+  const openFromRow = (event: React.MouseEvent<HTMLLIElement>) => {
+    const target = event.target as HTMLElement;
+    if (!event.currentTarget.contains(target)) return;
+    if (target.closest("button, a, input, label, [role='combobox']")) return;
+    // don't open while the user is selecting text
+    if (window.getSelection()?.toString()) return;
+    onOpen();
+  };
+
   return (
     <li
+      onClick={openFromRow}
       className={cn(
-        "flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 transition-colors sm:flex-nowrap sm:items-center",
+        "flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 transition-colors sm:flex-nowrap sm:items-center",
         checked ? "bg-muted/40" : "hover:bg-muted/30",
       )}
     >
@@ -114,14 +127,13 @@ function TaskRow({
           />
         </div>
         <DueDate task={task} today={today} />
-        <div className="ml-auto sm:ml-0">
-          <EditorMenu
-            task={task}
-            members={members}
-            disabled={!editable}
-            onChange={(editorId) => onQuickUpdate({ editorId })}
-          />
-        </div>
+        <EditorSelect
+          task={task}
+          members={members}
+          disabled={!editable}
+          onChange={(editorId) => onQuickUpdate({ editorId })}
+          className="ml-auto w-44 sm:ml-0"
+        />
       </div>
     </li>
   );
