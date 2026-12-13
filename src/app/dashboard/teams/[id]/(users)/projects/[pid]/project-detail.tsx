@@ -7,7 +7,7 @@ import { IconCircleCheck, IconCircleDashed } from "@tabler/icons-react";
 import { api, type RouterOutputs } from "~/trpc/react";
 import ProjectTasksTable from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/project-tasks";
 import { Button } from "~/components/ui/button";
-import { cn, isProjectDone, showErrorToast, showToast } from "~/lib/utils";
+import { isProjectDone, showErrorToast, showToast } from "~/lib/utils";
 import { type ProjectView, storeProjectView } from "~/lib/project-view";
 import { PageHeader } from "~/components/ui/site-header";
 import { StatusBadge } from "~/components/ui/status-badge";
@@ -66,13 +66,7 @@ export default function ProjectDetail({
   };
 
   return (
-    <div
-      className={cn(
-        "mx-auto w-full",
-        // the board needs room for its columns
-        view === "board" ? "max-w-7xl" : "max-w-3xl",
-      )}
-    >
+    <div className="w-full">
       <PageHeader
         back={{
           href: `/dashboard/teams/${project.teamId}/projects`,
