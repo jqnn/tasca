@@ -35,6 +35,11 @@ import {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { ProfileImageDialog } from "~/components/dialogs/profile-image-dialog";
 import { UserAvatar } from "~/components/user-avatar";
 
@@ -54,6 +59,19 @@ export function SidebarUser({
 
   const userName = session.user.userName;
   const name = session.user.displayName ?? userName;
+
+  const profileImageItem = (
+    <DropdownMenuItem
+      disabled={demo}
+      onSelect={() => {
+        if (isMobile) setOpenMobile(false);
+        setImageOpen(true);
+      }}
+    >
+      <IconPhoto aria-hidden="true" />
+      {t("user.profileImage.menu")}
+    </DropdownMenuItem>
+  );
 
   return (
     <SidebarMenu>
@@ -112,16 +130,21 @@ export function SidebarUser({
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
-                {!demo && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      if (isMobile) setOpenMobile(false);
-                      setImageOpen(true);
-                    }}
-                  >
-                    <IconPhoto aria-hidden="true" />
-                    {t("user.profileImage.menu")}
-                  </DropdownMenuItem>
+                {demo ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="block">{profileImageItem}</span>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side={isMobile ? "top" : "right"}
+                      sideOffset={4}
+                      className="max-w-60"
+                    >
+                      {t("demo.profileImage")}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  profileImageItem
                 )}
                 <DropdownMenuItem asChild>
                   <Link
