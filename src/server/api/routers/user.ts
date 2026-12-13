@@ -11,6 +11,7 @@ import {
   createUserInput,
   idInput,
   searchUsersInput,
+  setUserActiveInput,
   updateProfileImageInput,
   updateUserEmailInput,
   updateUserRoleInput,
@@ -53,6 +54,7 @@ export const userRouter = createTRPCRouter({
       select: {
         ...publicUserSelect,
         role: true,
+        active: true,
         email: true,
         authMethodId: true,
         authMethod: { select: { type: true } },
@@ -70,13 +72,15 @@ export const userRouter = createTRPCRouter({
 
   /**
    * Server-side user lookup (e.g. for the invite dialog) so clients do not
-   * need to download the whole user table. Never returns secrets.
+   * need to download the whole user table. Never returns secrets or
+   * deactivated users.
    */
   search: protectedProcedure
     .input(searchUsersInput)
     .query(async ({ ctx, input }) => {
       return ctx.db.user.findMany({
         where: {
+          active: true,
           OR: [
             { userName: { contains: input.query } },
             { displayName: { contains: input.query } },
@@ -150,29 +154,45 @@ export const userRouter = createTRPCRouter({
       }
     }),
 
-  delete: adminProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-    await assertNotProtectedDemoUser(ctx.db, input.id);
-    const target = await ctx.db.user.findUnique({
-      where: { id: input.id },
-      select: { userName: true },
-    });
-    const result = await ctx.db.$transaction(async (tx) => {
-      await tx.team.deleteMany({
-        where: {
-          AND: [{ createdById: input.id }, { personal: true }],
-        },
+  /**
+   * Deactivates or reactivates a user. Users are never deleted: their
+   * processes, tasks and audit entries keep pointing at them. Deactivating
+   * ends their sessions at once; API keys are rejected while they are
+   * inactive (see `authenticateApiKey`) and work again after reactivation.
+   */
+  setActive: adminProcedure
+    .input(setUserActiveInput)
+    .mutation(async ({ ctx, input }) => {
+      if (!input.active && input.id === ctx.user.id) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "You cannot deactivate your own account.",
+        });
+      }
+      await assertNotProtectedDemoUser(ctx.db, input.id);
+      const before = await ctx.db.user.findUnique({
+        where: { id: input.id },
+        select: { active: true, userName: true },
       });
-      return tx.user.deleteMany({ where: { id: input.id } });
-    });
-    if (result.count > 0) {
+      if (!before) throw new TRPCError({ code: "NOT_FOUND" });
+      if (before.active === input.active) return { active: input.active };
+
+      await ctx.db.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: input.id },
+          data: { active: input.active },
+        });
+        if (!input.active) {
+          await tx.session.deleteMany({ where: { userId: input.id } });
+        }
+      });
       await audit(ctx.db, {
-        action: "USER_DELETED",
+        action: input.active ? "USER_ACTIVATED" : "USER_DEACTIVATED",
         actor: actorOf(ctx),
-        target: { id: input.id, name: target?.userName ?? null },
+        target: { id: input.id, name: before.userName },
       });
-    }
-    return result;
-  }),
+      return { active: input.active };
+    }),
 
   // Role of the calling user, freshly loaded from the database by protectedProcedure.
   getRole: protectedProcedure.query(({ ctx }) => {

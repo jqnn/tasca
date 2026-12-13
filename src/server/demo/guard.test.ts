@@ -16,8 +16,7 @@ function withTargetUser(userName: string) {
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   mock = createMockDb({
-    user: ["findUnique", "update", "deleteMany"],
-    team: ["deleteMany"],
+    user: ["findUnique", "update"],
     authMethod: ["create"],
   });
 });
@@ -27,13 +26,15 @@ afterEach(() => {
 });
 
 describe("demo mode guards", () => {
-  it("protects the demo accounts from deletion and role changes", async () => {
+  it("protects the demo accounts from deactivation and role changes", async () => {
     vi.stubEnv("DEMO", "true");
     const caller = createTestCaller(mock);
 
     for (const userName of ["admin", "demo"]) {
       withTargetUser(userName);
-      await expect(caller.user.delete({ id: 2 })).rejects.toMatchObject({
+      await expect(
+        caller.user.setActive({ id: 2, active: false }),
+      ).rejects.toMatchObject({
         code: "FORBIDDEN",
         message: "demo-restricted",
       });

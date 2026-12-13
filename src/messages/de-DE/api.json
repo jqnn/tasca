@@ -64,7 +64,7 @@
     "openapiText": "Eine maschinenlesbare Beschreibung gibt es als OpenAPI-3.1-Dokument. Importiere es in Postman, Insomnia oder einen Client-Generator.",
     "authentication": "Authentifizierung",
     "authenticationText": "Erstelle auf der Seite API-Schlüssel einen Schlüssel und sende ihn bei jeder Anfrage im Authorization-Header. Alternativ wird der Header X-API-Key akzeptiert.",
-    "authenticationScope": "Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. API-Schlüssel lassen sich nur in der Weboberfläche verwalten. Widerrufene und abgelaufene Schlüssel sowie Schlüssel gelöschter Benutzer werden mit 401 abgelehnt.",
+    "authenticationScope": "Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. API-Schlüssel lassen sich nur in der Weboberfläche verwalten. Widerrufene und abgelaufene Schlüssel sowie Schlüssel deaktivierter Benutzer werden mit 401 abgelehnt.",
     "quickstart": "Schnellstart: Aufgabe anlegen",
     "quickstartSteps": {
       "teams": "Das Team finden, zu dem das Projekt gehört.",

@@ -2,6 +2,7 @@ import { PageBody, SiteHeader, SiteTitle } from "~/components/ui/site-header";
 import UsersTable from "~/app/dashboard/(admin)/users/table";
 import { getTranslations } from "next-intl/server";
 import { api, HydrateClient } from "~/trpc/server";
+import { auth } from "~/server/auth";
 import {
   DEMO_ADMIN_USER_NAME,
   isDemoMode,
@@ -11,6 +12,7 @@ import {
 // Access is restricted to ADMINISTRATORs by the (admin) layout.
 export default async function UsersPage() {
   const t = await getTranslations();
+  const session = await auth();
 
   void api.user.findAll.prefetch();
   void api.settings.get.prefetch();
@@ -24,6 +26,7 @@ export default async function UsersPage() {
       <PageBody>
         <HydrateClient>
           <UsersTable
+            currentUserId={Number(session?.user.id)}
             protectedUserNames={
               isDemoMode()
                 ? [...PROTECTED_DEMO_USER_NAMES]

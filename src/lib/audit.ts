@@ -18,6 +18,9 @@ export const AUDIT_CATEGORIES = {
   users: [
     "USER_CREATED",
     "USER_PROVISIONED",
+    "USER_DEACTIVATED",
+    "USER_ACTIVATED",
+    // users are no longer deleted; kept for older log entries
     "USER_DELETED",
     "USER_ROLE_CHANGED",
     "USER_EMAIL_CHANGED",

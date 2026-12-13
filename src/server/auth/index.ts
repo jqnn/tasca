@@ -31,6 +31,9 @@ export const auth = cache(async (): Promise<Session | null> => {
   if (!result) return null;
 
   const { session, user } = result;
+  // deactivating a user deletes their sessions; this covers the race with a
+  // sign-in that was already in progress
+  if (user.active === false) return null;
   return {
     user: {
       id: String(user.id),

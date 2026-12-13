@@ -29,6 +29,11 @@ export const updateUserRoleInput = z.object({
   role: z.nativeEnum(Role),
 });
 
+export const setUserActiveInput = z.object({
+  id,
+  active: z.boolean(),
+});
+
 /** Email address of a local user; null removes it. */
 export const updateUserEmailInput = z.object({
   id,

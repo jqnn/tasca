@@ -12,7 +12,7 @@ export function demoRestrictedError() {
 
 /**
  * In demo mode, the shared `admin` and `demo` accounts must stay usable for
- * every visitor: they cannot be deleted or have their role changed.
+ * every visitor: they cannot be deactivated or have their role changed.
  */
 export async function assertNotProtectedDemoUser(
   db: typeof Db,

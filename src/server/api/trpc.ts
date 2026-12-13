@@ -168,8 +168,8 @@ export const publicProcedure = t.procedure
  * Protected (authenticated) procedure
  *
  * If you want a query or mutation to ONLY be accessible to logged in users, use this. It verifies
- * the session is valid, re-loads the user from the database (so a demoted user, or the user of an
- * API key, loses access immediately) and exposes `ctx.user = { id, role }`.
+ * the session is valid, re-loads the user from the database (so a demoted or deactivated user, or
+ * the user of an API key, loses access immediately) and exposes `ctx.user = { id, role }`.
  *
  * @see https://trpc.io/docs/procedures
  */
@@ -187,7 +187,7 @@ export const protectedProcedure = t.procedure
     }
 
     const user = await ctx.db.user.findUnique({
-      where: { id: userId },
+      where: { id: userId, active: true },
       select: { id: true, role: true },
     });
     if (!user) {

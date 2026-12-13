@@ -126,6 +126,13 @@ async function verifyCredentials(
     return null;
   }
 
+  // Deactivated users cannot sign in. Hash anyway, so the response time does
+  // not tell whether an account is deactivated.
+  if (!user.active) {
+    await verifyDummyPassword(password);
+    return null;
+  }
+
   const authMethod = await db.authMethod.findFirst({
     where: { id: user.authMethodId },
     omit: { password: false },

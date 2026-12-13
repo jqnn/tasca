@@ -6,7 +6,7 @@
 
 Teams, Projekte, Projektaufgaben und Prozesse von tasca aus Skripten und anderen Tools lesen und ändern.
 
-**Authentifizierung.** Erstelle in tasca unter *API-Schlüssel* (Benutzermenü) einen API-Schlüssel und sende ihn bei jeder Anfrage mit, entweder als `Authorization: Bearer <key>` oder als `X-API-Key: <key>`. Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. Schlüssel lassen sich jederzeit widerrufen und funktionieren nicht mehr, sobald der Benutzer gelöscht wird.
+**Authentifizierung.** Erstelle in tasca unter *API-Schlüssel* (Benutzermenü) einen API-Schlüssel und sende ihn bei jeder Anfrage mit, entweder als `Authorization: Bearer <key>` oder als `X-API-Key: <key>`. Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. Schlüssel lassen sich jederzeit widerrufen und funktionieren nicht, solange der Benutzer deaktiviert ist.
 
 **Rate-Limit.** Jeder API-Schlüssel darf pro Minute nur eine begrenzte Zahl von Anfragen senden, die ein Administrator festlegt. Kurze Spitzen bis zum Limit sind kein Problem; danach füllt sich das Limit im Lauf der Minute gleichmäßig wieder auf. Antworten enthalten `RateLimit-Limit`, `RateLimit-Remaining` und `RateLimit-Reset` (Sekunden, bis das volle Limit wieder verfügbar ist). Oberhalb des Limits schlagen Anfragen mit `429 TOO_MANY_REQUESTS` fehl; warte die in `Retry-After` angegebene Zahl von Sekunden, bevor du die nächste sendest.
 

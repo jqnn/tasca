@@ -69,8 +69,8 @@ export type ApiKeyPrincipal = {
 };
 
 /**
- * Resolves a key to its (still existing) user. Returns null for malformed,
- * unknown and expired keys. Records the use, throttled to one write per
+ * Resolves a key to its (still active) user. Returns null for malformed,
+ * unknown and expired keys and for keys of deactivated users. Records the use, throttled to one write per
  * {@link API_KEY_TOUCH_INTERVAL_MS}.
  */
 export async function authenticateApiKey(
@@ -87,11 +87,17 @@ export async function authenticateApiKey(
       expiresAt: true,
       lastUsedAt: true,
       user: {
-        select: { id: true, role: true, userName: true, displayName: true },
+        select: {
+          id: true,
+          role: true,
+          userName: true,
+          displayName: true,
+          active: true,
+        },
       },
     },
   });
-  if (!apiKey) return null;
+  if (!apiKey?.user.active) return null;
   if (apiKey.expiresAt && apiKey.expiresAt.getTime() <= now.getTime()) {
     return null;
   }
@@ -106,5 +112,6 @@ export async function authenticateApiKey(
       .catch(() => undefined);
   }
 
-  return { apiKeyId: apiKey.id, user: apiKey.user };
+  const { id, role, userName, displayName } = apiKey.user;
+  return { apiKeyId: apiKey.id, user: { id, role, userName, displayName } };
 }

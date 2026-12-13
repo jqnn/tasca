@@ -6,7 +6,7 @@
 
 Read and change teams, projects, project tasks and processes of tasca from scripts and other tools.
 
-**Authentication.** Create an API key in tasca under *API keys* (user menu) and send it with every request, either as `Authorization: Bearer <key>` or as `X-API-Key: <key>`. A key acts as the user who created it, with that user's current role and team memberships: it can see and change exactly what the user can in the web interface. Keys can be revoked at any time and stop working when the user is deleted.
+**Authentication.** Create an API key in tasca under *API keys* (user menu) and send it with every request, either as `Authorization: Bearer <key>` or as `X-API-Key: <key>`. A key acts as the user who created it, with that user's current role and team memberships: it can see and change exactly what the user can in the web interface. Keys can be revoked at any time and stop working while the user is deactivated.
 
 **Rate limit.** Each API key may send a limited number of requests per minute, set by an administrator. Short bursts up to the limit are fine; the limit then refills continuously over the minute. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds until the full limit is available again). Above the limit, requests fail with `429 TOO_MANY_REQUESTS`; wait the number of seconds in `Retry-After` before sending the next one.
 
