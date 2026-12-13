@@ -129,7 +129,7 @@ export const instanceRouter = createTRPCRouter({
 
         // re-checked inside the transaction in case the template was
         // deleted or moved concurrently
-        if (!template || template.teamId !== input.teamId) return null;
+        if (template?.teamId !== input.teamId) return null;
         templateName = template.name;
 
         const instance = await tx.instanceTemplate.create({

@@ -40,7 +40,7 @@ export const auth = cache(async (): Promise<Session | null> => {
       userName: user.name,
       displayName: user.displayName ?? null,
       // nullable in tasca's table, unlike in Better Auth's default schema
-      email: (user.email as string | null) ?? null,
+      email: user.email ?? null,
       image: user.image ?? null,
     },
     expires: session.expiresAt.toISOString(),

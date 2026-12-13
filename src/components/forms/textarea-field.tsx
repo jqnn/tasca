@@ -42,7 +42,7 @@ export function TextareaField<
           <FormControl>
             <Textarea
               {...field}
-              value={(field.value as string | undefined) ?? ""}
+              value={field.value ?? ""}
               placeholder={placeholder}
               maxLength={maxLength}
               aria-required={required ? true : undefined}

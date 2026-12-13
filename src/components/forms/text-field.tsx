@@ -44,7 +44,7 @@ export function TextField<
           <FormControl>
             <Input
               {...field}
-              value={(field.value as string | undefined) ?? ""}
+              value={field.value ?? ""}
               type={type}
               placeholder={placeholder}
               autoComplete={autoComplete}

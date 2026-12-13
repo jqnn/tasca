@@ -70,7 +70,7 @@ const emptyToUndefined = (value: string) => (value === "" ? undefined : value);
  * dropped so the (translated) error map formats it like every other issue.
  */
 function forwardIssues(
-  issues: z.ZodIssue[],
+  issues: z.core.$ZodIssue[],
   ctx: z.RefinementCtx,
   path: string,
 ) {
@@ -204,10 +204,10 @@ export const createAuthMethodFormSchema = z
     const require = (path: "accountSuffix" | "usersDN" | "uidAttribute") => {
       if (value[path] !== "") return;
       ctx.addIssue({
-        code: z.ZodIssueCode.too_small,
+        code: "too_small",
         minimum: 1,
         inclusive: true,
-        type: "string",
+        origin: "string",
         path: [path],
       });
     };

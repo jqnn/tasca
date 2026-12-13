@@ -29,7 +29,7 @@ export const createAuthMethodInput = authMethodBaseInput.superRefine(
   (value, ctx) => {
     if (value.type === AuthMethodType.LOCAL) return;
 
-    const check = (path: string, schema: z.ZodTypeAny, input: unknown) => {
+    const check = (path: string, schema: z.ZodType, input: unknown) => {
       const result = schema.safeParse(input);
       if (result.success) return;
       for (const issue of result.error.issues) {

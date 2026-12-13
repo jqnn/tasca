@@ -20,7 +20,7 @@ export default async function ProjectPage({
   const project = await orNull(api.teamProjects.find({ id: projectId }));
   // The project must belong to the team in the URL (team membership is
   // enforced by the team layout); otherwise any id could be read via any team.
-  if (!project || project.teamId !== teamId) {
+  if (project?.teamId !== teamId) {
     notFound();
   }
 

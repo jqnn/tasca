@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, type Mock } from "vitest";
-import type { db as Db } from "~/server/db";
 import { generateApiKey } from "~/server/api-keys";
 import { createMockDb, type MockDb } from "~/test/trpc";
 import { handleApiRequest, matchRoutes } from "./handler";
@@ -53,7 +52,7 @@ function request(
   };
   const segments = path.split("?")[0]!.split("/").filter(Boolean);
   return handleApiRequest(new Request(`${BASE}${path}`, init), segments, {
-    db: db as unknown as typeof Db,
+    db,
   });
 }
 
@@ -267,7 +266,7 @@ describe("REST API", () => {
     it("books time as the key's user", async () => {
       withProject();
       db.projectTask.findUnique.mockResolvedValue(taskRow as never);
-      db.timeEntry.create.mockResolvedValue(entryRow as never);
+      db.timeEntry.create.mockResolvedValue(entryRow);
 
       const response = await request("POST", "/tasks/140/time-entries", {
         body: { minutes: 90, date: "2026-12-14" },

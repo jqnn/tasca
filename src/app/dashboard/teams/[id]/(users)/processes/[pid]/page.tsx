@@ -18,7 +18,7 @@ export default async function ProcessPage({
   const instance = await orNull(api.instance.find({ id: processId }));
   // The process must belong to the team in the URL (team membership is
   // enforced by the team layout); otherwise any id could be read via any team.
-  if (!instance || instance.teamId !== teamId) {
+  if (instance?.teamId !== teamId) {
     notFound();
   }
 
