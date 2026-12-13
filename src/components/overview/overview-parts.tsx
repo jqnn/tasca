@@ -41,7 +41,10 @@ export function StatTile({
         )}
       >
         {warning && (
-          <IconAlertTriangle aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+          <IconAlertTriangle
+            aria-hidden="true"
+            className="mt-px size-3.5 shrink-0"
+          />
         )}
         <span className="line-clamp-2">{hint}</span>
       </span>
