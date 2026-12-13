@@ -126,14 +126,14 @@ function TaskRow({
             onChange={(statusId) => onQuickUpdate({ statusId })}
           />
         </div>
-        <DueDate task={task} today={today} />
         <EditorSelect
           task={task}
           members={members}
           disabled={!editable}
           onChange={(editorId) => onQuickUpdate({ editorId })}
-          className="ml-auto w-44 sm:ml-0"
+          className="ml-auto w-48 sm:ml-0"
         />
+        <DueDate task={task} today={today} />
       </div>
     </li>
   );
