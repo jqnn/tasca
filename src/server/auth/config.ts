@@ -158,7 +158,7 @@ export const authConfig = {
   pages: {
     signIn: "/",
     error: "/",
-    newUser: "/dashboard/teams",
+    newUser: "/dashboard/home",
     signOut: "/logout",
   },
   secret: env.AUTH_SECRET,

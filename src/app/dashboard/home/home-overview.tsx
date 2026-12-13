@@ -1,0 +1,434 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import type { Role, TeamRole } from "@prisma/client";
+import {
+  IconBulb,
+  IconChecklist,
+  IconChevronRight,
+  IconCircleCheck,
+  IconFolder,
+  IconListCheck,
+  IconMailOpened,
+  IconShieldCheck,
+  IconTemplate,
+  IconUser,
+  IconUsersGroup,
+} from "@tabler/icons-react";
+import { api } from "~/trpc/react";
+import { Button } from "~/components/ui/button";
+import { Skeleton } from "~/components/ui/skeleton";
+import { PageHeader } from "~/components/ui/site-header";
+import { ProcessRow } from "~/components/cards/process-row";
+import {
+  Panel,
+  PanelEmpty,
+  StatTile,
+} from "~/components/overview/overview-parts";
+import {
+  OVERVIEW_COMPLETED_DAYS,
+  OVERVIEW_STALE_DAYS,
+} from "~/lib/team-overview";
+import type { MessageKey } from "~/lib/i18n";
+
+const GLOBAL_ROLE_LABEL: Record<Role, MessageKey> = {
+  ADMINISTRATOR: "common.roles.administrator",
+  OPERATOR: "common.roles.operator",
+  USER: "common.roles.user",
+};
+
+const GLOBAL_ROLE_TEXT: Record<Role, MessageKey> = {
+  ADMINISTRATOR: "home.permissions.global.administrator",
+  OPERATOR: "home.permissions.global.operator",
+  USER: "home.permissions.global.user",
+};
+
+const TEAM_ROLES: { role: TeamRole; label: MessageKey; text: MessageKey }[] = [
+  {
+    role: "MEMBER",
+    label: "common.roles.member",
+    text: "home.permissions.team.member",
+  },
+  {
+    role: "ADMINISTRATOR",
+    label: "common.roles.administrator",
+    text: "home.permissions.team.administrator",
+  },
+  {
+    role: "OWNER",
+    label: "common.roles.owner",
+    text: "home.permissions.team.owner",
+  },
+];
+
+const TEAM_ROLE_LABEL = Object.fromEntries(
+  TEAM_ROLES.map(({ role, label }) => [role, label]),
+) as Record<TeamRole, MessageKey>;
+
+/** The general landing page: own work across all teams plus a short guide. */
+export function HomeOverview({ name }: { name: string }) {
+  const t = useTranslations();
+  const { data, status } = api.home.overview.useQuery();
+
+  return (
+    <div className="flex w-full flex-col gap-8">
+      <PageHeader
+        title={name ? t("home.title", { name }) : t("common.sidebar.home")}
+        description={t("home.description")}
+        className="pb-0"
+      />
+
+      {status !== "success" ? (
+        <HomeSkeleton />
+      ) : (
+        <>
+          {data.counts.invites > 0 && (
+            <InviteNotice
+              count={data.counts.invites}
+              teams={data.invites.map((invite) => invite.team.name)}
+            />
+          )}
+
+          <section
+            aria-label={t("home.figures")}
+            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+          >
+            <StatTile
+              href="#my-tasks"
+              icon={<IconUser />}
+              label={t("home.stats.myTasks")}
+              value={data.counts.myTasks}
+              hint={t("home.stats.myTasksHint", {
+                count: data.teams.filter((team) => team.myTasks > 0).length,
+              })}
+            />
+            <StatTile
+              href="#my-teams"
+              icon={<IconChecklist />}
+              label={t("home.stats.openProcesses")}
+              value={data.counts.openProcesses}
+              hint={
+                data.counts.staleProcesses > 0
+                  ? t("team.overview.stats.stale", {
+                      count: data.counts.staleProcesses,
+                      days: OVERVIEW_STALE_DAYS,
+                    })
+                  : t("team.overview.stats.noneStale")
+              }
+              warning={data.counts.staleProcesses > 0}
+            />
+            <StatTile
+              icon={<IconCircleCheck />}
+              label={t("home.stats.completed")}
+              value={data.counts.completedProcesses}
+              hint={t("team.overview.stats.lastDays", {
+                days: OVERVIEW_COMPLETED_DAYS,
+              })}
+            />
+            <StatTile
+              href="#my-teams"
+              icon={<IconFolder />}
+              label={t("home.stats.openProjects")}
+              value={data.counts.openProjects}
+              hint={
+                data.counts.unassignedTasks > 0
+                  ? t("team.overview.stats.unassigned", {
+                      count: data.counts.unassignedTasks,
+                    })
+                  : t("team.overview.stats.allAssigned")
+              }
+              warning={data.counts.unassignedTasks > 0}
+            />
+          </section>
+
+          <div className="grid gap-6 lg:grid-cols-5">
+            <Panel
+              id="my-tasks"
+              title={t("home.myTasks.title")}
+              description={t("home.myTasks.description")}
+              className="scroll-mt-20 lg:col-span-3"
+            >
+              {data.myTasks.length > 0 ? (
+                <ul className="divide-y overflow-hidden rounded-lg border">
+                  {data.myTasks.map((task) => (
+                    <li key={task.id}>
+                      <Link
+                        href={`/dashboard/teams/${task.project.teamId}/projects/${task.project.id}`}
+                        className="hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 px-4 py-3 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="bg-signal size-1.5 shrink-0 rounded-full"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
+                            {task.task}
+                          </span>
+                          <span className="text-muted-foreground block truncate text-xs">
+                            {task.project.name} ·{" "}
+                            {task.project.team.personal
+                              ? t("team.list.personal")
+                              : task.project.team.name}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <PanelEmpty>{t("home.myTasks.empty")}</PanelEmpty>
+              )}
+              {data.counts.myTasks > data.myTasks.length && (
+                <p className="text-muted-foreground mt-2 text-xs">
+                  {t("team.overview.more", {
+                    count: data.counts.myTasks - data.myTasks.length,
+                  })}
+                </p>
+              )}
+            </Panel>
+
+            <Panel
+              id="my-teams"
+              title={t("home.teams.title")}
+              description={t("home.teams.description")}
+              link={{
+                href: "/dashboard/teams",
+                label: t("team.overview.showAll"),
+              }}
+              className="scroll-mt-20 lg:col-span-2"
+            >
+              {data.teams.length > 0 ? (
+                <ul className="divide-y overflow-hidden rounded-lg border">
+                  {data.teams.map((team) => (
+                    <li key={team.id}>
+                      <Link
+                        href={`/dashboard/teams/${team.id}/overview`}
+                        className="group hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 px-4 py-3 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                      >
+                        {/* the badge wraps below the text when space runs out */}
+                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <span className="min-w-0 flex-1 basis-48">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="truncate text-sm font-medium">
+                                {team.personal
+                                  ? t("team.list.personal")
+                                  : team.name}
+                              </span>
+                              {!team.personal && (
+                                <span className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium">
+                                  {t(TEAM_ROLE_LABEL[team.role])}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-muted-foreground block truncate text-xs">
+                              {t("home.teams.processes", {
+                                count: team.openProcesses,
+                              })}{" "}
+                              ·{" "}
+                              {t("home.teams.projects", {
+                                count: team.openProjects,
+                              })}
+                            </span>
+                          </span>
+                          {team.myTasks > 0 && (
+                            <span className="bg-signal-soft text-signal-foreground shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
+                              {t("home.teams.myTasks", { count: team.myTasks })}
+                            </span>
+                          )}
+                        </span>
+                        <IconChevronRight
+                          aria-hidden="true"
+                          className="text-muted-foreground/60 group-hover:text-foreground size-4 shrink-0 transition-colors"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <PanelEmpty>{t("home.teams.empty")}</PanelEmpty>
+              )}
+            </Panel>
+          </div>
+
+          <Panel
+            title={t("home.myProcesses.title")}
+            description={t("home.myProcesses.description")}
+          >
+            {data.myProcesses.length > 0 ? (
+              <ul className="divide-y overflow-hidden rounded-lg border">
+                {data.myProcesses.map((process) => (
+                  <ProcessRow key={process.id} process={process} />
+                ))}
+              </ul>
+            ) : (
+              <PanelEmpty>{t("home.myProcesses.empty")}</PanelEmpty>
+            )}
+            {data.counts.myProcesses > data.myProcesses.length && (
+              <p className="text-muted-foreground mt-2 text-xs">
+                {t("team.overview.more", {
+                  count: data.counts.myProcesses - data.myProcesses.length,
+                })}
+              </p>
+            )}
+          </Panel>
+
+          <Guide role={data.role} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function InviteNotice({ count, teams }: { count: number; teams: string[] }) {
+  const t = useTranslations();
+  return (
+    <aside className="bg-signal-soft/60 border-signal/40 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border p-4 sm:p-5">
+      <span
+        aria-hidden="true"
+        className="bg-signal-soft text-signal-foreground grid size-10 shrink-0 place-items-center rounded-full [&_svg]:size-5"
+      >
+        <IconMailOpened />
+      </span>
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-display font-semibold">
+          {t("home.invites.title", { count })}
+        </p>
+        <p className="text-muted-foreground text-sm">
+          {t("home.invites.description", { teams: teams.join(", ") })}
+        </p>
+      </div>
+      <Button asChild>
+        <Link href="/dashboard/invites">{t("home.invites.action")}</Link>
+      </Button>
+    </aside>
+  );
+}
+
+/** Static primer on the concepts and the caller's permissions. */
+function Guide({ role }: { role: Role }) {
+  const t = useTranslations();
+
+  const concepts = [
+    { key: "teams", icon: <IconUsersGroup /> },
+    { key: "templates", icon: <IconTemplate /> },
+    { key: "processes", icon: <IconListCheck /> },
+    { key: "projects", icon: <IconFolder /> },
+  ] as const;
+
+  return (
+    <section aria-labelledby="home-guide" className="flex flex-col gap-4">
+      <div>
+        <h2
+          id="home-guide"
+          className="font-display text-lg font-semibold tracking-tight"
+        >
+          {t("home.guide.title")}
+        </h2>
+        <p className="text-muted-foreground mt-0.5 text-sm">
+          {t("home.guide.description")}
+        </p>
+      </div>
+
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {concepts.map((concept) => (
+          <li
+            key={concept.key}
+            className="bg-card flex flex-col gap-2 rounded-xl border p-4 sm:p-5"
+          >
+            <span
+              aria-hidden="true"
+              className="bg-muted text-muted-foreground grid size-9 place-items-center rounded-lg [&_svg]:size-[18px]"
+            >
+              {concept.icon}
+            </span>
+            <h3 className="font-display text-base font-semibold">
+              {t(`home.guide.${concept.key}.title`)}
+            </h3>
+            <p className="text-muted-foreground text-sm text-pretty">
+              {t(`home.guide.${concept.key}.text`)}
+            </p>
+          </li>
+        ))}
+      </ul>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div className="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5">
+          <h3 className="font-display flex items-center gap-2 text-base font-semibold">
+            <IconShieldCheck
+              aria-hidden="true"
+              className="text-muted-foreground size-[18px]"
+            />
+            {t("home.permissions.title")}
+          </h3>
+          <div>
+            <p className="text-muted-foreground text-xs">
+              {t("home.permissions.role")}
+            </p>
+            <p className="mt-0.5 text-sm">
+              <span className="font-medium">{t(GLOBAL_ROLE_LABEL[role])}</span>
+              {" – "}
+              {t(GLOBAL_ROLE_TEXT[role])}
+            </p>
+          </div>
+          <div>
+            <p className="text-muted-foreground mb-1.5 text-xs">
+              {t("home.permissions.teamRoles")}
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              {TEAM_ROLES.map(({ role: teamRole, label, text }) => (
+                <React.Fragment key={teamRole}>
+                  <dt className="font-medium">{t(label)}</dt>
+                  <dd className="text-muted-foreground">{t(text)}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          </div>
+        </div>
+
+        <div className="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5">
+          <h3 className="font-display flex items-center gap-2 text-base font-semibold">
+            <IconBulb
+              aria-hidden="true"
+              className="text-muted-foreground size-[18px]"
+            />
+            {t("home.tips.title")}
+          </h3>
+          <ul className="flex flex-col gap-2 text-sm">
+            {[
+              t("home.tips.autosave"),
+              t("home.tips.stale", { days: OVERVIEW_STALE_DAYS }),
+              t("home.tips.theme"),
+            ].map((tip) => (
+              <li key={tip} className="flex gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="bg-primary mt-2 size-1.5 shrink-0 rounded-full"
+                />
+                <span className="text-muted-foreground">{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="flex flex-col gap-8" aria-busy="true">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-28 rounded-xl" />
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Skeleton className="h-56 rounded-lg lg:col-span-3" />
+        <Skeleton className="h-56 rounded-lg lg:col-span-2" />
+      </div>
+      <Skeleton className="h-48 rounded-lg" />
+    </div>
+  );
+}

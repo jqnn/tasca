@@ -57,7 +57,7 @@ export function LoginForm({
         return;
       }
 
-      router.push("/dashboard/teams");
+      router.push("/dashboard/home");
     } catch {
       setError(t("error"));
     } finally {

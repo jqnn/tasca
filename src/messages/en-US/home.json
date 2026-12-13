@@ -1,0 +1,76 @@
+{
+  "title": "Hello, {name}",
+  "description": "What matters across all your teams at a glance – and everything you need to know to work with tasca.",
+  "figures": "Key figures",
+  "stats": {
+    "myTasks": "My tasks",
+    "myTasksHint": "{count, plural, =0 {Nothing to do right now} one {in # team} other {in # teams}}",
+    "openProcesses": "Open processes",
+    "completed": "Completed",
+    "openProjects": "Open projects"
+  },
+  "invites": {
+    "title": "{count, plural, one {You have an open invitation} other {You have # open invitations}}",
+    "description": "Join a team to see its processes and projects: {teams}",
+    "action": "View invitations"
+  },
+  "myTasks": {
+    "title": "My tasks",
+    "description": "Project tasks assigned to you across all teams",
+    "empty": "No open tasks are assigned to you right now."
+  },
+  "teams": {
+    "title": "My teams",
+    "description": "Your role and the open work per team",
+    "empty": "You are not in a team yet. Once you accept an invitation, the team shows up here.",
+    "processes": "{count, plural, =0 {no open processes} one {# open process} other {# open processes}}",
+    "projects": "{count, plural, =0 {no open projects} one {# open project} other {# open projects}}",
+    "myTasks": "{count, plural, one {# task for you} other {# tasks for you}}"
+  },
+  "myProcesses": {
+    "title": "Started by you",
+    "description": "Open processes you started",
+    "empty": "You have no open processes you started right now."
+  },
+  "guide": {
+    "title": "How to work with tasca",
+    "description": "The key terms and workflows in brief.",
+    "teams": {
+      "title": "Teams",
+      "text": "All work belongs to a team. Your personal space is a team just for you; you join other teams through an invitation."
+    },
+    "templates": {
+      "title": "Templates",
+      "text": "A template defines which details and tasks a process has, and whether it is signed at the end. Team owners and administrators maintain them."
+    },
+    "processes": {
+      "title": "Processes",
+      "text": "A process is a checklist created from a template. Fill in the details, tick off the tasks and complete it once everything is done."
+    },
+    "projects": {
+      "title": "Projects",
+      "text": "For one-off undertakings: add tasks, assign them to team members and complete the project once all tasks are done."
+    }
+  },
+  "permissions": {
+    "title": "Your permissions",
+    "role": "Your role in tasca",
+    "global": {
+      "user": "You work in the teams you are invited to.",
+      "operator": "You work in your teams and can create teams of your own.",
+      "administrator": "You can create teams and also manage users, authentication methods and the system overview."
+    },
+    "teamRoles": "Roles in a team",
+    "team": {
+      "member": "Starts and works on processes and projects.",
+      "administrator": "Also maintains the team's templates.",
+      "owner": "Also manages members and invitations and can delete the team."
+    }
+  },
+  "tips": {
+    "title": "Good to know",
+    "autosave": "Details in processes are saved automatically.",
+    "stale": "Processes open for more than {days} days are flagged as stuck.",
+    "theme": "Light and dark mode as well as logging out are in the user menu at the bottom left."
+  }
+}
