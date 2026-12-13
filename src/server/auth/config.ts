@@ -34,6 +34,7 @@ export const betterAuthServer = betterAuth({
     fields: { name: "userName" },
     additionalFields: {
       displayName: { type: "string", required: false, input: false },
+      active: { type: "boolean", required: false, input: false },
     },
   },
   session: {

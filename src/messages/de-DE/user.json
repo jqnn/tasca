@@ -65,5 +65,37 @@
       "title": "Entfernt",
       "message": "Dein Profilbild wurde entfernt."
     }
+  },
+  "status": {
+    "label": "Status",
+    "active": "Aktiv",
+    "inactive": "Deaktiviert"
+  },
+  "deactivate": {
+    "action": "Benutzer deaktivieren",
+    "self": "Du kannst dein eigenes Konto nicht deaktivieren",
+    "dialog": {
+      "title": "Benutzer deaktivieren?",
+      "description": "Der Benutzer wird abgemeldet und kann sich nicht mehr anmelden; seine API-Schlüssel funktionieren nicht mehr. Teams, Prozesse und Aufgaben bleiben erhalten, und du kannst das Konto jederzeit wieder aktivieren."
+    },
+    "loading": {
+      "title": "Wird deaktiviert",
+      "message": "Der Benutzer wird deaktiviert..."
+    },
+    "success": {
+      "title": "Deaktiviert",
+      "message": "Der Benutzer wurde deaktiviert."
+    }
+  },
+  "activate": {
+    "action": "Benutzer wieder aktivieren",
+    "loading": {
+      "title": "Wird aktiviert",
+      "message": "Der Benutzer wird wieder aktiviert..."
+    },
+    "success": {
+      "title": "Aktiviert",
+      "message": "Der Benutzer kann sich wieder anmelden."
+    }
   }
 }

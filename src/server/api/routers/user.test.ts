@@ -12,6 +12,7 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   mock = createMockDb({
     user: ["create", "findMany", "update"],
+    session: ["deleteMany"],
     team: ["create"],
     teamMember: ["create"],
     setting: ["findMany"],
@@ -230,8 +231,83 @@ describe("user.search", () => {
         take: 10,
       }),
     );
+    // deactivated users cannot be invited
+    expect(mock.db.user!.findMany!.mock.calls[0]?.[0]).toMatchObject({
+      where: { active: true },
+    });
     await expect(
       createTestCaller(mock).user.search({ query: "jo", take: 21 }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("user.setActive", () => {
+  /** Answers the procedure's lookup of the target user. */
+  function mockTarget(active: boolean) {
+    mock.db.user!.findUnique!.mockImplementation(
+      (args: { select?: Record<string, unknown> }) =>
+        args.select && "active" in args.select
+          ? { userName: "jdoe", active }
+          : { id: 1, role: "ADMINISTRATOR" },
+    );
+  }
+
+  it("deactivates a user and ends their sessions", async () => {
+    mockTarget(true);
+
+    await expect(
+      createTestCaller(mock).user.setActive({ id: 4, active: false }),
+    ).resolves.toEqual({ active: false });
+
+    expect(mock.$transaction).toHaveBeenCalledTimes(1);
+    expect(mock.tx.user!.update).toHaveBeenCalledWith({
+      where: { id: 4 },
+      data: { active: false },
+    });
+    expect(mock.tx.session!.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 4 },
+    });
+  });
+
+  it("reactivates a user without touching sessions", async () => {
+    mockTarget(false);
+
+    await createTestCaller(mock).user.setActive({ id: 4, active: true });
+
+    expect(mock.tx.user!.update).toHaveBeenCalledWith({
+      where: { id: 4 },
+      data: { active: true },
+    });
+    expect(mock.tx.session!.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the state does not change", async () => {
+    mockTarget(false);
+
+    await createTestCaller(mock).user.setActive({ id: 4, active: false });
+
+    expect(mock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not let admins deactivate themselves", async () => {
+    mockTarget(true);
+
+    await expect(
+      createTestCaller(mock).user.setActive({ id: 1, active: false }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("reports unknown users", async () => {
+    mock.db.user!.findUnique!.mockImplementation(
+      (args: { select?: Record<string, unknown> }) =>
+        args.select && "active" in args.select
+          ? null
+          : { id: 1, role: "ADMINISTRATOR" },
+    );
+
+    await expect(
+      createTestCaller(mock).user.setActive({ id: 4, active: false }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

@@ -16,6 +16,8 @@ const user = {
   userName: "j.doe",
   displayName: null,
 };
+/** `user` as the API key lookup returns it. */
+const storedUser = { ...user, active: true };
 
 const OPEN = { id: 31, name: "Open", color: "gray", order: 0, done: false };
 const DONE = { id: 33, name: "Done", color: "green", order: 2, done: true };
@@ -99,7 +101,7 @@ beforeEach(() => {
     id: 1,
     expiresAt: null,
     lastUsedAt: new Date(),
-    user,
+    user: storedUser,
   } as never);
   db.user.findUnique.mockResolvedValue({ id: 4, role: "USER" } as never);
   db.teamMember.findUnique.mockResolvedValue({ role: "MEMBER" } as never);
@@ -131,7 +133,7 @@ describe("REST API", () => {
         id: 2,
         expiresAt: null,
         lastUsedAt: new Date(),
-        user,
+        user: storedUser,
       } as never);
       expect((await request("GET", "/me")).status).toBe(200);
     });
@@ -168,7 +170,7 @@ describe("REST API", () => {
       expect((await json(response)).error?.code).toBe("UNAUTHORIZED");
     });
 
-    it("rejects unknown and expired keys", async () => {
+    it("rejects unknown and expired keys and keys of deactivated users", async () => {
       db.apiKey.findUnique.mockResolvedValue(null);
       expect((await request("GET", "/me")).status).toBe(401);
 
@@ -176,7 +178,16 @@ describe("REST API", () => {
         id: 1,
         expiresAt: new Date(Date.now() - 1000),
         lastUsedAt: null,
-        user,
+        user: storedUser,
+      } as never);
+      expect((await request("GET", "/me")).status).toBe(401);
+
+      // keys of deactivated users stop working
+      db.apiKey.findUnique.mockResolvedValue({
+        id: 1,
+        expiresAt: null,
+        lastUsedAt: null,
+        user: { ...storedUser, active: false },
       } as never);
       expect((await request("GET", "/me")).status).toBe(401);
     });

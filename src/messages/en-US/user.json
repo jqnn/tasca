@@ -65,5 +65,37 @@
       "title": "Removed",
       "message": "Your profile picture has been removed."
     }
+  },
+  "status": {
+    "label": "Status",
+    "active": "Active",
+    "inactive": "Deactivated"
+  },
+  "deactivate": {
+    "action": "Deactivate user",
+    "self": "You cannot deactivate your own account",
+    "dialog": {
+      "title": "Deactivate this user?",
+      "description": "The user is signed out and can no longer sign in; their API keys stop working. Their teams, processes and tasks are kept, and you can reactivate the account at any time."
+    },
+    "loading": {
+      "title": "Deactivating",
+      "message": "The user is being deactivated..."
+    },
+    "success": {
+      "title": "Deactivated",
+      "message": "The user has been deactivated."
+    }
+  },
+  "activate": {
+    "action": "Reactivate user",
+    "loading": {
+      "title": "Reactivating",
+      "message": "The user is being reactivated..."
+    },
+    "success": {
+      "title": "Reactivated",
+      "message": "The user can sign in again."
+    }
   }
 }

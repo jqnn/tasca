@@ -15,6 +15,9 @@ model User {
   authMethodId     Int
   authMethod       AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
   role             Role               @default(USER)
+  /// Deactivated users cannot sign in and their API keys stop working. Users
+  /// are never deleted, so their history (processes, tasks, audit log) stays.
+  active           Boolean            @default(true)
   /// Better Auth's standard user columns. Users sign in with their user name,
   /// so `email` is optional: admins set it for local users, LDAP/AD users get
   /// the directory's `mail` (see src/server/directory-sync.ts). Only admins and
@@ -38,7 +41,7 @@ model User {
 }
 
 /// Sign-in session, managed by Better Auth (see src/server/auth). The session
-/// cookie carries `token`; signing out or deleting the user removes the row.
+/// cookie carries `token`; signing out or deactivating the user removes the row.
 model Session {
   id        Int      @id @default(autoincrement())
   token     String   @unique

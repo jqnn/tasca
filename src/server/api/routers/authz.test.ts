@@ -16,6 +16,7 @@ import { publicUserSelect } from "~/server/api/trpc";
 
 type MockState = {
   users: Record<number, Role>;
+  inactive: Set<number>;
   members: Record<string, TeamRole>; // `${userId}:${teamId}`
   resourceTeams: Record<string, Record<number, number>>; // model → id → teamId
   invites: Record<number, { userId: number; teamId: number }>;
@@ -43,6 +44,7 @@ function createState(): MockState {
       [OUTSIDER]: "USER",
       [TEAM_ADMIN_A]: "USER",
     },
+    inactive: new Set(),
     members: {
       [`${OWNER_A}:${TEAM_A}`]: "OWNER",
       [`${MEMBER_A}:${TEAM_A}`]: "MEMBER",
@@ -89,8 +91,10 @@ function createMockDb(state: MockState) {
   const client = {
     user: {
       findUnique: vi.fn(async ({ where }: FindArgs) => {
-        const role = state.users[where.id as number];
-        return role ? { id: where.id, role } : null;
+        const id = where.id as number;
+        if (where.active === true && state.inactive.has(id)) return null;
+        const role = state.users[id];
+        return role ? { id, role } : null;
       }),
       findMany: vi.fn(async () => []),
       findFirst: vi.fn(async () => null),
@@ -300,6 +304,12 @@ describe("authentication", () => {
     await expectCode(callerFor(999).user.getRole(), "UNAUTHORIZED");
   });
 
+  it("rejects the session of a deactivated user", async () => {
+    state.inactive.add(ADMIN);
+    await expectCode(callerFor(ADMIN).user.getRole(), "UNAUTHORIZED");
+    await expectCode(callerFor(ADMIN).user.findAll(), "UNAUTHORIZED");
+  });
+
   it("returns the role from the database, not from the token", async () => {
     await expect(callerFor(ADMIN).user.getRole()).resolves.toBe(
       "ADMINISTRATOR",
@@ -317,7 +327,10 @@ describe("global admin procedures", () => {
       user.user.updateRole({ id: MEMBER_A, role: "ADMINISTRATOR" }),
       "FORBIDDEN",
     );
-    await expectCode(user.user.delete({ id: ADMIN }), "FORBIDDEN");
+    await expectCode(
+      user.user.setActive({ id: ADMIN, active: false }),
+      "FORBIDDEN",
+    );
     await expectCode(user.user.exists({ userName: "admin" }), "FORBIDDEN");
     await expectCode(user.authMethod.findAll(), "FORBIDDEN");
     await expectCode(user.authMethod.delete({ id: 1 }), "FORBIDDEN");
@@ -328,7 +341,7 @@ describe("global admin procedures", () => {
     await expectCode(user.settings.syncDirectories(), "FORBIDDEN");
     await expectCode(user.settings.pruneAuditLog(), "FORBIDDEN");
     expect(db.user.update).not.toHaveBeenCalled();
-    expect(db.user.deleteMany).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
   });
 
   it("forbids operators", async () => {

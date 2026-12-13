@@ -99,6 +99,8 @@
       "API_KEY_DELETED": "<b>{actor}</b> hat den API-Schlüssel <b>{target}</b> gelöscht",
       "USER_CREATED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> angelegt",
       "USER_PROVISIONED": "<b>{actor}</b> wurde bei der ersten Anmeldung über das Verzeichnis angelegt",
+      "USER_DEACTIVATED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> deaktiviert",
+      "USER_ACTIVATED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> wieder aktiviert",
       "USER_DELETED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> gelöscht",
       "USER_ROLE_CHANGED": "<b>{actor}</b> hat die Rolle von <b>{target}</b> geändert",
       "USER_EMAIL_CHANGED": "<b>{actor}</b> hat die E-Mail-Adresse von <b>{target}</b> geändert",

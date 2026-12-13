@@ -10,6 +10,7 @@ import {
 import { createMockDb } from "~/test/trpc";
 
 const user = { id: 4, role: "USER", userName: "j.doe", displayName: null };
+const storedUser = { ...user, active: true };
 
 describe("API keys", () => {
   it("generates unique, prefixed keys and stores only their hash", () => {
@@ -73,7 +74,19 @@ describe("API keys", () => {
         id: 1,
         expiresAt: new Date(now.getTime() - 1),
         lastUsedAt: null,
-        user,
+        user: storedUser,
+      } as never);
+      expect(await authenticateApiKey(db, key, now)).toBeNull();
+      expect(db.apiKey.update.mock.calls).toHaveLength(0);
+    });
+
+    it("rejects keys of deactivated users", async () => {
+      const db = createMockDb();
+      db.apiKey.findUnique.mockResolvedValue({
+        id: 1,
+        expiresAt: null,
+        lastUsedAt: null,
+        user: { ...storedUser, active: false },
       } as never);
       expect(await authenticateApiKey(db, key, now)).toBeNull();
       expect(db.apiKey.update.mock.calls).toHaveLength(0);
@@ -85,7 +98,7 @@ describe("API keys", () => {
         id: 1,
         expiresAt: new Date(now.getTime() + 1000),
         lastUsedAt: new Date(now.getTime() - API_KEY_TOUCH_INTERVAL_MS),
-        user,
+        user: storedUser,
       } as never);
       db.apiKey.update.mockResolvedValue({} as never);
 
@@ -103,7 +116,7 @@ describe("API keys", () => {
         id: 1,
         expiresAt: null,
         lastUsedAt: new Date(now.getTime() - 1000),
-        user,
+        user: storedUser,
       } as never);
       expect(await authenticateApiKey(db, key, now)).not.toBeNull();
       expect(db.apiKey.update.mock.calls).toHaveLength(0);
@@ -115,7 +128,7 @@ describe("API keys", () => {
         id: 1,
         expiresAt: null,
         lastUsedAt: null,
-        user,
+        user: storedUser,
       } as never);
       db.apiKey.update.mockRejectedValue(new Error("db down"));
       expect(await authenticateApiKey(db, key, now)).not.toBeNull();
