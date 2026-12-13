@@ -28,6 +28,7 @@ import { dateToIsoDate } from "~/lib/validators/project";
 import { isDemoRestrictedError } from "~/lib/demo";
 import { showToast } from "~/lib/utils";
 import { ProjectTaskFields } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-fields";
+import { TaskTimeEntries } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-time-entries";
 import type {
   Members,
   ProjectStatusRow,
@@ -111,6 +112,8 @@ function TaskSheetForm({
   const utils = api.useUtils();
   const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  // the footer's save button sits outside the form, next to the time entries
+  const formId = React.useId();
 
   const form = useForm<
     ProjectTaskFormInput,
@@ -167,47 +170,56 @@ function TaskSheetForm({
 
       <Form {...form}>
         <form
+          id={formId}
           noValidate
           aria-busy={isSubmitting}
           onSubmit={(event) => void handleSubmit(event)}
-          className="flex flex-1 flex-col"
+          className="grid gap-4 p-4"
         >
-          <div className="grid gap-4 p-4">
-            <ProjectTaskFields
-              control={form.control}
-              statuses={statuses}
-              members={members}
-              disabled={!editable}
-            />
-            <p role="alert" className="text-destructive text-sm empty:hidden">
-              {errors.root?.message}
-            </p>
-          </div>
-
-          {editable && (
-            <SheetFooter className="mt-auto flex-row items-center border-t">
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-destructive hover:text-destructive mr-auto"
-                onClick={() => setConfirmDelete(true)}
-              >
-                <IconTrash aria-hidden="true" />
-                {t("common.delete")}
-              </Button>
-              <Button type="button" variant="outline" onClick={onClose}>
-                {t("common.close")}
-              </Button>
-              <Button type="submit" disabled={isSubmitting || !isDirty}>
-                {isSubmitting && (
-                  <Loader2Icon className="animate-spin" aria-hidden="true" />
-                )}
-                {t("common.save")}
-              </Button>
-            </SheetFooter>
-          )}
+          <ProjectTaskFields
+            control={form.control}
+            statuses={statuses}
+            members={members}
+            disabled={!editable}
+          />
+          <p role="alert" className="text-destructive text-sm empty:hidden">
+            {errors.root?.message}
+          </p>
         </form>
       </Form>
+
+      <TaskTimeEntries
+        task={task}
+        editable={editable}
+        className="border-t p-4"
+      />
+
+      {editable && (
+        <SheetFooter className="bg-background sticky bottom-0 mt-auto flex-row items-center border-t">
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-destructive hover:text-destructive mr-auto"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <IconTrash aria-hidden="true" />
+            {t("common.delete")}
+          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.close")}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={isSubmitting || !isDirty}
+          >
+            {isSubmitting && (
+              <Loader2Icon className="animate-spin" aria-hidden="true" />
+            )}
+            {t("common.save")}
+          </Button>
+        </SheetFooter>
+      )}
 
       {confirmDelete && (
         <ConfirmDeleteDialog

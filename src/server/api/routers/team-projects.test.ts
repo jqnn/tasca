@@ -13,6 +13,14 @@ const models = {
   project: ["findUnique", "create"],
   projectTask: ["findUnique", "create", "update", "updateMany", "delete"],
   projectStatus: ["findUnique", "create", "update", "delete"],
+  timeEntry: [
+    "findUnique",
+    "findMany",
+    "create",
+    "update",
+    "delete",
+    "groupBy",
+  ],
   auditLog: ["create"],
   team: ["findUnique"],
   user: ["findUnique"],
@@ -226,5 +234,170 @@ describe("teamProjects statuses", () => {
         items: [{ id: 99, order: 0 }],
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("teamProjects time entries", () => {
+  /** Entry 20 on task 9 (project 5, team 7), booked by `userId`. */
+  function withEntry(userId: number | null) {
+    mock.db.timeEntry!.findUnique!.mockResolvedValue({
+      id: 20,
+      userId,
+      task: { projectId: 5, project: { teamId: 7 } },
+    });
+  }
+
+  function asMember() {
+    mock.db.teamMember!.findUnique!.mockResolvedValue({ role: "MEMBER" });
+  }
+
+  it("books time for the caller", async () => {
+    await createTestCaller(mock).teamProjects.createTimeEntry({
+      taskId: 9,
+      minutes: 90,
+      date: "2026-12-13",
+      note: "  Kickoff  ",
+    });
+
+    expect(mock.db.timeEntry!.create!.mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        taskId: 9,
+        userId: 1,
+        minutes: 90,
+        date: new Date("2026-12-13T00:00:00Z"),
+        note: "Kickoff",
+      },
+    });
+  });
+
+  it("stores a blank note as none", async () => {
+    await createTestCaller(mock).teamProjects.createTimeEntry({
+      taskId: 9,
+      minutes: 5,
+      date: "2026-12-13",
+      note: "   ",
+    });
+
+    expect(mock.db.timeEntry!.create!.mock.calls[0]?.[0]).toMatchObject({
+      data: { note: null },
+    });
+  });
+
+  it("rejects durations outside one minute to one day", async () => {
+    for (const minutes of [0, 1441, 1.5]) {
+      await expect(
+        createTestCaller(mock).teamProjects.createTimeEntry({
+          taskId: 9,
+          minutes,
+          date: "2026-12-13",
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    expect(mock.db.timeEntry!.create).not.toHaveBeenCalled();
+  });
+
+  it("does not book time on a completed project", async () => {
+    withProject(undefined, "COMPLETED");
+
+    await expect(
+      createTestCaller(mock).teamProjects.createTimeEntry({
+        taskId: 9,
+        minutes: 30,
+        date: "2026-12-13",
+      }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.db.timeEntry!.create).not.toHaveBeenCalled();
+  });
+
+  it("lets the author change their entry", async () => {
+    asMember();
+    withEntry(1);
+
+    await createTestCaller(mock).teamProjects.updateTimeEntry({
+      id: 20,
+      minutes: 45,
+      note: null,
+    });
+
+    expect(mock.db.timeEntry!.update!.mock.calls[0]?.[0]).toMatchObject({
+      where: { id: 20 },
+      data: { minutes: 45, note: null },
+    });
+  });
+
+  it("keeps members away from other people's entries", async () => {
+    asMember();
+    withEntry(2);
+
+    await expect(
+      createTestCaller(mock).teamProjects.updateTimeEntry({
+        id: 20,
+        minutes: 45,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      createTestCaller(mock).teamProjects.deleteTimeEntry({ id: 20 }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mock.db.timeEntry!.update).not.toHaveBeenCalled();
+    expect(mock.db.timeEntry!.delete).not.toHaveBeenCalled();
+  });
+
+  it("lets team administrators delete any entry", async () => {
+    withEntry(2);
+
+    await createTestCaller(mock).teamProjects.deleteTimeEntry({ id: 20 });
+
+    expect(mock.db.timeEntry!.delete).toHaveBeenCalledWith({
+      where: { id: 20 },
+    });
+  });
+
+  it("does not change entries of a completed project", async () => {
+    withEntry(1);
+    withProject(undefined, "COMPLETED");
+
+    await expect(
+      createTestCaller(mock).teamProjects.deleteTimeEntry({ id: 20 }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.db.timeEntry!.delete).not.toHaveBeenCalled();
+  });
+
+  it("marks which entries the caller may change", async () => {
+    asMember();
+    mock.db.projectTask!.findUnique!.mockResolvedValue({
+      project: { teamId: 7, status: "OPEN" },
+    });
+    mock.db.timeEntry!.findMany!.mockResolvedValue([
+      { id: 21, userId: 1, minutes: 30 },
+      { id: 22, userId: 2, minutes: 60 },
+    ]);
+
+    const entries = await createTestCaller(mock).teamProjects.findTimeEntries({
+      id: 9,
+    });
+
+    expect(entries.map((entry) => [entry.id, entry.editable])).toEqual([
+      [21, true],
+      [22, false],
+    ]);
+  });
+
+  it("adds the tracked time to every task of a project", async () => {
+    mock.db.project!.findUnique!.mockResolvedValue({
+      id: 5,
+      teamId: 7,
+      ProjectStatus: [],
+      ProjectTask: [{ id: 9 }, { id: 10 }],
+    });
+    mock.db.timeEntry!.groupBy!.mockResolvedValue([
+      { taskId: 9, _sum: { minutes: 135 } },
+    ]);
+
+    const project = await createTestCaller(mock).teamProjects.find({ id: 5 });
+
+    expect(project?.ProjectTask).toEqual([
+      { id: 9, trackedMinutes: 135 },
+      { id: 10, trackedMinutes: 0 },
+    ]);
   });
 });

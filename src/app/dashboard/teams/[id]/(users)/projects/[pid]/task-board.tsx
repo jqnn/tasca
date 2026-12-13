@@ -23,6 +23,7 @@ import { cn } from "~/lib/utils";
 import {
   DueDate,
   EditorMenu,
+  TrackedTime,
 } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-parts";
 import type {
   Members,
@@ -112,6 +113,7 @@ function CardBody({
       )}
       <div className="mt-3 flex min-h-7 items-center gap-2">
         <DueDate task={task} today={today} compact />
+        <TrackedTime task={task} compact />
         <div className="ml-auto">
           <EditorMenu
             task={task}

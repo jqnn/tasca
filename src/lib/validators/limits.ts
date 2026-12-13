@@ -27,6 +27,10 @@ export const TASK_MAX = 100;
 export const TASK_DESCRIPTION_MAX = 10_000;
 export const STATUS_NAME_MAX = 40;
 export const FIELD_VALUE_MAX = 10_000;
+/** Longest single time entry: one full day. */
+export const TIME_ENTRY_MINUTES_MAX = 24 * 60;
+/** `TimeEntry.note` is a `VARCHAR(191)`. */
+export const TIME_ENTRY_NOTE_MAX = VARCHAR_MAX;
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 64;

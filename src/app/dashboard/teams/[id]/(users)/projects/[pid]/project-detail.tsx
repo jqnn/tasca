@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import React from "react";
 import { useTranslations } from "next-intl";
-import { IconCircleCheck, IconCircleDashed } from "@tabler/icons-react";
+import {
+  IconCircleCheck,
+  IconCircleDashed,
+  IconClockHour4,
+} from "@tabler/icons-react";
 import { api, type RouterOutputs } from "~/trpc/react";
 import ProjectTasksTable from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/project-tasks";
 import { Button } from "~/components/ui/button";
@@ -13,6 +17,7 @@ import { PageHeader } from "~/components/ui/site-header";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { TickStrip } from "~/components/ui/tick-strip";
 import { CompletionBar } from "~/components/instance/detail";
+import { formatDuration } from "~/lib/time-entry";
 
 type Project = NonNullable<RouterOutputs["teamProjects"]["find"]>;
 
@@ -41,6 +46,10 @@ export default function ProjectDetail({
     (task) => task.status === "COMPLETED",
   ).length;
   const ready = isProjectDone(project.ProjectTask);
+  const tracked = project.ProjectTask.reduce(
+    (sum, task) => sum + task.trackedMinutes,
+    0,
+  );
 
   const handleDone = () => {
     if (!ready) {
@@ -92,6 +101,14 @@ export default function ProjectDetail({
               {done} / {total}
             </span>
           </div>
+        )}
+        {tracked > 0 && (
+          <p className="text-muted-foreground mt-3 inline-flex items-center gap-1.5 text-sm tabular-nums">
+            <IconClockHour4 className="size-4" aria-hidden="true" />
+            {t("team.project.time.tracked", {
+              duration: formatDuration(tracked),
+            })}
+          </p>
         )}
       </PageHeader>
 

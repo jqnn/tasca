@@ -17,6 +17,8 @@ import {
   statusName,
   task as taskTitle,
   taskDescription,
+  timeEntryMinutes,
+  timeEntryNote,
   description as descriptionText,
 } from "~/lib/validators";
 import { apiError, validationError } from "./errors";
@@ -31,6 +33,7 @@ import {
   serializeTask,
   serializeTeam,
   serializeTemplate,
+  serializeTimeEntry,
 } from "./serializers";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
@@ -142,6 +145,23 @@ const updateTaskBody = z
     statusId: id.optional(),
     assigneeId: id.nullable().optional(),
     dueDate: isoDate.nullable().optional(),
+  })
+  .strict()
+  .refine(atLeastOneField, NO_FIELDS);
+
+const createTimeEntryBody = z
+  .object({
+    minutes: timeEntryMinutes,
+    date: isoDate,
+    note: timeEntryNote.nullish(),
+  })
+  .strict();
+
+const updateTimeEntryBody = z
+  .object({
+    minutes: timeEntryMinutes.optional(),
+    date: isoDate.optional(),
+    note: timeEntryNote.nullable().optional(),
   })
   .strict()
   .refine(atLeastOneField, NO_FIELDS);
@@ -412,6 +432,55 @@ export const routes: Route[] = [
     path: "/tasks/{taskId}",
     handler: async (ctx) => {
       await ctx.caller.teamProjects.deleteTask({ id: ctx.params.taskId! });
+      return noContent;
+    },
+  },
+
+  // time entries
+  {
+    method: "GET",
+    path: "/tasks/{taskId}/time-entries",
+    handler: async (ctx) => {
+      parseQuery(emptyQuery, ctx.query);
+      const entries = await ctx.caller.teamProjects.findTimeEntries({
+        id: ctx.params.taskId!,
+      });
+      return ok(entries.map(serializeTimeEntry));
+    },
+  },
+  {
+    method: "POST",
+    path: "/tasks/{taskId}/time-entries",
+    handler: async (ctx) => {
+      const body = parseBody(createTimeEntryBody, ctx.body);
+      const entry = await ctx.caller.teamProjects.createTimeEntry({
+        taskId: ctx.params.taskId!,
+        minutes: body.minutes,
+        date: body.date,
+        note: body.note,
+      });
+      return created(serializeTimeEntry(entry));
+    },
+  },
+  {
+    method: "PATCH",
+    path: "/time-entries/{timeEntryId}",
+    handler: async (ctx) => {
+      const body = parseBody(updateTimeEntryBody, ctx.body);
+      const entry = await ctx.caller.teamProjects.updateTimeEntry({
+        id: ctx.params.timeEntryId!,
+        ...body,
+      });
+      return ok(serializeTimeEntry(entry));
+    },
+  },
+  {
+    method: "DELETE",
+    path: "/time-entries/{timeEntryId}",
+    handler: async (ctx) => {
+      await ctx.caller.teamProjects.deleteTimeEntry({
+        id: ctx.params.timeEntryId!,
+      });
       return noContent;
     },
   },

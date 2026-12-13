@@ -38,6 +38,7 @@ model User {
   AuditLog         AuditLog[]
   ApiKey           ApiKey[]
   Session          Session[]
+  TimeEntry        TimeEntry[]
 }
 
 /// Sign-in session, managed by Better Auth (see src/server/auth). The session
@@ -244,6 +245,30 @@ model ProjectTask {
   project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+  TimeEntry     TimeEntry[]
+}
+
+/// Time a user spent on a project task. A task can have any number of
+/// entries; its tracked time is their sum. Entries can only be changed while
+/// the project is open, by their author or a team administrator.
+model TimeEntry {
+  id        Int         @id @default(autoincrement())
+  taskId    Int
+  task      ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// Who spent the time. Users are deactivated rather than deleted, so this
+  /// is only `null` for entries whose user was removed anyway.
+  userId    Int?
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Day the work was done.
+  date      DateTime    @db.Date
+  /// Duration in whole minutes (1 to TIME_ENTRY_MINUTES_MAX).
+  minutes   Int
+  note      String?     @db.VarChar(191)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([taskId, date])
+  @@index([userId])
 }
 
 /// Append-only record of security-relevant and administrative events, shown in

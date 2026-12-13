@@ -39,6 +39,11 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       description:
         "Aufgaben eines Projekts. Jede Aufgabe steht in einem der Status des Projekts; sie gilt als erledigt, wenn ihr Status ein Erledigt-Status ist.",
     },
+    "Time entries": {
+      name: "Zeitbuchungen",
+      description:
+        "Auf Projektaufgaben gebuchte Zeit. Eine Aufgabe kann beliebig viele Buchungen haben; ihr `trackedMinutes` ist deren Summe. Jedes Teammitglied kann Zeit für sich selbst buchen. Ändern oder löschen können eine Buchung nur ihr Autor oder ein Administrator des Teams, und nur solange das Projekt offen ist.",
+    },
     "Project statuses": {
       name: "Projektstatus",
       description: `Die Spalten des Boards eines Projekts, z. B. „Offen“, „In Prüfung“, „Erledigt“. Ein Projekt hat höchstens ${PROJECT_STATUS_MAX} Status und behält immer mindestens einen offenen und einen Erledigt-Status.`,
@@ -55,6 +60,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     projectId: "Id des Projekts.",
     taskId: "Id der Aufgabe.",
     statusId: "Id des Status.",
+    timeEntryId: "Id der Zeitbuchung.",
     processId: "Id des Prozesses.",
   },
 
@@ -149,6 +155,29 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       summary: "Aufgabe löschen",
       response: "Die Aufgabe wurde gelöscht.",
     },
+    listTimeEntries: {
+      summary: "Zeitbuchungen einer Aufgabe auflisten",
+      description: "Neuester Tag zuerst.",
+      response: "Die Zeitbuchungen.",
+    },
+    createTimeEntry: {
+      summary: "Zeit auf eine Aufgabe buchen",
+      description:
+        "Bucht Zeit für den Benutzer des Schlüssels. `trackedMinutes` der Aufgabe wächst um `minutes`.",
+      response: "Die angelegte Zeitbuchung.",
+    },
+    updateTimeEntry: {
+      summary: "Zeitbuchung ändern",
+      description:
+        "Ändert nur die gesendeten Felder. Nur der Autor oder ein Administrator des Teams darf eine Buchung ändern (sonst 403).",
+      response: "Die geänderte Zeitbuchung.",
+    },
+    deleteTimeEntry: {
+      summary: "Zeitbuchung löschen",
+      description:
+        "Nur der Autor oder ein Administrator des Teams darf eine Buchung löschen (sonst 403).",
+      response: "Die Zeitbuchung wurde gelöscht.",
+    },
     listStatuses: {
       summary: "Status eines Projekts auflisten",
       description: "Sortiert wie auf dem Board.",
@@ -236,7 +265,24 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     Task: {
       properties: {
         completed: "Ob der Status der Aufgabe ein Erledigt-Status ist.",
+        trackedMinutes: "Summe der Zeitbuchungen der Aufgabe, in Minuten.",
       },
+    },
+    TimeEntry: {
+      properties: {
+        user: "Wer die Zeit aufgewendet hat.",
+        date: "Tag, an dem gearbeitet wurde.",
+      },
+    },
+    CreateTimeEntry: {
+      properties: {
+        minutes: "Dauer in ganzen Minuten, höchstens ein Tag.",
+        date: "Tag, an dem gearbeitet wurde, YYYY-MM-DD.",
+      },
+    },
+    UpdateTimeEntry: {
+      description:
+        "Nur die gesendeten Felder ändern sich. `null` leert die Notiz.",
     },
     ProcessDetail: {
       properties: {
@@ -312,6 +358,8 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     "Order moving boxes": "Umzugskartons bestellen",
     "60 boxes, delivered to the 2nd floor.":
       "60 Kartons, Lieferung in den 2. Stock.",
+    "Compared offers from three suppliers.":
+      "Angebote von drei Anbietern verglichen.",
     Open: "Offen",
     "In progress": "In Bearbeitung",
     Done: "Erledigt",

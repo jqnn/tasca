@@ -15,6 +15,8 @@ import {
   STATUS_NAME_MAX,
   TASK_DESCRIPTION_MAX,
   TASK_MAX,
+  TIME_ENTRY_MINUTES_MAX,
+  TIME_ENTRY_NOTE_MAX,
 } from "~/lib/validators/limits";
 import type { LocalizedApi } from "./localize";
 import type { HttpMethod } from "./routes";
@@ -77,6 +79,11 @@ export const API_TAGS = [
     name: "Project tasks",
     description:
       "Tasks of a project. Each task is in one of the project's statuses; a task counts as completed when its status is a done status.",
+  },
+  {
+    name: "Time entries",
+    description:
+      "Time booked on project tasks. A task can have any number of entries; its `trackedMinutes` is their sum. Every team member can book time for themselves. Only the author or a team administrator can change or delete an entry, and only while the project is open.",
   },
   {
     name: "Project statuses",
@@ -237,6 +244,7 @@ const schemas: Record<string, JsonSchema> = {
       "status",
       "assignee",
       "dueDate",
+      "trackedMinutes",
       "createdAt",
       "updatedAt",
     ],
@@ -252,6 +260,41 @@ const schemas: Record<string, JsonSchema> = {
       status: nullable(ref("Status")),
       assignee: nullable(ref("User")),
       dueDate: nullable({ type: "string", format: "date" }),
+      trackedMinutes: {
+        type: "integer",
+        minimum: 0,
+        description: "Sum of the task's time entries, in minutes.",
+      },
+      createdAt: dateTime,
+      updatedAt: dateTime,
+    },
+  },
+  TimeEntry: {
+    type: "object",
+    required: [
+      "id",
+      "taskId",
+      "user",
+      "date",
+      "minutes",
+      "note",
+      "createdAt",
+      "updatedAt",
+    ],
+    properties: {
+      id: idSchema,
+      taskId: idSchema,
+      user: {
+        ...nullable(ref("User")),
+        description: "Who spent the time.",
+      },
+      date: {
+        type: "string",
+        format: "date",
+        description: "Day the work was done.",
+      },
+      minutes: { type: "integer", minimum: 1, maximum: TIME_ENTRY_MINUTES_MAX },
+      note: nullable({ type: "string" }),
       createdAt: dateTime,
       updatedAt: dateTime,
     },
@@ -428,6 +471,36 @@ const schemas: Record<string, JsonSchema> = {
       dueDate: nullable({ type: "string", format: "date" }),
     },
   },
+  CreateTimeEntry: {
+    type: "object",
+    additionalProperties: false,
+    required: ["minutes", "date"],
+    properties: {
+      minutes: {
+        type: "integer",
+        minimum: 1,
+        maximum: TIME_ENTRY_MINUTES_MAX,
+        description: "Duration in whole minutes, at most one day.",
+      },
+      date: {
+        type: "string",
+        format: "date",
+        description: "Day the work was done, YYYY-MM-DD.",
+      },
+      note: nullable({ type: "string", maxLength: TIME_ENTRY_NOTE_MAX }),
+    },
+  },
+  UpdateTimeEntry: {
+    type: "object",
+    additionalProperties: false,
+    minProperties: 1,
+    description: "Only the given fields change. `null` clears the note.",
+    properties: {
+      minutes: { type: "integer", minimum: 1, maximum: TIME_ENTRY_MINUTES_MAX },
+      date: { type: "string", format: "date" },
+      note: nullable({ type: "string", maxLength: TIME_ENTRY_NOTE_MAX }),
+    },
+  },
   CreateStatus: {
     type: "object",
     additionalProperties: false,
@@ -550,8 +623,19 @@ const exampleTask = {
   status: exampleStatuses[0],
   assignee: exampleUser,
   dueDate: "2027-02-15",
+  trackedMinutes: 90,
   createdAt: "2026-12-13T09:30:00.000Z",
   updatedAt: "2026-12-13T09:30:00.000Z",
+};
+const exampleTimeEntry = {
+  id: 610,
+  taskId: 140,
+  user: exampleUser,
+  date: "2026-12-14",
+  minutes: 90,
+  note: "Compared offers from three suppliers.",
+  createdAt: "2026-12-14T15:10:00.000Z",
+  updatedAt: "2026-12-14T15:10:00.000Z",
 };
 const exampleProcess = {
   id: 57,
@@ -618,6 +702,7 @@ const teamId = pathId("teamId", "team", 3);
 const projectId = pathId("projectId", "project", 12);
 const taskId = pathId("taskId", "task", 140);
 const statusId = pathId("statusId", "status", 34);
+const timeEntryId = pathId("timeEntryId", "time entry", 610);
 const processId = pathId("processId", "process", 57);
 
 // ---------------------------------------------------------------------------
@@ -949,6 +1034,79 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     summary: "Delete a task",
     parameters: [taskId],
     response: { status: 204, description: "The task was deleted." },
+    errors: [403, 404, 409],
+  },
+
+  {
+    method: "GET",
+    path: "/tasks/{taskId}/time-entries",
+    tag: "Time entries",
+    operationId: "listTimeEntries",
+    summary: "List the time entries of a task",
+    description: "Newest day first.",
+    parameters: [taskId],
+    response: {
+      status: 200,
+      description: "The time entries.",
+      schema: "TimeEntry",
+      list: true,
+      example: [exampleTimeEntry],
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "POST",
+    path: "/tasks/{taskId}/time-entries",
+    tag: "Time entries",
+    operationId: "createTimeEntry",
+    summary: "Book time on a task",
+    description:
+      "Books time for the key's user. The task's `trackedMinutes` grows by `minutes`.",
+    parameters: [taskId],
+    requestBody: {
+      schema: "CreateTimeEntry",
+      example: {
+        minutes: 90,
+        date: "2026-12-14",
+        note: "Compared offers from three suppliers.",
+      },
+    },
+    response: {
+      status: 201,
+      description: "The created time entry.",
+      schema: "TimeEntry",
+      example: exampleTimeEntry,
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "PATCH",
+    path: "/time-entries/{timeEntryId}",
+    tag: "Time entries",
+    operationId: "updateTimeEntry",
+    summary: "Update a time entry",
+    description:
+      "Changes only the given fields. Only the author or a team administrator may change an entry (403 otherwise).",
+    parameters: [timeEntryId],
+    requestBody: { schema: "UpdateTimeEntry", example: { minutes: 120 } },
+    response: {
+      status: 200,
+      description: "The updated time entry.",
+      schema: "TimeEntry",
+      example: { ...exampleTimeEntry, minutes: 120 },
+    },
+    errors: [400, 403, 404, 409],
+  },
+  {
+    method: "DELETE",
+    path: "/time-entries/{timeEntryId}",
+    tag: "Time entries",
+    operationId: "deleteTimeEntry",
+    summary: "Delete a time entry",
+    description:
+      "Only the author or a team administrator may delete an entry (403 otherwise).",
+    parameters: [timeEntryId],
+    response: { status: 204, description: "The time entry was deleted." },
     errors: [403, 404, 409],
   },
 

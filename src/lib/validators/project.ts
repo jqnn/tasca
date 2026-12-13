@@ -2,7 +2,12 @@ import { z } from "zod";
 import { InstanceStatus } from "@prisma/client";
 import { PROJECT_STATUS_COLORS } from "~/lib/project-status";
 import { description, id, name, reorderItems, task } from "./common";
-import { STATUS_NAME_MAX, TASK_DESCRIPTION_MAX } from "./limits";
+import {
+  STATUS_NAME_MAX,
+  TASK_DESCRIPTION_MAX,
+  TIME_ENTRY_MINUTES_MAX,
+  TIME_ENTRY_NOTE_MAX,
+} from "./limits";
 
 /** Calendar day `YYYY-MM-DD` (no time, no time zone). */
 export const isoDate = z
@@ -94,3 +99,32 @@ export const reorderProjectStatusesInput = z.object({
   projectId: id,
   items: reorderItems,
 });
+
+/** Duration of a time entry in whole minutes. */
+export const timeEntryMinutes = z
+  .number()
+  .int()
+  .min(1)
+  .max(TIME_ENTRY_MINUTES_MAX);
+
+/** Short note on a time entry; blank means none. */
+export const timeEntryNote = z.string().trim().max(TIME_ENTRY_NOTE_MAX);
+
+/** Books time on a task, for the calling user. */
+export const createTimeEntryInput = z.object({
+  taskId: id,
+  minutes: timeEntryMinutes,
+  /** Day the work was done. */
+  date: isoDate,
+  note: timeEntryNote.nullish(),
+});
+export type CreateTimeEntryInput = z.infer<typeof createTimeEntryInput>;
+
+/** Changes only the fields that are given; `null` clears the note. */
+export const updateTimeEntryInput = z.object({
+  id,
+  minutes: timeEntryMinutes.optional(),
+  date: isoDate.optional(),
+  note: timeEntryNote.nullable().optional(),
+});
+export type UpdateTimeEntryInput = z.infer<typeof updateTimeEntryInput>;

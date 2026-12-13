@@ -192,6 +192,30 @@
         "end": "Moved “{task}” to “{status}”.",
         "cancel": "Moving “{task}” was cancelled."
       }
+    },
+    "time": {
+      "title": "Time tracking",
+      "total": "Total: {duration}",
+      "tracked": "{duration} tracked",
+      "duration": "Duration",
+      "durationPlaceholder": "e.g. 1:30",
+      "durationHint": "Hours:minutes like 1:30, or 1.5 h or 45 min.",
+      "invalidDuration": "Enter a duration between 1 minute and 24 hours, e.g. 1:30 or 45 min.",
+      "date": "Date",
+      "note": "Note",
+      "notePlaceholder": "What was done? (optional)",
+      "add": "Log time",
+      "empty": "No time logged yet.",
+      "edit": "Edit the entry of {date}",
+      "delete": "Delete the entry of {date}",
+      "deleted": {
+        "title": "Deleted",
+        "message": "The time entry was deleted."
+      },
+      "deleting": {
+        "title": "Deleting",
+        "message": "The time entry is being deleted…"
+      }
     }
   },
   "templates": {

@@ -23,6 +23,7 @@ Teams, Projekte, Projektaufgaben und Prozesse von tasca aus Skripten und anderen
 - [Teams](#teams)
 - [Projekte](#projekte)
 - [Projektaufgaben](#projektaufgaben)
+- [Zeitbuchungen](#zeitbuchungen)
 - [Projektstatus](#projektstatus)
 - [Prozesse](#prozesse)
 - [Objekte](#objekte)
@@ -551,6 +552,7 @@ curl "https://tasca.example.com/api/v1/projects/12/tasks" \
         "displayName": "Jane Doe"
       },
       "dueDate": "2027-02-15",
+      "trackedMinutes": 90,
       "createdAt": "2026-12-13T09:30:00.000Z",
       "updatedAt": "2026-12-13T09:30:00.000Z"
     }
@@ -617,6 +619,7 @@ curl -X POST "https://tasca.example.com/api/v1/projects/12/tasks" \
       "displayName": "Jane Doe"
     },
     "dueDate": "2027-02-15",
+    "trackedMinutes": 90,
     "createdAt": "2026-12-13T09:30:00.000Z",
     "updatedAt": "2026-12-13T09:30:00.000Z"
   }
@@ -663,6 +666,7 @@ curl "https://tasca.example.com/api/v1/tasks/140" \
       "displayName": "Jane Doe"
     },
     "dueDate": "2027-02-15",
+    "trackedMinutes": 90,
     "createdAt": "2026-12-13T09:30:00.000Z",
     "updatedAt": "2026-12-13T09:30:00.000Z"
   }
@@ -724,6 +728,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/tasks/140" \
     },
     "assignee": null,
     "dueDate": "2027-02-15",
+    "trackedMinutes": 90,
     "createdAt": "2026-12-13T09:30:00.000Z",
     "updatedAt": "2026-12-13T09:30:00.000Z"
   }
@@ -772,6 +777,7 @@ curl -X POST "https://tasca.example.com/api/v1/tasks/140/complete" \
       "displayName": "Jane Doe"
     },
     "dueDate": "2027-02-15",
+    "trackedMinutes": 90,
     "createdAt": "2026-12-13T09:30:00.000Z",
     "updatedAt": "2026-12-13T09:30:00.000Z"
   }
@@ -820,6 +826,7 @@ curl -X POST "https://tasca.example.com/api/v1/tasks/140/reopen" \
       "displayName": "Jane Doe"
     },
     "dueDate": "2027-02-15",
+    "trackedMinutes": 90,
     "createdAt": "2026-12-13T09:30:00.000Z",
     "updatedAt": "2026-12-13T09:30:00.000Z"
   }
@@ -842,6 +849,181 @@ curl -X POST "https://tasca.example.com/api/v1/tasks/140/reopen" \
 
 ```bash
 curl -X DELETE "https://tasca.example.com/api/v1/tasks/140" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+## Zeitbuchungen
+
+Auf Projektaufgaben gebuchte Zeit. Eine Aufgabe kann beliebig viele Buchungen haben; ihr `trackedMinutes` ist deren Summe. Jedes Teammitglied kann Zeit für sich selbst buchen. Ändern oder löschen können eine Buchung nur ihr Autor oder ein Administrator des Teams, und nur solange das Projekt offen ist.
+
+### Zeitbuchungen einer Aufgabe auflisten
+
+`GET /tasks/{taskId}/time-entries`
+
+Neuester Tag zuerst.
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `taskId` | Pfad | `integer` | ja | Id der Aufgabe. |
+
+**Antwort** `200 OK` — Liste von [`TimeEntry`](#timeentry). Die Zeitbuchungen. Mögliche Fehler: 401, 403, 404, 429.
+
+**Beispiel**
+
+```bash
+curl "https://tasca.example.com/api/v1/tasks/140/time-entries" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 610,
+      "taskId": 140,
+      "user": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "date": "2026-12-14",
+      "minutes": 90,
+      "note": "Angebote von drei Anbietern verglichen.",
+      "createdAt": "2026-12-14T15:10:00.000Z",
+      "updatedAt": "2026-12-14T15:10:00.000Z"
+    }
+  ]
+}
+```
+
+### Zeit auf eine Aufgabe buchen
+
+`POST /tasks/{taskId}/time-entries`
+
+Bucht Zeit für den Benutzer des Schlüssels. `trackedMinutes` der Aufgabe wächst um `minutes`.
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `taskId` | Pfad | `integer` | ja | Id der Aufgabe. |
+
+**Request-Body** (`CreateTimeEntry`)
+
+| Feld | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- |
+| `minutes` | `integer` | ja | Dauer in ganzen Minuten, höchstens ein Tag. — 1–1440 |
+| `date` | `string (date)` | ja | Tag, an dem gearbeitet wurde, YYYY-MM-DD. |
+| `note` | `string \| null` | nein | max. 191 Zeichen |
+
+**Antwort** `201 Created` — [`TimeEntry`](#timeentry). Die angelegte Zeitbuchung. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
+
+**Beispiel**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/tasks/140/time-entries" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "minutes": 90,
+    "date": "2026-12-14",
+    "note": "Angebote von drei Anbietern verglichen."
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 610,
+    "taskId": 140,
+    "user": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "date": "2026-12-14",
+    "minutes": 90,
+    "note": "Angebote von drei Anbietern verglichen.",
+    "createdAt": "2026-12-14T15:10:00.000Z",
+    "updatedAt": "2026-12-14T15:10:00.000Z"
+  }
+}
+```
+
+### Zeitbuchung ändern
+
+`PATCH /time-entries/{timeEntryId}`
+
+Ändert nur die gesendeten Felder. Nur der Autor oder ein Administrator des Teams darf eine Buchung ändern (sonst 403).
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `timeEntryId` | Pfad | `integer` | ja | Id der Zeitbuchung. |
+
+**Request-Body** (`UpdateTimeEntry`)
+
+Nur die gesendeten Felder ändern sich. `null` leert die Notiz.
+
+| Feld | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- |
+| `minutes` | `integer` | nein | 1–1440 |
+| `date` | `string (date)` | nein |  |
+| `note` | `string \| null` | nein | max. 191 Zeichen |
+
+**Antwort** `200 OK` — [`TimeEntry`](#timeentry). Die geänderte Zeitbuchung. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
+
+**Beispiel**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/time-entries/610" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "minutes": 120
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 610,
+    "taskId": 140,
+    "user": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "date": "2026-12-14",
+    "minutes": 120,
+    "note": "Angebote von drei Anbietern verglichen.",
+    "createdAt": "2026-12-14T15:10:00.000Z",
+    "updatedAt": "2026-12-14T15:10:00.000Z"
+  }
+}
+```
+
+### Zeitbuchung löschen
+
+`DELETE /time-entries/{timeEntryId}`
+
+Nur der Autor oder ein Administrator des Teams darf eine Buchung löschen (sonst 403).
+
+**Parameter**
+
+| Name | Ort | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- | --- |
+| `timeEntryId` | Pfad | `integer` | ja | Id der Zeitbuchung. |
+
+**Antwort** `204 No Content` — kein Inhalt. Die Zeitbuchung wurde gelöscht. Mögliche Fehler: 401, 403, 404, 409, 429.
+
+**Beispiel**
+
+```bash
+curl -X DELETE "https://tasca.example.com/api/v1/time-entries/610" \
   -H "Authorization: Bearer $TASCA_API_KEY"
 ```
 
@@ -1554,6 +1736,20 @@ Die Objekte, die die Endpunkte zurückgeben.
 | `status` | `Status \| null` | ja |  |
 | `assignee` | `User \| null` | ja |  |
 | `dueDate` | `string (date) \| null` | ja |  |
+| `trackedMinutes` | `integer` | ja | Summe der Zeitbuchungen der Aufgabe, in Minuten. |
+| `createdAt` | `string (date-time)` | ja |  |
+| `updatedAt` | `string (date-time)` | ja |  |
+
+### TimeEntry
+
+| Feld | Typ | Pflicht | Beschreibung |
+| --- | --- | --- | --- |
+| `id` | `integer` | ja |  |
+| `taskId` | `integer` | ja |  |
+| `user` | `User \| null` | ja | Wer die Zeit aufgewendet hat. |
+| `date` | `string (date)` | ja | Tag, an dem gearbeitet wurde. |
+| `minutes` | `integer` | ja | 1–1440 |
+| `note` | `string \| null` | ja |  |
 | `createdAt` | `string (date-time)` | ja |  |
 | `updatedAt` | `string (date-time)` | ja |  |
 

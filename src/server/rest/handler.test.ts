@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, type Mock } from "vitest";
 import type { db as Db } from "~/server/db";
 import { generateApiKey } from "~/server/api-keys";
 import { createMockDb, type MockDb } from "~/test/trpc";
@@ -105,6 +105,8 @@ beforeEach(() => {
   } as never);
   db.user.findUnique.mockResolvedValue({ id: 4, role: "USER" } as never);
   db.teamMember.findUnique.mockResolvedValue({ role: "MEMBER" } as never);
+  // no tracked time; `groupBy`'s overloads are too deep for the mock's types
+  (db.timeEntry.groupBy as unknown as Mock).mockResolvedValue([]);
 });
 
 describe("REST API", () => {
@@ -249,6 +251,74 @@ describe("REST API", () => {
     });
   });
 
+  describe("time entries", () => {
+    const entryRow = {
+      id: 610,
+      taskId: 140,
+      userId: 4,
+      user: { id: 4, userName: "j.doe", displayName: null },
+      date: new Date("2026-12-14T00:00:00Z"),
+      minutes: 90,
+      note: null,
+      createdAt: new Date("2026-12-14T15:10:00Z"),
+      updatedAt: new Date("2026-12-14T15:10:00Z"),
+    };
+
+    it("books time as the key's user", async () => {
+      withProject();
+      db.projectTask.findUnique.mockResolvedValue(taskRow as never);
+      db.timeEntry.create.mockResolvedValue(entryRow as never);
+
+      const response = await request("POST", "/tasks/140/time-entries", {
+        body: { minutes: 90, date: "2026-12-14" },
+      });
+
+      expect(response.status).toBe(201);
+      expect(db.timeEntry.create.mock.calls[0]?.[0]).toMatchObject({
+        data: {
+          taskId: 140,
+          userId: 4,
+          minutes: 90,
+          date: new Date("2026-12-14T00:00:00Z"),
+          note: null,
+        },
+      });
+      expect((await json(response)).data).toEqual({
+        id: 610,
+        taskId: 140,
+        user: { id: 4, userName: "j.doe", displayName: null },
+        date: "2026-12-14",
+        minutes: 90,
+        note: null,
+        createdAt: "2026-12-14T15:10:00.000Z",
+        updatedAt: "2026-12-14T15:10:00.000Z",
+      });
+    });
+
+    it("validates the duration", async () => {
+      const response = await request("POST", "/tasks/140/time-entries", {
+        body: { minutes: 0, date: "2026-12-14" },
+      });
+      expect(response.status).toBe(400);
+      expect((await json(response)).error?.issues).toEqual([
+        expect.objectContaining({ path: "body.minutes" }),
+      ]);
+    });
+
+    it("forbids changing someone else's entry", async () => {
+      db.timeEntry.findUnique.mockResolvedValue({
+        ...entryRow,
+        userId: 5,
+        task: { projectId: 12, project: { teamId: 3 } },
+      } as never);
+
+      const response = await request("DELETE", "/time-entries/610");
+
+      expect(response.status).toBe(403);
+      expect(db.timeEntry.delete.mock.calls).toHaveLength(0);
+    });
+  });
+
   describe("project tasks", () => {
     it("creates a task as the key's user", async () => {
       withProject();
@@ -284,6 +354,7 @@ describe("REST API", () => {
         status: OPEN,
         assignee: { id: 4, userName: "j.doe", displayName: null },
         dueDate: "2027-02-15",
+        trackedMinutes: 0,
         createdAt: "2026-12-13T09:30:00.000Z",
         updatedAt: "2026-12-13T09:30:00.000Z",
       });
