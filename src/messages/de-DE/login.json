@@ -20,5 +20,6 @@
       "four": "Standardsoftware installieren",
       "five": "Übergabe an Mitarbeiter/in"
     }
-  }
+  },
+  "rateLimited": "Zu viele Anmeldeversuche aus diesem Netzwerk. Bitte warte eine Minute und versuche es erneut."
 }

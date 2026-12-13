@@ -1,11 +1,16 @@
 "use client";
 
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchStreamLink, loggerLink } from "@trpc/client";
+import { httpBatchStreamLink, loggerLink, type TRPCLink } from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 import { type inferRouterInputs, type inferRouterOutputs } from "@trpc/server";
-import { useState } from "react";
+import { observable } from "@trpc/server/observable";
+import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import SuperJSON from "superjson";
+
+import { isRateLimitedError, markRateLimited } from "~/lib/rate-limit";
 
 import { type AppRouter } from "~/server/api/root";
 import { createQueryClient } from "./query-client";
@@ -38,12 +43,44 @@ export type RouterInputs = inferRouterInputs<AppRouter>;
  */
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
+/**
+ * Calls `onRateLimited` when the server rejects a request because of the
+ * website rate limit, then passes the error on as usual.
+ */
+function rateLimitLink(onRateLimited: () => void): TRPCLink<AppRouter> {
+  return () =>
+    ({ next, op }) =>
+      observable((observer) =>
+        next(op).subscribe({
+          next: (value) => observer.next(value),
+          error: (error) => {
+            if (isRateLimitedError(error)) onRateLimited();
+            observer.error(error);
+          },
+          complete: () => observer.complete(),
+        }),
+      );
+}
+
 export function TRPCReactProvider(props: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
+  const t = useTranslations("errors.rateLimited");
+  // the client is created once; the toast must use the current language
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const [trpcClient] = useState(() =>
     api.createClient({
       links: [
+        rateLimitLink(() => {
+          markRateLimited();
+          // one toast, however many requests fail at once
+          toast(tRef.current("title"), {
+            id: "rate-limited",
+            description: tRef.current("message"),
+            duration: 5000,
+          });
+        }),
         loggerLink({
           enabled: (op) =>
             process.env.NODE_ENV === "development" ||

@@ -128,7 +128,7 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "Instance-wide settings for users, teams, directory sync and the audit log.",
+    "description": "Instance-wide settings for users, teams, directory sync, the audit log and rate limits.",
     "save": "Save changes",
     "discard": "Discard",
     "saved": "Settings saved",
@@ -190,6 +190,16 @@
       "lastPrune": "Last cleanup {time}, {count, plural, =0 {nothing deleted} one {# entry deleted} other {# entries deleted}}.",
       "pruneNow": "Clean up now",
       "pruned": "{count, plural, =0 {No entries were old enough} one {# entry deleted} other {# entries deleted}}"
+    },
+    "rateLimit": {
+      "title": "Rate limits",
+      "description": "Protects tasca from overload when a client sends too many requests in a short time.",
+      "web": "Website",
+      "webHint": "Requests per minute for each signed-in user; sign-ins and visitors who are not signed in count per IP address. Short bursts up to the limit are allowed. 0 turns the limit off, otherwise at least {min}.",
+      "api": "REST API",
+      "apiHint": "Requests per minute for each API key. Requests above the limit fail with 429 Too Many Requests. 0 turns the limit off.",
+      "perMinute": "per minute",
+      "perInstance": "Requests are counted in memory on each server instance and the count starts over after a restart."
     }
   }
 }

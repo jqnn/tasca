@@ -77,8 +77,11 @@ export function clearLoginRateLimits(): void {
  * behind a reverse proxy that overwrites them.
  */
 export function getClientIp(request: Request | undefined): string | null {
-  const headers = request?.headers;
-  if (!headers) return null;
+  return request ? getClientIpFromHeaders(request.headers) : null;
+}
+
+/** Like {@link getClientIp}, for the headers of a request. */
+export function getClientIpFromHeaders(headers: Headers): string | null {
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded ?? headers.get("x-real-ip")?.trim() ?? null;
 }

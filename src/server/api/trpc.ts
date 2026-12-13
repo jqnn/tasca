@@ -12,8 +12,15 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
-import { auth } from "~/server/auth";
+import { auth, type Session } from "~/server/auth";
+import { getClientIpFromHeaders } from "~/server/auth/rate-limit";
 import { db } from "~/server/db";
+import { RATE_LIMITED_MESSAGE } from "~/lib/rate-limit";
+import {
+  consumeRateLimit,
+  ipClient,
+  type RateLimitResult,
+} from "~/server/rate-limit";
 
 /**
  * 1. CONTEXT
@@ -35,12 +42,33 @@ export const createTRPCContext = async (opts: {
    * synthetic session of the key's user.
    */
   apiKeyId?: number;
-}) => {
+}): Promise<{
+  db: typeof db;
+  session: Session | null;
+  headers: Headers;
+  apiKeyId?: number;
+  /**
+   * Website rate limit of this request; procedures fail with
+   * TOO_MANY_REQUESTS when it is exceeded. Unset for contexts built by hand
+   * (REST API, tests), which are limited elsewhere or not at all.
+   */
+  rateLimit?: RateLimitResult;
+}> => {
   const session = await auth();
+
+  // Counted once per HTTP request (a batch of procedures) or page render.
+  const rateLimit = await consumeRateLimit(
+    db,
+    "web",
+    session
+      ? `user:${session.user.id}`
+      : ipClient(getClientIpFromHeaders(opts.headers)),
+  );
 
   return {
     db,
     session,
+    rateLimit,
     ...opts,
   };
 };
@@ -114,6 +142,17 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
   return result;
 });
 
+/** Rejects requests above the website rate limit (see `createTRPCContext`). */
+const rateLimitMiddleware = t.middleware(({ ctx, next }) => {
+  if (ctx.rateLimit && !ctx.rateLimit.allowed) {
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: RATE_LIMITED_MESSAGE,
+    });
+  }
+  return next();
+});
+
 /**
  * Public (unauthenticated) procedure
  *
@@ -121,7 +160,9 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
  * guarantee that a user querying is authorized, but you can still access user session data if they
  * are logged in.
  */
-export const publicProcedure = t.procedure.use(timingMiddleware);
+export const publicProcedure = t.procedure
+  .use(rateLimitMiddleware)
+  .use(timingMiddleware);
 
 /**
  * Protected (authenticated) procedure
@@ -133,6 +174,7 @@ export const publicProcedure = t.procedure.use(timingMiddleware);
  * @see https://trpc.io/docs/procedures
  */
 export const protectedProcedure = t.procedure
+  .use(rateLimitMiddleware)
   .use(timingMiddleware)
   .use(async ({ ctx, next }) => {
     if (!ctx.session?.user) {

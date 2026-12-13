@@ -18,7 +18,7 @@ import {
 } from "./docs";
 import { API_KEYS_PER_USER_MAX } from "~/lib/validators/limits";
 import { localizedApi, type ApiLocale, type LocalizedApi } from "./localize";
-import type { ApiEndpoint } from "./openapi";
+import { API_COMMON_ERROR_STATUSES, type ApiEndpoint } from "./openapi";
 
 export const MARKDOWN_BASE_URL = "https://tasca.example.com/api/v1";
 
@@ -37,6 +37,7 @@ const HTTP_STATUS_TEXT: Record<number, string> = {
   403: "Forbidden",
   404: "Not Found",
   409: "Conflict",
+  429: "Too Many Requests",
 };
 
 type Text = {
@@ -296,7 +297,7 @@ function renderer(api: LocalizedApi) {
         : response.list
           ? text.listOf(link)
           : link;
-    const errors = [401, ...endpoint.errors]
+    const errors = [...API_COMMON_ERROR_STATUSES, ...endpoint.errors]
       .sort((a, b) => a - b)
       .map((status) => `${status}`)
       .join(", ");

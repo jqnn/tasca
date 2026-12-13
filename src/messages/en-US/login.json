@@ -20,5 +20,6 @@
       "four": "Install standard software",
       "five": "Hand over to employee"
     }
-  }
+  },
+  "rateLimited": "Too many sign-in attempts from this network. Please wait a minute and try again."
 }

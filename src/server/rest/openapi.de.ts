@@ -12,6 +12,8 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     "",
     "**Authentifizierung.** Erstelle in tasca unter *API-Schlüssel* (Benutzermenü) einen API-Schlüssel und sende ihn bei jeder Anfrage mit, entweder als `Authorization: Bearer <key>` oder als `X-API-Key: <key>`. Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. Schlüssel lassen sich jederzeit widerrufen und funktionieren nicht mehr, sobald der Benutzer gelöscht wird.",
     "",
+    "**Rate-Limit.** Jeder API-Schlüssel darf pro Minute nur eine begrenzte Zahl von Anfragen senden, die ein Administrator festlegt. Kurze Spitzen bis zum Limit sind kein Problem; danach füllt sich das Limit im Lauf der Minute gleichmäßig wieder auf. Antworten enthalten `RateLimit-Limit`, `RateLimit-Remaining` und `RateLimit-Reset` (Sekunden, bis das volle Limit wieder verfügbar ist). Oberhalb des Limits schlagen Anfragen mit `429 TOO_MANY_REQUESTS` fehl; warte die in `Retry-After` angegebene Zahl von Sekunden, bevor du die nächste sendest.",
+    "",
     "**Anfragen.** Request-Bodies sind JSON (`Content-Type: application/json`). Unbekannte Felder werden abgelehnt, damit Tippfehler nicht unbemerkt bleiben. Ids sind positive Ganzzahlen, Zeitstempel sind ISO 8601 in UTC und Kalendertage (`dueDate`) sind `YYYY-MM-DD`.",
     "",
     '**Antworten.** Erfolgreiche Antworten liefern das Ergebnis in `data` (auch Listen). `DELETE` antwortet mit `204 No Content`. Fehler liefern `{ "error": { "code", "message", "issues"? } }` mit passendem HTTP-Status.',
@@ -290,6 +292,8 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       "Der Zustand der Ressource erlaubt die Änderung nicht, z. B. ist das Projekt abgeschlossen oder es sind noch nicht alle Aufgaben erledigt.",
     UNSUPPORTED_MEDIA_TYPE:
       "Es wurde ein Body ohne `Content-Type: application/json` gesendet.",
+    TOO_MANY_REQUESTS:
+      "Der API-Schlüssel hat mehr Anfragen gesendet, als das Rate-Limit erlaubt; siehe den `Retry-After`-Header.",
   },
 
   errorResponses: {
@@ -298,6 +302,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     403: "Für deine Teamrolle nicht erlaubt.",
     404: "Die Ressource existiert nicht.",
     409: "Der Zustand der Ressource erlaubt die Änderung nicht.",
+    429: "Rate-Limit überschritten; siehe den `Retry-After`-Header.",
   },
 
   examples: {

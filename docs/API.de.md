@@ -8,6 +8,8 @@ Teams, Projekte, Projektaufgaben und Prozesse von tasca aus Skripten und anderen
 
 **Authentifizierung.** Erstelle in tasca unter *API-Schlüssel* (Benutzermenü) einen API-Schlüssel und sende ihn bei jeder Anfrage mit, entweder als `Authorization: Bearer <key>` oder als `X-API-Key: <key>`. Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktueller Rolle und Teammitgliedschaften: Er kann genau das sehen und ändern, was der Benutzer in der Weboberfläche kann. Schlüssel lassen sich jederzeit widerrufen und funktionieren nicht mehr, sobald der Benutzer gelöscht wird.
 
+**Rate-Limit.** Jeder API-Schlüssel darf pro Minute nur eine begrenzte Zahl von Anfragen senden, die ein Administrator festlegt. Kurze Spitzen bis zum Limit sind kein Problem; danach füllt sich das Limit im Lauf der Minute gleichmäßig wieder auf. Antworten enthalten `RateLimit-Limit`, `RateLimit-Remaining` und `RateLimit-Reset` (Sekunden, bis das volle Limit wieder verfügbar ist). Oberhalb des Limits schlagen Anfragen mit `429 TOO_MANY_REQUESTS` fehl; warte die in `Retry-After` angegebene Zahl von Sekunden, bevor du die nächste sendest.
+
 **Anfragen.** Request-Bodies sind JSON (`Content-Type: application/json`). Unbekannte Felder werden abgelehnt, damit Tippfehler nicht unbemerkt bleiben. Ids sind positive Ganzzahlen, Zeitstempel sind ISO 8601 in UTC und Kalendertage (`dueDate`) sind `YYYY-MM-DD`.
 
 **Antworten.** Erfolgreiche Antworten liefern das Ergebnis in `data` (auch Listen). `DELETE` antwortet mit `204 No Content`. Fehler liefern `{ "error": { "code", "message", "issues"? } }` mit passendem HTTP-Status.
@@ -97,6 +99,7 @@ Fehler verwenden die folgenden HTTP-Statuscodes und haben immer denselben Body. 
 | 405 | `METHOD_NOT_ALLOWED` | Den Endpunkt gibt es, aber nicht mit dieser Methode; siehe den `Allow`-Header. |
 | 409 | `CONFLICT` | Der Zustand der Ressource erlaubt die Änderung nicht, z. B. ist das Projekt abgeschlossen oder es sind noch nicht alle Aufgaben erledigt. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Es wurde ein Body ohne `Content-Type: application/json` gesendet. |
+| 429 | `TOO_MANY_REQUESTS` | Der API-Schlüssel hat mehr Anfragen gesendet, als das Rate-Limit erlaubt; siehe den `Retry-After`-Header. |
 
 ```json
 {
@@ -123,7 +126,7 @@ Der Benutzer, dem der API-Schlüssel gehört.
 
 Liefert den Benutzer, dem der API-Schlüssel gehört. Praktisch, um zu prüfen, ob ein Schlüssel funktioniert.
 
-**Antwort** `200 OK` — [`Me`](#me). Der Benutzer. Mögliche Fehler: 401.
+**Antwort** `200 OK` — [`Me`](#me). Der Benutzer. Mögliche Fehler: 401, 429.
 
 **Beispiel**
 
@@ -153,7 +156,7 @@ Teams, in denen der Benutzer Mitglied ist. Jede andere Ressource gehört zu gena
 
 Alle Teams, in denen du Mitglied bist, einschließlich deines persönlichen Bereichs.
 
-**Antwort** `200 OK` — Liste von [`Team`](#team). Die Teams. Mögliche Fehler: 401.
+**Antwort** `200 OK` — Liste von [`Team`](#team). Die Teams. Mögliche Fehler: 401, 429.
 
 **Beispiel**
 
@@ -188,7 +191,7 @@ curl "https://tasca.example.com/api/v1/teams" \
 | --- | --- | --- | --- | --- |
 | `teamId` | Pfad | `integer` | ja | Id des Teams. |
 
-**Antwort** `200 OK` — [`Team`](#team). Das Team. Mögliche Fehler: 401, 403, 404.
+**Antwort** `200 OK` — [`Team`](#team). Das Team. Mögliche Fehler: 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -223,7 +226,7 @@ Verwende die Benutzer-Ids als `assigneeId`, wenn du Projektaufgaben anlegst oder
 | --- | --- | --- | --- | --- |
 | `teamId` | Pfad | `integer` | ja | Id des Teams. |
 
-**Antwort** `200 OK` — Liste von [`TeamMember`](#teammember). Die Mitglieder. Mögliche Fehler: 401, 403, 404.
+**Antwort** `200 OK` — Liste von [`TeamMember`](#teammember). Die Mitglieder. Mögliche Fehler: 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -265,7 +268,7 @@ Standardmäßig nur offene Projekte, sortiert nach Id.
 | `teamId` | Pfad | `integer` | ja | Id des Teams. |
 | `includeCompleted` | Query | `boolean` | nein | Auch abgeschlossene Projekte zurückgeben. — Standard: false |
 
-**Antwort** `200 OK` — Liste von [`Project`](#project). Die Projekte. Mögliche Fehler: 400, 401, 403, 404.
+**Antwort** `200 OK` — Liste von [`Project`](#project). Die Projekte. Mögliche Fehler: 400, 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -312,7 +315,7 @@ Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und
 | `name` | `string` | ja | 1–100 Zeichen |
 | `description` | `string \| null` | nein | max. 2000 Zeichen |
 
-**Antwort** `201 Created` — [`ProjectDetail`](#projectdetail). Das angelegte Projekt. Mögliche Fehler: 400, 401, 403, 404.
+**Antwort** `201 Created` — [`ProjectDetail`](#projectdetail). Das angelegte Projekt. Mögliche Fehler: 400, 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -378,7 +381,7 @@ Enthält die Status des Projekts.
 | --- | --- | --- | --- | --- |
 | `projectId` | Pfad | `integer` | ja | Id des Projekts. |
 
-**Antwort** `200 OK` — [`ProjectDetail`](#projectdetail). Das Projekt. Mögliche Fehler: 401, 403, 404.
+**Antwort** `200 OK` — [`ProjectDetail`](#projectdetail). Das Projekt. Mögliche Fehler: 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -445,7 +448,7 @@ Ein Projekt lässt sich nur abschließen, wenn alle seine Aufgaben erledigt sind
 | --- | --- | --- | --- |
 | `status` | `"OPEN" \| "COMPLETED"` | ja |  |
 
-**Antwort** `200 OK` — [`ProjectDetail`](#projectdetail). Das geänderte Projekt. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `200 OK` — [`ProjectDetail`](#projectdetail). Das geänderte Projekt. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -517,7 +520,7 @@ Sortiert nach Id. Die Filter lassen sich kombinieren.
 | `statusId` | Query | `integer` | nein | Nur Aufgaben in diesem Status. |
 | `assigneeId` | Query | `integer \| "none"` | nein | Nur Aufgaben dieses Bearbeiters, oder `none` für nicht zugewiesene Aufgaben. |
 
-**Antwort** `200 OK` — Liste von [`Task`](#task). Die Aufgaben. Mögliche Fehler: 400, 401, 403, 404.
+**Antwort** `200 OK` — Liste von [`Task`](#task). Die Aufgaben. Mögliche Fehler: 400, 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -577,7 +580,7 @@ Nur `title` ist Pflicht. Ohne `statusId` startet die Aufgabe im ersten offenen S
 | `assigneeId` | `integer \| null` | nein | Ein Mitglied des Teams, zu dem das Projekt gehört. |
 | `dueDate` | `string (date) \| null` | nein | Kalendertag, YYYY-MM-DD. |
 
-**Antwort** `201 Created` — [`Task`](#task). Die angelegte Aufgabe. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `201 Created` — [`Task`](#task). Die angelegte Aufgabe. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -630,7 +633,7 @@ curl -X POST "https://tasca.example.com/api/v1/projects/12/tasks" \
 | --- | --- | --- | --- | --- |
 | `taskId` | Pfad | `integer` | ja | Id der Aufgabe. |
 
-**Antwort** `200 OK` — [`Task`](#task). Die Aufgabe. Mögliche Fehler: 401, 403, 404.
+**Antwort** `200 OK` — [`Task`](#task). Die Aufgabe. Mögliche Fehler: 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -690,7 +693,7 @@ Nur die gesendeten Felder ändern sich. `null` leert Beschreibung, Bearbeiter od
 | `assigneeId` | `integer \| null` | nein |  |
 | `dueDate` | `string (date) \| null` | nein |  |
 
-**Antwort** `200 OK` — [`Task`](#task). Die geänderte Aufgabe. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `200 OK` — [`Task`](#task). Die geänderte Aufgabe. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -739,7 +742,7 @@ Verschiebt die Aufgabe in den ersten Erledigt-Status des Projekts, wie das Abhak
 | --- | --- | --- | --- | --- |
 | `taskId` | Pfad | `integer` | ja | Id der Aufgabe. |
 
-**Antwort** `200 OK` — [`Task`](#task). Die geänderte Aufgabe. Mögliche Fehler: 401, 403, 404, 409.
+**Antwort** `200 OK` — [`Task`](#task). Die geänderte Aufgabe. Mögliche Fehler: 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -787,7 +790,7 @@ Verschiebt die Aufgabe zurück in den ersten offenen Status des Projekts. Ohne R
 | --- | --- | --- | --- | --- |
 | `taskId` | Pfad | `integer` | ja | Id der Aufgabe. |
 
-**Antwort** `200 OK` — [`Task`](#task). Die geänderte Aufgabe. Mögliche Fehler: 401, 403, 404, 409.
+**Antwort** `200 OK` — [`Task`](#task). Die geänderte Aufgabe. Mögliche Fehler: 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -833,7 +836,7 @@ curl -X POST "https://tasca.example.com/api/v1/tasks/140/reopen" \
 | --- | --- | --- | --- | --- |
 | `taskId` | Pfad | `integer` | ja | Id der Aufgabe. |
 
-**Antwort** `204 No Content` — kein Inhalt. Die Aufgabe wurde gelöscht. Mögliche Fehler: 401, 403, 404, 409.
+**Antwort** `204 No Content` — kein Inhalt. Die Aufgabe wurde gelöscht. Mögliche Fehler: 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -858,7 +861,7 @@ Sortiert wie auf dem Board.
 | --- | --- | --- | --- | --- |
 | `projectId` | Pfad | `integer` | ja | Id des Projekts. |
 
-**Antwort** `200 OK` — Liste von [`Status`](#status). Die Status. Mögliche Fehler: 401, 403, 404.
+**Antwort** `200 OK` — Liste von [`Status`](#status). Die Status. Mögliche Fehler: 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -915,7 +918,7 @@ Der Status wird am Ende des Boards angefügt.
 | `color` | `"gray" \| "blue" \| "violet" \| "amber" \| "orange" \| "red" \| "green" \| "teal"` | ja |  |
 | `done` | `boolean` | ja |  |
 
-**Antwort** `201 Created` — [`Status`](#status). Der angelegte Status. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `201 Created` — [`Status`](#status). Der angelegte Status. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -962,7 +965,7 @@ curl -X POST "https://tasca.example.com/api/v1/projects/12/statuses" \
 | `color` | `"gray" \| "blue" \| "violet" \| "amber" \| "orange" \| "red" \| "green" \| "teal"` | nein |  |
 | `done` | `boolean` | nein | Eine Änderung ändert auch `completed` der Aufgaben in diesem Status. |
 
-**Antwort** `200 OK` — [`Status`](#status). Der geänderte Status. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `200 OK` — [`Status`](#status). Der geänderte Status. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -999,7 +1002,7 @@ Seine Aufgaben wandern in den ersten verbleibenden Status derselben Art (offen o
 | --- | --- | --- | --- | --- |
 | `statusId` | Pfad | `integer` | ja | Id des Status. |
 
-**Antwort** `204 No Content` — kein Inhalt. Der Status wurde gelöscht. Mögliche Fehler: 401, 403, 404, 409.
+**Antwort** `204 No Content` — kein Inhalt. Der Status wurde gelöscht. Mögliche Fehler: 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -1024,7 +1027,7 @@ Vorlagen, aus denen sich ein Prozess starten lässt, sortiert nach Id.
 | --- | --- | --- | --- | --- |
 | `teamId` | Pfad | `integer` | ja | Id des Teams. |
 
-**Antwort** `200 OK` — Liste von [`Template`](#template). Die Vorlagen. Mögliche Fehler: 401, 403, 404.
+**Antwort** `200 OK` — Liste von [`Template`](#template). Die Vorlagen. Mögliche Fehler: 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -1068,7 +1071,7 @@ Sortiert nach Id und seitenweise: Übergib den zurückgegebenen `nextCursor` als
 | `limit` | Query | `integer` | nein | Seitengröße. — 1–100, Standard: 50 |
 | `cursor` | Query | `integer` | nein | `nextCursor` der vorherigen Seite. |
 
-**Antwort** `200 OK` — Seite von [`Process`](#process) mit `nextCursor`. Eine Seite mit Prozessen. Mögliche Fehler: 400, 401, 403, 404.
+**Antwort** `200 OK` — Seite von [`Process`](#process) mit `nextCursor`. Eine Seite mit Prozessen. Mögliche Fehler: 400, 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -1123,7 +1126,7 @@ Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und 
 | --- | --- | --- | --- |
 | `templateId` | `integer` | ja | Eine Vorlage desselben Teams. |
 
-**Antwort** `201 Created` — [`ProcessDetail`](#processdetail). Der gestartete Prozess. Mögliche Fehler: 400, 401, 403, 404.
+**Antwort** `201 Created` — [`ProcessDetail`](#processdetail). Der gestartete Prozess. Mögliche Fehler: 400, 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -1207,7 +1210,7 @@ Enthält seine Aufgaben und Felder in der Reihenfolge der Vorlage.
 | --- | --- | --- | --- | --- |
 | `processId` | Pfad | `integer` | ja | Id des Prozesses. |
 
-**Antwort** `200 OK` — [`ProcessDetail`](#processdetail). Der Prozess. Mögliche Fehler: 401, 403, 404.
+**Antwort** `200 OK` — [`ProcessDetail`](#processdetail). Der Prozess. Mögliche Fehler: 401, 403, 404, 429.
 
 **Beispiel**
 
@@ -1293,7 +1296,7 @@ Ein Prozess lässt sich nur abschließen, wenn alle Aufgaben erledigt und alle F
 | --- | --- | --- | --- |
 | `status` | `"OPEN" \| "COMPLETED"` | ja |  |
 
-**Antwort** `200 OK` — [`ProcessDetail`](#processdetail). Der geänderte Prozess. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `200 OK` — [`ProcessDetail`](#processdetail). Der geänderte Prozess. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -1382,7 +1385,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
 | --- | --- | --- | --- |
 | `completed` | `boolean` | ja |  |
 
-**Antwort** `200 OK` — [`ProcessTask`](#processtask). Die geänderte Aufgabe. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `200 OK` — [`ProcessTask`](#processtask). Die geänderte Aufgabe. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -1427,7 +1430,7 @@ Der Wert wird als Text gespeichert, auch bei Zahlenfeldern.
 | --- | --- | --- | --- |
 | `value` | `string` | ja | max. 10000 Zeichen |
 
-**Antwort** `200 OK` — [`ProcessField`](#processfield). Das geänderte Feld. Mögliche Fehler: 400, 401, 403, 404, 409.
+**Antwort** `200 OK` — [`ProcessField`](#processfield). Das geänderte Feld. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 

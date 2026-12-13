@@ -88,6 +88,33 @@ describe("auth route handler", () => {
   });
 });
 
+describe("auth route handler hook", () => {
+  it("sends the response of beforeHandle instead", async () => {
+    const handler = upstream();
+    const beforeHandle = vi.fn(async (_request: Request, path: string) =>
+      path === "/sign-out" ? new Response(null, { status: 429 }) : null,
+    );
+    const handle = createAuthRouteHandler(handler, {
+      endpoints: { "/get-session": "GET", "/sign-out": "POST" },
+      configuredURL: undefined,
+      trustProxyHeaders: true,
+      beforeHandle,
+    });
+
+    const rejected = await handle(
+      new Request("http://localhost/api/auth/sign-out", { method: "POST" }),
+    );
+    expect(rejected.status).toBe(429);
+    expect(handler).not.toHaveBeenCalled();
+
+    const passed = await handle(
+      new Request("http://localhost/api/auth/get-session"),
+    );
+    expect(passed.status).toBe(200);
+    expect(beforeHandle).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("isHttpsRequest", () => {
   const behindProxy = new Request("http://app/", {
     headers: { "x-forwarded-proto": "https, http" },
