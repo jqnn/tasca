@@ -1,5 +1,5 @@
 import { type Metadata } from "next";
-import { SessionProvider } from "next-auth/react";
+import { SessionProvider } from "~/context/SessionProvider";
 import { type ReactNode } from "react";
 import { auth } from "~/server/auth";
 import { redirect } from "next/navigation";

@@ -5,10 +5,11 @@ import {
   IconKey,
   IconLogout,
   IconMoon,
+  IconPhoto,
   IconSelector,
   IconSun,
 } from "@tabler/icons-react";
-import type { Session } from "next-auth";
+import type { Session } from "~/server/auth/session";
 import { useTheme } from "next-themes";
 
 import {
@@ -29,13 +30,16 @@ import {
 } from "~/components/ui/sidebar";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { initialsOf } from "~/lib/utils";
+import * as React from "react";
+import { ProfileImageDialog } from "~/components/dialogs/profile-image-dialog";
+import { UserAvatar } from "~/components/user-avatar";
 
 export function SidebarUser({ session }: { session: Session | null }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const t = useTranslations();
-  if (!(session && session.user)) return;
+  const [imageOpen, setImageOpen] = React.useState(false);
+  if (!session) return;
 
   const userName = session.user.userName;
   const name = session.user.displayName ?? userName;
@@ -49,12 +53,7 @@ export function SidebarUser({ session }: { session: Session | null }) {
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <span
-                aria-hidden="true"
-                className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-md text-xs font-semibold"
-              >
-                {initialsOf(name)}
-              </span>
+              <UserAvatar name={name} image={session.user.image} />
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{name}</span>
                 {userName && userName !== name && (
@@ -96,6 +95,15 @@ export function SidebarUser({ session }: { session: Session | null }) {
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => {
+                if (isMobile) setOpenMobile(false);
+                setImageOpen(true);
+              }}
+            >
+              <IconPhoto aria-hidden="true" />
+              {t("user.profileImage.menu")}
+            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link
                 href={"/dashboard/api"}
@@ -114,6 +122,12 @@ export function SidebarUser({ session }: { session: Session | null }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <ProfileImageDialog
+          open={imageOpen}
+          setOpen={setImageOpen}
+          name={name}
+          image={session.user.image}
+        />
       </SidebarMenuItem>
     </SidebarMenu>
   );

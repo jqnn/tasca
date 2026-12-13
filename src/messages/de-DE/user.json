@@ -39,5 +39,31 @@
     "users": "Konten, die sich bei tasca anmelden können.",
     "newUser": "Neuer Benutzer",
     "authMethods": "Wie sich Benutzer anmelden: lokal oder über einen Verzeichnisdienst."
+  },
+  "email": "E-Mail",
+  "editEmail": "E-Mail-Adresse bearbeiten",
+  "emailUpdated": {
+    "title": "Gespeichert",
+    "message": "Die E-Mail-Adresse wurde aktualisiert."
+  },
+  "profileImage": {
+    "menu": "Profilbild",
+    "title": "Profilbild",
+    "description": "Wird neben deinem Namen angezeigt. Das Bild wird quadratisch zugeschnitten.",
+    "choose": "Bild auswählen",
+    "change": "Anderes Bild",
+    "remove": "Entfernen",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "preview": "Vorschau deines Profilbilds",
+    "unreadable": "Diese Datei konnte nicht als Bild gelesen werden. Verwende eine PNG-, JPEG- oder WebP-Datei.",
+    "saved": {
+      "title": "Gespeichert",
+      "message": "Dein Profilbild wurde aktualisiert."
+    },
+    "removed": {
+      "title": "Entfernt",
+      "message": "Dein Profilbild wurde entfernt."
+    }
   }
 }

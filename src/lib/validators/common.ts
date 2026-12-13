@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+  AVATAR_MAX,
   DESCRIPTION_MAX,
+  EMAIL_MAX,
   DISPLAY_NAME_MAX,
   FIELD_VALUE_MAX,
   INT_MAX,
@@ -47,6 +49,18 @@ export const userNameLookup = z.string().trim().min(1).max(VARCHAR_MAX);
 export const displayName = z.string().trim().max(DISPLAY_NAME_MAX);
 
 export const password = z.string().min(PASSWORD_MIN).max(PASSWORD_MAX);
+
+/** Email address; stored in lower case, like Better Auth does. */
+export const email = z.string().trim().toLowerCase().max(EMAIL_MAX).email();
+
+/** Profile picture: a PNG, JPEG or WebP data URL. */
+export const avatarDataUrl = z
+  .string()
+  .max(AVATAR_MAX)
+  .regex(
+    /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/,
+    "Profile picture must be a PNG, JPEG or WebP data URL",
+  );
 
 export const label = z.string().trim().min(1).max(LABEL_MAX);
 

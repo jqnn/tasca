@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import type { Session } from "next-auth";
+import type { Session } from "~/server/auth/session";
 import { createCaller } from "~/server/api/root";
 
 type MockFn = ReturnType<typeof vi.fn>;
@@ -64,7 +64,13 @@ export function createMockDb(
 
 export function createTestCaller(mock: ReturnType<typeof createMockDb>) {
   const session = {
-    user: { id: "1", name: "tester" },
+    user: {
+      id: "1",
+      userName: "tester",
+      displayName: null,
+      email: null,
+      image: null,
+    },
     expires: new Date(Date.now() + 60_000).toISOString(),
   } as Session;
 

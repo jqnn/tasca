@@ -101,6 +101,7 @@
       "USER_PROVISIONED": "<b>{actor}</b> was created on first sign-in via the directory",
       "USER_DELETED": "<b>{actor}</b> deleted the user <b>{target}</b>",
       "USER_ROLE_CHANGED": "<b>{actor}</b> changed the role of <b>{target}</b>",
+      "USER_EMAIL_CHANGED": "<b>{actor}</b> changed the email address of <b>{target}</b>",
       "AUTH_METHOD_CREATED": "<b>{actor}</b> added the authentication method <b>{target}</b>",
       "AUTH_METHOD_DELETED": "<b>{actor}</b> deleted the authentication method <b>{target}</b>",
       "TEAM_CREATED": "<b>{actor}</b> created the team <b>{target}</b>",

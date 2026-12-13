@@ -4,6 +4,7 @@ import type { AuthMethod } from "@prisma/client";
 import { Client } from "ldapts";
 import { isIP } from "node:net";
 import type { ConnectionOptions } from "node:tls";
+import { email as emailSchema } from "~/lib/validators";
 
 /** Login against an LDAP server or Active Directory (LDAP protocol). */
 
@@ -143,10 +144,16 @@ async function safeUnbind(client: Client) {
 export type DirectoryProfile = {
   userName: string;
   displayName: string | null;
+  /** The account's `mail` attribute, lower case; null if unset or invalid. */
+  email: string | null;
 };
 
 /** Attributes holding a human-readable name, in order of preference. */
 const DISPLAY_NAME_ATTRIBUTES = ["displayName", "cn"] as const;
+/** Email address, in AD ("E-mail" on the General tab) and inetOrgPerson. */
+const MAIL_ATTRIBUTE = "mail";
+/** Attributes read for a profile, besides the login name. */
+const PROFILE_ATTRIBUTES = [...DISPLAY_NAME_ATTRIBUTES, MAIL_ATTRIBUTE];
 
 function firstValue(value: unknown): string | null {
   const first = Array.isArray(value) ? (value as unknown[])[0] : value;
@@ -161,6 +168,18 @@ function displayNameOf(entry: Record<string, unknown>): string | null {
     if (value) return value;
   }
   return null;
+}
+
+export function emailOf(entry: Record<string, unknown>): string | null {
+  const parsed = emailSchema.safeParse(firstValue(entry[MAIL_ATTRIBUTE]));
+  return parsed.success ? parsed.data : null;
+}
+
+function profileOf(
+  userName: string,
+  entry: Record<string, unknown>,
+): DirectoryProfile {
+  return { userName, displayName: displayNameOf(entry), email: emailOf(entry) };
 }
 
 type ValidDirectoryMethod = DirectoryAuthMethod & {
@@ -253,7 +272,7 @@ export async function authenticateDirectory(
     const { searchEntries } = await client.search(config.method.baseDN, {
       scope: "sub",
       filter: buildUserFilter(config.uidAttribute, userName),
-      attributes: ["dn", ...DISPLAY_NAME_ATTRIBUTES],
+      attributes: ["dn", ...PROFILE_ATTRIBUTES],
       sizeLimit: 2,
     });
 
@@ -270,7 +289,7 @@ export async function authenticateDirectory(
     } catch {
       return null;
     }
-    return { userName, displayName: displayNameOf(entry) };
+    return profileOf(userName, entry);
   } catch (error) {
     console.error(
       `${config.tag} Directory lookup failed on ${endpoint.url}:`,
@@ -329,7 +348,7 @@ export async function listDirectoryUsers(
     const { searchEntries } = await client.search(base, {
       scope: "sub",
       filter: buildListFilter(authMethod, config.uidAttribute),
-      attributes: [config.uidAttribute, ...DISPLAY_NAME_ATTRIBUTES],
+      attributes: [config.uidAttribute, ...PROFILE_ATTRIBUTES],
       sizeLimit: DIRECTORY_LIST_MAX,
       paged: { pageSize: 500 },
     });
@@ -338,7 +357,7 @@ export async function listDirectoryUsers(
     for (const entry of searchEntries) {
       const userName = firstValue(entry[config.uidAttribute]);
       if (!userName || profiles.has(userName)) continue;
-      profiles.set(userName, { userName, displayName: displayNameOf(entry) });
+      profiles.set(userName, profileOf(userName, entry));
     }
     return [...profiles.values()];
   } finally {

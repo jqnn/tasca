@@ -39,5 +39,31 @@
     "users": "Accounts that can sign in to tasca.",
     "newUser": "New user",
     "authMethods": "How users sign in: locally or through a directory service."
+  },
+  "email": "Email",
+  "editEmail": "Edit email address",
+  "emailUpdated": {
+    "title": "Saved",
+    "message": "The email address has been updated."
+  },
+  "profileImage": {
+    "menu": "Profile picture",
+    "title": "Profile picture",
+    "description": "Shown next to your name. The picture is cropped to a square.",
+    "choose": "Choose picture",
+    "change": "Choose another",
+    "remove": "Remove",
+    "save": "Save",
+    "saving": "Saving…",
+    "preview": "Preview of your profile picture",
+    "unreadable": "This file could not be read as a picture. Use a PNG, JPEG or WebP file.",
+    "saved": {
+      "title": "Saved",
+      "message": "Your profile picture has been updated."
+    },
+    "removed": {
+      "title": "Removed",
+      "message": "Your profile picture has been removed."
+    }
   }
 }

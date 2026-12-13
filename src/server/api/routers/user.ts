@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import {
   adminProcedure,
@@ -10,14 +11,36 @@ import {
   createUserInput,
   idInput,
   searchUsersInput,
+  updateProfileImageInput,
+  updateUserEmailInput,
   updateUserRoleInput,
   userExistsInput,
 } from "~/lib/validators";
+import { EMAIL_TAKEN_MESSAGE } from "~/lib/user-errors";
+import { isImageDataUrl } from "~/server/avatar";
 import { isUniqueViolation } from "~/server/api/prisma-errors";
 import { assertNotProtectedDemoUser } from "~/server/demo/guard";
 import { actorOf, audit } from "~/server/audit";
 import { getSettings } from "~/server/settings";
 import { createUserRecord } from "~/server/users";
+
+/** Whether a unique violation concerns the email address. */
+function isEmailViolation(error: Prisma.PrismaClientKnownRequestError) {
+  // MySQL reports the index name, other databases the columns
+  const target = error.meta?.target;
+  const names: unknown[] = Array.isArray(target) ? target : [target];
+  return names.some(
+    (name) => typeof name === "string" && name.includes("email"),
+  );
+}
+
+function emailTakenError(cause: unknown) {
+  return new TRPCError({
+    code: "CONFLICT",
+    message: EMAIL_TAKEN_MESSAGE,
+    cause,
+  });
+}
 
 export const userRouter = createTRPCRouter({
   // Full user directory for the admin area; the invite dialog uses `search`.
@@ -27,7 +50,9 @@ export const userRouter = createTRPCRouter({
       select: {
         ...publicUserSelect,
         role: true,
+        email: true,
         authMethodId: true,
+        authMethod: { select: { type: true } },
         createdAt: true,
       },
     });
@@ -76,6 +101,12 @@ export const userRouter = createTRPCRouter({
       // hash outside the transaction: argon2 is deliberately slow
       const password = input.password && (await hashPassword(input.password));
       const settings = await getSettings(ctx.db);
+      // directory users get their address from LDAP/AD on sign-in and sync
+      const authMethod = await ctx.db.authMethod.findUnique({
+        where: { id: input.authMethod },
+        select: { type: true },
+      });
+      const email = authMethod?.type === "LOCAL" ? input.email : null;
       try {
         const created = await ctx.db.$transaction((tx) =>
           createUserRecord(
@@ -86,6 +117,7 @@ export const userRouter = createTRPCRouter({
               role: input.role,
               authMethodId: input.authMethod,
               password,
+              email,
             },
             { personalTeam: settings.personalTeamOnCreate },
           ),
@@ -101,6 +133,9 @@ export const userRouter = createTRPCRouter({
         });
         return created;
       } catch (error) {
+        if (isUniqueViolation(error) && isEmailViolation(error)) {
+          throw emailTakenError(error);
+        }
         if (isUniqueViolation(error)) {
           throw new TRPCError({
             code: "CONFLICT",
@@ -162,5 +197,63 @@ export const userRouter = createTRPCRouter({
         });
       }
       return user;
+    }),
+
+  /** Sets or removes a local user's email address. */
+  updateEmail: adminProcedure
+    .input(updateUserEmailInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertNotProtectedDemoUser(ctx.db, input.id);
+      const before = await ctx.db.user.findUnique({
+        where: { id: input.id },
+        select: {
+          email: true,
+          userName: true,
+          authMethod: { select: { type: true } },
+        },
+      });
+      if (!before) throw new TRPCError({ code: "NOT_FOUND" });
+      if (before.authMethod.type !== "LOCAL") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Directory users get their email address from LDAP/AD.",
+        });
+      }
+      if (before.email === input.email) return { email: before.email };
+
+      try {
+        await ctx.db.user.update({
+          where: { id: input.id },
+          data: { email: input.email },
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) throw emailTakenError(error);
+        throw error;
+      }
+      await audit(ctx.db, {
+        action: "USER_EMAIL_CHANGED",
+        actor: actorOf(ctx),
+        target: { id: input.id, name: before.userName },
+      });
+      return { email: input.email };
+    }),
+
+  /** Sets or removes the caller's own profile picture. */
+  updateProfileImage: protectedProcedure
+    .input(updateProfileImageInput)
+    .mutation(async ({ ctx, input }) => {
+      // the shared demo accounts are seen by every visitor
+      await assertNotProtectedDemoUser(ctx.db, ctx.user.id);
+      if (input.image && !isImageDataUrl(input.image)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "The profile picture is not a PNG, JPEG or WebP image.",
+        });
+      }
+      await ctx.db.user.update({
+        where: { id: ctx.user.id },
+        data: { image: input.image },
+      });
+      return { image: input.image };
     }),
 });

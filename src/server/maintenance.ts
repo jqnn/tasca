@@ -42,6 +42,14 @@ export async function pruneAuditLog(db: Db, retentionDays: number) {
   return count;
 }
 
+/** Deletes sessions that have expired; Better Auth only drops them when used. */
+export async function pruneExpiredSessions(db: Db, now = Date.now()) {
+  const { count } = await db.session.deleteMany({
+    where: { expiresAt: { lt: new Date(now) } },
+  });
+  return count;
+}
+
 function isDue(last: string | null | undefined, everyMs: number, now: number) {
   if (!last) return true;
   const at = Date.parse(last);
@@ -72,6 +80,8 @@ export async function runMaintenance(db: Db, now = Date.now()) {
         await pruneAuditLog(db, settings.auditRetentionDays);
       }
     }
+
+    await pruneExpiredSessions(db, now);
   } catch (error) {
     console.error("[maintenance] Scheduled maintenance failed:", error);
   }
@@ -79,8 +89,8 @@ export async function runMaintenance(db: Db, now = Date.now()) {
 
 /**
  * Checks periodically whether the directory sync or the audit log cleanup is
- * due (see the admin settings). The "last run" timestamps live in the
- * database, so a restart does not reset the intervals.
+ * due (see the admin settings), and removes expired sessions. The "last run"
+ * timestamps live in the database, so a restart does not reset the intervals.
  */
 export function startMaintenanceScheduler(db: Db) {
   // `next dev` may evaluate instrumentation more than once

@@ -29,6 +29,10 @@ export default async function UsersPage() {
                 ? [...PROTECTED_DEMO_USER_NAMES]
                 : [DEMO_ADMIN_USER_NAME]
             }
+            // same rule as `assertNotProtectedDemoUser` on the server
+            emailLockedUserNames={
+              isDemoMode() ? [...PROTECTED_DEMO_USER_NAMES] : []
+            }
           />
         </HydrateClient>
       </PageBody>

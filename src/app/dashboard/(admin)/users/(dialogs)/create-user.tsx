@@ -8,6 +8,8 @@ import { TextField } from "~/components/forms/text-field";
 import { PasswordField } from "~/components/forms/password-field";
 import { SelectField } from "~/components/forms/select-field";
 import { createUserFormSchema } from "~/components/forms/schemas";
+import { EMAIL_MAX } from "~/lib/validators/limits";
+import { isEmailTakenError } from "~/lib/user-errors";
 
 export default function CreateUserDialog({
   open,
@@ -49,6 +51,7 @@ export default function CreateUserDialog({
         role: settings?.defaultRole ?? Role.USER,
         authMethod: "",
         password: "",
+        email: "",
       }}
       submitDisabled={status !== "success"}
       onSubmit={async (values, form) => {
@@ -60,7 +63,14 @@ export default function CreateUserDialog({
           return;
         }
 
-        const user = await createMutation.mutateAsync(values);
+        let user;
+        try {
+          user = await createMutation.mutateAsync(values);
+        } catch (error) {
+          if (!isEmailTakenError(error)) throw error;
+          form.setError("email", { message: t("forms.user.emailTaken") });
+          return;
+        }
         if (!user) throw new Error("User could not be created");
         completeCreate(user, setOpen, onCreate);
       }}
@@ -108,14 +118,25 @@ export default function CreateUserDialog({
             }))}
           />
           {isLocalMethod(Number(watch("authMethod"))) && (
-            <PasswordField
-              control={control}
-              name="password"
-              label={t("forms.user.password")}
-              description={t("forms.user.passwordHint")}
-              required
-              maxLength={256}
-            />
+            <>
+              <PasswordField
+                control={control}
+                name="password"
+                label={t("forms.user.password")}
+                description={t("forms.user.passwordHint")}
+                required
+                maxLength={256}
+              />
+              <TextField
+                control={control}
+                name="email"
+                type="email"
+                label={t("forms.user.email")}
+                description={t("forms.user.emailHint")}
+                autoComplete="off"
+                maxLength={EMAIL_MAX}
+              />
+            </>
           )}
         </>
       )}

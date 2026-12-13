@@ -220,6 +220,13 @@ export async function resetDemoDatabase(
 
   await prisma.$transaction(
     async (tx) => {
+      // Sessions cascade with their users. The demo users come back with the
+      // same ids, so their sessions are restored below: visitors stay signed in.
+      const sessions = await tx.session.findMany({
+        where: { expiresAt: { gt: new Date(now) } },
+        include: { user: { select: { userName: true } } },
+      });
+
       // teams first: their content cascades and no longer blocks the users
       await tx.auditLog.deleteMany();
       await tx.setting.deleteMany();
@@ -246,6 +253,20 @@ export async function resetDemoDatabase(
           select: { id: true },
         });
         userIds[user.key] = row.id;
+      }
+
+      // only sessions of the same account (id and user name), never of a
+      // user that merely had the id of a demo user before
+      const demoUsers = new Map(
+        DEMO_USERS.map((user) => [userIds[user.key], user.userName]),
+      );
+      const keptSessions = sessions
+        .filter(
+          (session) => demoUsers.get(session.userId) === session.user.userName,
+        )
+        .map(({ user: _user, ...session }) => session);
+      if (keptSessions.length > 0) {
+        await tx.session.createMany({ data: keptSessions });
       }
 
       let teamId = 0;

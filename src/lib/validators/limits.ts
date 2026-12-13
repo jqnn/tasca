@@ -33,6 +33,14 @@ export const USERNAME_MAX = 64;
 export const DISPLAY_NAME_MAX = 100;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 256;
+/** `User.email` is a unique `VARCHAR(191)`. */
+export const EMAIL_MAX = VARCHAR_MAX;
+
+/**
+ * Profile picture data URL (`MEDIUMTEXT`). The browser scales pictures down
+ * to 256×256 before uploading (see `~/lib/avatar`), which stays far below.
+ */
+export const AVATAR_MAX = 256 * 1024;
 
 /** ~2 MB; a 400px-high PNG signature is far below this. */
 export const SIGNATURE_MAX = 2 * 1024 * 1024;

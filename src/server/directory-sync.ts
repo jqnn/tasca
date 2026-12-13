@@ -8,7 +8,11 @@ import {
 } from "~/server/auth/directory";
 import { audit } from "~/server/audit";
 import { getSettings, setLastDirectorySync } from "~/server/settings";
-import { createUserRecord } from "~/server/users";
+import {
+  availableEmail,
+  createUserRecord,
+  syncDirectoryEmail,
+} from "~/server/users";
 import { isUniqueViolation } from "~/server/api/prisma-errors";
 import { userName as userNameSchema } from "~/lib/validators";
 import { DISPLAY_NAME_MAX } from "~/lib/validators/limits";
@@ -43,8 +47,9 @@ function clipDisplayName(value: string | null) {
 }
 
 /**
- * Brings one directory's accounts into tasca: updates display names of
- * existing users of this auth method and, if `importUsers` is set, creates
+ * Brings one directory's accounts into tasca: updates display names and
+ * email addresses of existing users of this auth method and, if
+ * `importUsers` is set, creates
  * the accounts that do not exist yet. Never deletes users.
  */
 async function syncMethod(
@@ -78,7 +83,12 @@ async function syncMethod(
 
   const existing = new Map<
     string,
-    { id: number; displayName: string | null; authMethodId: number }
+    {
+      id: number;
+      displayName: string | null;
+      email: string | null;
+      authMethodId: number;
+    }
   >();
   for (const names of chunks(
     profiles.map((profile) => profile.userName),
@@ -90,6 +100,7 @@ async function syncMethod(
         id: true,
         userName: true,
         displayName: true,
+        email: true,
         authMethodId: true,
       },
     });
@@ -104,12 +115,17 @@ async function syncMethod(
       if (user.authMethodId !== method.id) {
         // same name, but signs in elsewhere: never take it over
         result.skipped++;
-      } else if (displayName && user.displayName !== displayName) {
-        await db.user.update({
-          where: { id: user.id },
-          data: { displayName },
-        });
-        result.updated++;
+      } else {
+        let changed = false;
+        if (displayName && user.displayName !== displayName) {
+          await db.user.update({
+            where: { id: user.id },
+            data: { displayName },
+          });
+          changed = true;
+        }
+        if (await syncDirectoryEmail(db, user, profile.email)) changed = true;
+        if (changed) result.updated++;
       }
       continue;
     }
@@ -120,6 +136,7 @@ async function syncMethod(
       continue;
     }
 
+    const email = await availableEmail(db, profile.email);
     try {
       await db.$transaction((tx) =>
         createUserRecord(
@@ -130,6 +147,7 @@ async function syncMethod(
             role: options.role,
             authMethodId: method.id,
             password: null,
+            email,
           },
           { personalTeam: options.personalTeam },
         ),
