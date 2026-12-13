@@ -158,6 +158,22 @@ export const teamProjectsRouter = createTRPCRouter({
     });
   }),
 
+  /** A single task with its status and editor. */
+  findTask: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    await assertResourceRole(ctx, "projectTask", input.id);
+    const task = await ctx.db.projectTask.findUnique({
+      where: { id: input.id },
+      include: {
+        editor: { select: publicUserSelect },
+        projectStatus: { select: statusSelect },
+      },
+    });
+    if (!task) {
+      throw new TRPCError({ code: "NOT_FOUND" });
+    }
+    return task;
+  }),
+
   create: protectedProcedure
     .input(createProjectInput)
     .mutation(async ({ ctx, input }) => {

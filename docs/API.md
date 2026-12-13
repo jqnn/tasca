@@ -1,0 +1,1619 @@
+<!-- Generated from src/server/rest/openapi.ts by `npm run docs:api`. Do not edit by hand. -->
+
+# tasca REST API
+
+*Deutsche Version: [API.de.md](API.de.md)*
+
+Read and change teams, projects, project tasks and processes of tasca from scripts and other tools.
+
+**Authentication.** Create an API key in tasca under *API keys* (user menu) and send it with every request, either as `Authorization: Bearer <key>` or as `X-API-Key: <key>`. A key acts as the user who created it, with that user's current role and team memberships: it can see and change exactly what the user can in the web interface. Keys can be revoked at any time and stop working when the user is deleted.
+
+**Requests.** Request bodies are JSON (`Content-Type: application/json`). Unknown fields are rejected, so typos do not go unnoticed. Ids are positive integers, timestamps are ISO 8601 in UTC and calendar days (`dueDate`) are `YYYY-MM-DD`.
+
+**Responses.** Successful responses wrap the result in `data` (lists, too). `DELETE` returns `204 No Content`. Errors return `{ "error": { "code", "message", "issues"? } }` with a matching HTTP status.
+
+## Contents
+
+- [Getting started](#getting-started)
+- [Conventions](#conventions)
+- [Errors](#errors)
+- [Account](#account)
+- [Teams](#teams)
+- [Projects](#projects)
+- [Project tasks](#project-tasks)
+- [Project statuses](#project-statuses)
+- [Processes](#processes)
+- [Objects](#objects)
+
+## Getting started
+
+### Base URL
+
+All endpoints live below `/api/v1` of your tasca instance, e.g. `https://tasca.example.com/api/v1`. The OpenAPI 3.1 document is served at `/api/v1/openapi.json` (no key needed; `?lang=de` returns it in German); import it into Postman, Insomnia or a client generator. Signed-in users find this documentation with their instance's URLs in tasca under *API keys → API documentation*.
+
+### Creating an API key
+
+1. Sign in to tasca and open the user menu (bottom left) → **API keys**.
+2. Click **New API key**, enter a name (e.g. the script that uses it) and choose when it expires (30 days, 90 days, 1 year or never).
+3. Copy the key. It is shown only once; tasca stores just a hash of it.
+
+Keys can be revoked on the same page at any time. A user can hold up to 25 keys. Keys cannot create or manage other keys.
+
+### Quick start: create a task in a project
+
+```bash
+export TASCA_API_KEY="tasca_…"
+```
+
+1. Find the team the project belongs to:
+
+```bash
+curl "https://tasca.example.com/api/v1/teams" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+2. Find the project in that team:
+
+```bash
+curl "https://tasca.example.com/api/v1/teams/3/projects" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+3. Create the task. Only `title` is required:
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/projects/12/tasks" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Order moving boxes",
+    "description": "60 boxes, delivered to the 2nd floor.",
+    "assigneeId": 4,
+    "dueDate": "2027-02-15"
+  }'
+```
+
+## Conventions
+
+- Successful responses wrap the result in `data`, lists too. `DELETE` returns `204 No Content`.
+- Request bodies are JSON with `Content-Type: application/json`. Unknown fields are rejected with `400`.
+- Ids are positive integers. Timestamps are ISO 8601 in UTC; calendar days (`dueDate`) are `YYYY-MM-DD`.
+- `PATCH` changes only the fields that are sent; `null` clears an optional field.
+- Process lists are paginated: pass `nextCursor` as `cursor` for the next page; it is `null` on the last page.
+- Team permissions are the same as in the web interface. Completed projects and processes are read-only until they are reopened (`409`).
+- The language of the default project statuses follows the `Accept-Language` header (English or German).
+
+## Errors
+
+Errors use the HTTP status codes below and always have the same body. Validation errors list every problem in `issues`.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | A field, query parameter or the body is invalid. `issues` lists every problem with its path. |
+| 400 | `INVALID_JSON / BAD_REQUEST` | The body is not valid JSON, or a referenced object (status, assignee, …) is not valid for this resource. |
+| 401 | `UNAUTHORIZED` | No API key was sent, or it is unknown, revoked or expired. |
+| 403 | `FORBIDDEN` | You are not a member of the team the resource belongs to, or your team role is too low. |
+| 404 | `NOT_FOUND` | The endpoint or the resource does not exist. |
+| 405 | `METHOD_NOT_ALLOWED` | The endpoint exists but not with this method; see the `Allow` header. |
+| 409 | `CONFLICT` | The resource's state does not allow the change, e.g. the project is completed or not all tasks are done yet. |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | A body was sent without `Content-Type: application/json`. |
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The request failed validation.",
+    "issues": [
+      {
+        "path": "body.title",
+        "message": "String must contain at least 1 character(s)"
+      }
+    ]
+  }
+}
+```
+
+## Account
+
+The user the API key belongs to.
+
+### Get the current user
+
+`GET /me`
+
+Returns the user the API key belongs to. Handy to check that a key works.
+
+**Response** `200 OK` — [`Me`](#me). The user. Possible errors: 401.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/me" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 4,
+    "userName": "j.doe",
+    "displayName": "Jane Doe",
+    "role": "USER"
+  }
+}
+```
+
+## Teams
+
+Teams the user is a member of. Every other resource belongs to exactly one team.
+
+### List your teams
+
+`GET /teams`
+
+All teams you are a member of, including your personal area.
+
+**Response** `200 OK` — list of [`Team`](#team). The teams. Possible errors: 401.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/teams" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 3,
+      "name": "IT",
+      "description": "Workplace and infrastructure",
+      "personal": false,
+      "createdAt": "2026-01-10T12:00:00.000Z",
+      "memberCount": 6,
+      "role": "MEMBER"
+    }
+  ]
+}
+```
+
+### Get a team
+
+`GET /teams/{teamId}`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `teamId` | path | `integer` | yes | Id of the team. |
+
+**Response** `200 OK` — [`Team`](#team). The team. Possible errors: 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/teams/3" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 3,
+    "name": "IT",
+    "description": "Workplace and infrastructure",
+    "personal": false,
+    "createdAt": "2026-01-10T12:00:00.000Z",
+    "memberCount": 6,
+    "role": "MEMBER"
+  }
+}
+```
+
+### List the members of a team
+
+`GET /teams/{teamId}/members`
+
+Use the user ids as `assigneeId` when creating or updating project tasks.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `teamId` | path | `integer` | yes | Id of the team. |
+
+**Response** `200 OK` — list of [`TeamMember`](#teammember). The members. Possible errors: 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/teams/3/members" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "user": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "role": "OWNER",
+      "joinedAt": "2026-01-10T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+## Projects
+
+Projects with free-form tasks. Changes to tasks and statuses are only possible while the project is open.
+
+### List the projects of a team
+
+`GET /teams/{teamId}/projects`
+
+By default only open projects, ordered by id.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `teamId` | path | `integer` | yes | Id of the team. |
+| `includeCompleted` | query | `boolean` | no | Also return completed projects. — default: false |
+
+**Response** `200 OK` — list of [`Project`](#project). The projects. Possible errors: 400, 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/teams/3/projects" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "teamId": 3,
+      "name": "Office move",
+      "description": "Move to the new building in March.",
+      "status": "OPEN",
+      "createdById": 4,
+      "progress": {
+        "total": 8,
+        "completed": 3
+      }
+    }
+  ]
+}
+```
+
+### Create a project
+
+`POST /teams/{teamId}/projects`
+
+The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German).
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `teamId` | path | `integer` | yes | Id of the team. |
+
+**Request body** (`CreateProject`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | 1–100 characters |
+| `description` | `string \| null` | no | max. 2000 characters |
+
+**Response** `201 Created` — [`ProjectDetail`](#projectdetail). The created project. Possible errors: 400, 401, 403, 404.
+
+**Example**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/teams/3/projects" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Office move",
+    "description": "Move to the new building in March."
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 12,
+    "teamId": 3,
+    "name": "Office move",
+    "description": "Move to the new building in March.",
+    "status": "OPEN",
+    "createdById": 4,
+    "progress": {
+      "total": 0,
+      "completed": 0
+    },
+    "statuses": [
+      {
+        "id": 31,
+        "name": "Open",
+        "color": "gray",
+        "order": 0,
+        "done": false
+      },
+      {
+        "id": 32,
+        "name": "In progress",
+        "color": "blue",
+        "order": 1,
+        "done": false
+      },
+      {
+        "id": 33,
+        "name": "Done",
+        "color": "green",
+        "order": 2,
+        "done": true
+      }
+    ]
+  }
+}
+```
+
+### Get a project
+
+`GET /projects/{projectId}`
+
+Includes the project's statuses.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | `integer` | yes | Id of the project. |
+
+**Response** `200 OK` — [`ProjectDetail`](#projectdetail). The project. Possible errors: 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/projects/12" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 12,
+    "teamId": 3,
+    "name": "Office move",
+    "description": "Move to the new building in March.",
+    "status": "OPEN",
+    "createdById": 4,
+    "progress": {
+      "total": 8,
+      "completed": 3
+    },
+    "statuses": [
+      {
+        "id": 31,
+        "name": "Open",
+        "color": "gray",
+        "order": 0,
+        "done": false
+      },
+      {
+        "id": 32,
+        "name": "In progress",
+        "color": "blue",
+        "order": 1,
+        "done": false
+      },
+      {
+        "id": 33,
+        "name": "Done",
+        "color": "green",
+        "order": 2,
+        "done": true
+      }
+    ]
+  }
+}
+```
+
+### Complete or reopen a project
+
+`PATCH /projects/{projectId}`
+
+A project can only be completed when all of its tasks are completed (409 otherwise). A completed project is read-only until it is reopened.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | `integer` | yes | Id of the project. |
+
+**Request body** (`UpdateState`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+
+**Response** `200 OK` — [`ProjectDetail`](#projectdetail). The updated project. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/projects/12" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "COMPLETED"
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 12,
+    "teamId": 3,
+    "name": "Office move",
+    "description": "Move to the new building in March.",
+    "status": "COMPLETED",
+    "createdById": 4,
+    "progress": {
+      "total": 8,
+      "completed": 8
+    },
+    "statuses": [
+      {
+        "id": 31,
+        "name": "Open",
+        "color": "gray",
+        "order": 0,
+        "done": false
+      },
+      {
+        "id": 32,
+        "name": "In progress",
+        "color": "blue",
+        "order": 1,
+        "done": false
+      },
+      {
+        "id": 33,
+        "name": "Done",
+        "color": "green",
+        "order": 2,
+        "done": true
+      }
+    ]
+  }
+}
+```
+
+## Project tasks
+
+Tasks of a project. Each task is in one of the project's statuses; a task counts as completed when its status is a done status.
+
+### List the tasks of a project
+
+`GET /projects/{projectId}/tasks`
+
+Ordered by id. The filters can be combined.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | `integer` | yes | Id of the project. |
+| `completed` | query | `boolean` | no | Only completed (`true`) or only open (`false`) tasks. |
+| `statusId` | query | `integer` | no | Only tasks in this status. |
+| `assigneeId` | query | `integer \| "none"` | no | Only tasks of this user, or `none` for unassigned tasks. |
+
+**Response** `200 OK` — list of [`Task`](#task). The tasks. Possible errors: 400, 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/projects/12/tasks" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 140,
+      "projectId": 12,
+      "title": "Order moving boxes",
+      "description": "60 boxes, delivered to the 2nd floor.",
+      "completed": false,
+      "status": {
+        "id": 31,
+        "name": "Open",
+        "color": "gray",
+        "order": 0,
+        "done": false
+      },
+      "assignee": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "dueDate": "2027-02-15",
+      "createdAt": "2026-12-13T09:30:00.000Z",
+      "updatedAt": "2026-12-13T09:30:00.000Z"
+    }
+  ]
+}
+```
+
+### Create a task
+
+`POST /projects/{projectId}/tasks`
+
+Only `title` is required. Without `statusId` the task starts in the project's first open status.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | `integer` | yes | Id of the project. |
+
+**Request body** (`CreateTask`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | yes | 1–100 characters |
+| `description` | `string \| null` | no | Multi-line text; line breaks are kept. — max. 10000 characters |
+| `statusId` | `integer` | no | A status of the project. Defaults to the first open status. |
+| `assigneeId` | `integer \| null` | no | A member of the project's team. |
+| `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD. |
+
+**Response** `201 Created` — [`Task`](#task). The created task. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/projects/12/tasks" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Order moving boxes",
+    "description": "60 boxes, delivered to the 2nd floor.",
+    "assigneeId": 4,
+    "dueDate": "2027-02-15"
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 140,
+    "projectId": 12,
+    "title": "Order moving boxes",
+    "description": "60 boxes, delivered to the 2nd floor.",
+    "completed": false,
+    "status": {
+      "id": 31,
+      "name": "Open",
+      "color": "gray",
+      "order": 0,
+      "done": false
+    },
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2027-02-15",
+    "createdAt": "2026-12-13T09:30:00.000Z",
+    "updatedAt": "2026-12-13T09:30:00.000Z"
+  }
+}
+```
+
+### Get a task
+
+`GET /tasks/{taskId}`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `taskId` | path | `integer` | yes | Id of the task. |
+
+**Response** `200 OK` — [`Task`](#task). The task. Possible errors: 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/tasks/140" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 140,
+    "projectId": 12,
+    "title": "Order moving boxes",
+    "description": "60 boxes, delivered to the 2nd floor.",
+    "completed": false,
+    "status": {
+      "id": 31,
+      "name": "Open",
+      "color": "gray",
+      "order": 0,
+      "done": false
+    },
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2027-02-15",
+    "createdAt": "2026-12-13T09:30:00.000Z",
+    "updatedAt": "2026-12-13T09:30:00.000Z"
+  }
+}
+```
+
+### Update a task
+
+`PATCH /tasks/{taskId}`
+
+Changes only the given fields. Moving a task to a done status completes it.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `taskId` | path | `integer` | yes | Id of the task. |
+
+**Request body** (`UpdateTask`)
+
+Only the given fields change. `null` clears description, assignee or due date.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | no | 1–100 characters |
+| `description` | `string \| null` | no | max. 10000 characters |
+| `statusId` | `integer` | no |  |
+| `assigneeId` | `integer \| null` | no |  |
+| `dueDate` | `string (date) \| null` | no |  |
+
+**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/tasks/140" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "statusId": 32,
+    "assigneeId": null
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 140,
+    "projectId": 12,
+    "title": "Order moving boxes",
+    "description": "60 boxes, delivered to the 2nd floor.",
+    "completed": false,
+    "status": {
+      "id": 32,
+      "name": "In progress",
+      "color": "blue",
+      "order": 1,
+      "done": false
+    },
+    "assignee": null,
+    "dueDate": "2027-02-15",
+    "createdAt": "2026-12-13T09:30:00.000Z",
+    "updatedAt": "2026-12-13T09:30:00.000Z"
+  }
+}
+```
+
+### Complete a task
+
+`POST /tasks/{taskId}/complete`
+
+Moves the task to the project's first done status, like ticking it off in the web interface. No request body.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `taskId` | path | `integer` | yes | Id of the task. |
+
+**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/tasks/140/complete" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 140,
+    "projectId": 12,
+    "title": "Order moving boxes",
+    "description": "60 boxes, delivered to the 2nd floor.",
+    "completed": true,
+    "status": {
+      "id": 33,
+      "name": "Done",
+      "color": "green",
+      "order": 2,
+      "done": true
+    },
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2027-02-15",
+    "createdAt": "2026-12-13T09:30:00.000Z",
+    "updatedAt": "2026-12-13T09:30:00.000Z"
+  }
+}
+```
+
+### Reopen a task
+
+`POST /tasks/{taskId}/reopen`
+
+Moves the task back to the project's first open status. No request body.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `taskId` | path | `integer` | yes | Id of the task. |
+
+**Response** `200 OK` — [`Task`](#task). The updated task. Possible errors: 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/tasks/140/reopen" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 140,
+    "projectId": 12,
+    "title": "Order moving boxes",
+    "description": "60 boxes, delivered to the 2nd floor.",
+    "completed": false,
+    "status": {
+      "id": 31,
+      "name": "Open",
+      "color": "gray",
+      "order": 0,
+      "done": false
+    },
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2027-02-15",
+    "createdAt": "2026-12-13T09:30:00.000Z",
+    "updatedAt": "2026-12-13T09:30:00.000Z"
+  }
+}
+```
+
+### Delete a task
+
+`DELETE /tasks/{taskId}`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `taskId` | path | `integer` | yes | Id of the task. |
+
+**Response** `204 No Content` — no content. The task was deleted. Possible errors: 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X DELETE "https://tasca.example.com/api/v1/tasks/140" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+## Project statuses
+
+The columns of a project's board, e.g. "Open", "In review", "Done". A project has at most 20 statuses and always keeps at least one open and one done status.
+
+### List the statuses of a project
+
+`GET /projects/{projectId}/statuses`
+
+Ordered as on the board.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | `integer` | yes | Id of the project. |
+
+**Response** `200 OK` — list of [`Status`](#status). The statuses. Possible errors: 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/projects/12/statuses" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 31,
+      "name": "Open",
+      "color": "gray",
+      "order": 0,
+      "done": false
+    },
+    {
+      "id": 32,
+      "name": "In progress",
+      "color": "blue",
+      "order": 1,
+      "done": false
+    },
+    {
+      "id": 33,
+      "name": "Done",
+      "color": "green",
+      "order": 2,
+      "done": true
+    }
+  ]
+}
+```
+
+### Create a status
+
+`POST /projects/{projectId}/statuses`
+
+The status is added at the end of the board.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | `integer` | yes | Id of the project. |
+
+**Request body** (`CreateStatus`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | 1–40 characters |
+| `color` | `"gray" \| "blue" \| "violet" \| "amber" \| "orange" \| "red" \| "green" \| "teal"` | yes |  |
+| `done` | `boolean` | yes |  |
+
+**Response** `201 Created` — [`Status`](#status). The created status. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/projects/12/statuses" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "In review",
+    "color": "amber",
+    "done": false
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 34,
+    "name": "In review",
+    "color": "amber",
+    "order": 3,
+    "done": false
+  }
+}
+```
+
+### Update a status
+
+`PATCH /statuses/{statusId}`
+
+Changes only the given fields. Turning the last open or the last done status into the other kind is rejected with 409.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `statusId` | path | `integer` | yes | Id of the status. |
+
+**Request body** (`UpdateStatus`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | no | 1–40 characters |
+| `color` | `"gray" \| "blue" \| "violet" \| "amber" \| "orange" \| "red" \| "green" \| "teal"` | no |  |
+| `done` | `boolean` | no | Changing it also changes `completed` of the status' tasks. |
+
+**Response** `200 OK` — [`Status`](#status). The updated status. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/statuses/34" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Review"
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 34,
+    "name": "Review",
+    "color": "amber",
+    "order": 3,
+    "done": false
+  }
+}
+```
+
+### Delete a status
+
+`DELETE /statuses/{statusId}`
+
+Its tasks move to the first remaining status of the same kind (open or done). The last open and the last done status cannot be deleted (409).
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `statusId` | path | `integer` | yes | Id of the status. |
+
+**Response** `204 No Content` — no content. The status was deleted. Possible errors: 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X DELETE "https://tasca.example.com/api/v1/statuses/34" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+## Processes
+
+Templates and the processes started from them: checklists of tasks and fields that are worked through one by one.
+
+### List the templates of a team
+
+`GET /teams/{teamId}/templates`
+
+Templates a process can be started from, ordered by id.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `teamId` | path | `integer` | yes | Id of the team. |
+
+**Response** `200 OK` — list of [`Template`](#template). The templates. Possible errors: 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/teams/3/templates" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 9,
+      "teamId": 3,
+      "name": "Laptop setup",
+      "description": "Prepare a laptop for a new colleague.",
+      "needsSignature": false,
+      "createdAt": "2026-02-01T10:00:00.000Z",
+      "createdBy": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      }
+    }
+  ]
+}
+```
+
+### List the processes of a team
+
+`GET /teams/{teamId}/processes`
+
+Ordered by id and paginated: pass the returned `nextCursor` as `cursor` to get the next page. `nextCursor` is `null` on the last page.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `teamId` | path | `integer` | yes | Id of the team. |
+| `includeCompleted` | query | `boolean` | no | Also return completed processes. — default: false |
+| `limit` | query | `integer` | no | Page size. — 1–100, default: 50 |
+| `cursor` | query | `integer` | no | `nextCursor` of the previous page. |
+
+**Response** `200 OK` — page of [`Process`](#process) with `nextCursor`. A page of processes. Possible errors: 400, 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/teams/3/processes" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 57,
+      "teamId": 3,
+      "template": {
+        "id": 9,
+        "name": "Laptop setup"
+      },
+      "status": "OPEN",
+      "createdAt": "2026-12-12T08:00:00.000Z",
+      "closedAt": null,
+      "createdBy": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "progress": {
+        "total": 2,
+        "completed": 1
+      }
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+### Start a process
+
+`POST /teams/{teamId}/processes`
+
+Creates a process from a template of the team, with all of its tasks open and its fields empty.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `teamId` | path | `integer` | yes | Id of the team. |
+
+**Request body** (`CreateProcess`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `templateId` | `integer` | yes | A template of the same team. |
+
+**Response** `201 Created` — [`ProcessDetail`](#processdetail). The created process. Possible errors: 400, 401, 403, 404.
+
+**Example**
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "templateId": 9
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 57,
+    "teamId": 3,
+    "template": {
+      "id": 9,
+      "name": "Laptop setup",
+      "description": "Prepare a laptop for a new colleague."
+    },
+    "status": "OPEN",
+    "createdAt": "2026-12-12T08:00:00.000Z",
+    "closedAt": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "progress": {
+      "total": 2,
+      "completed": 0
+    },
+    "tasks": [
+      {
+        "id": 801,
+        "title": "Install operating system",
+        "description": "Use the current company image.",
+        "order": 0,
+        "completed": false,
+        "updatedAt": "2026-12-12T08:20:00.000Z"
+      },
+      {
+        "id": 802,
+        "title": "Join the domain",
+        "description": "",
+        "order": 1,
+        "completed": false,
+        "updatedAt": "2026-12-12T08:00:00.000Z"
+      }
+    ],
+    "fields": [
+      {
+        "id": 402,
+        "label": "Serial number",
+        "placeholder": "e.g. 5CG1234XYZ",
+        "type": "TEXT",
+        "order": 0,
+        "value": "",
+        "updatedAt": "2026-12-12T08:05:00.000Z"
+      }
+    ],
+    "signature": {
+      "required": false,
+      "signed": false
+    }
+  }
+}
+```
+
+### Get a process
+
+`GET /processes/{processId}`
+
+Includes its tasks and fields in template order.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `processId` | path | `integer` | yes | Id of the process. |
+
+**Response** `200 OK` — [`ProcessDetail`](#processdetail). The process. Possible errors: 401, 403, 404.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/processes/57" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 57,
+    "teamId": 3,
+    "template": {
+      "id": 9,
+      "name": "Laptop setup",
+      "description": "Prepare a laptop for a new colleague."
+    },
+    "status": "OPEN",
+    "createdAt": "2026-12-12T08:00:00.000Z",
+    "closedAt": null,
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "progress": {
+      "total": 2,
+      "completed": 1
+    },
+    "tasks": [
+      {
+        "id": 801,
+        "title": "Install operating system",
+        "description": "Use the current company image.",
+        "order": 0,
+        "completed": true,
+        "updatedAt": "2026-12-12T08:20:00.000Z"
+      },
+      {
+        "id": 802,
+        "title": "Join the domain",
+        "description": "",
+        "order": 1,
+        "completed": false,
+        "updatedAt": "2026-12-12T08:00:00.000Z"
+      }
+    ],
+    "fields": [
+      {
+        "id": 402,
+        "label": "Serial number",
+        "placeholder": "e.g. 5CG1234XYZ",
+        "type": "TEXT",
+        "order": 0,
+        "value": "5CG1234XYZ",
+        "updatedAt": "2026-12-12T08:05:00.000Z"
+      }
+    ],
+    "signature": {
+      "required": false,
+      "signed": false
+    }
+  }
+}
+```
+
+### Complete or reopen a process
+
+`PATCH /processes/{processId}`
+
+A process can only be completed when all tasks are completed and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `processId` | path | `integer` | yes | Id of the process. |
+
+**Request body** (`UpdateState`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+
+**Response** `200 OK` — [`ProcessDetail`](#processdetail). The updated process. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "COMPLETED"
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 57,
+    "teamId": 3,
+    "template": {
+      "id": 9,
+      "name": "Laptop setup",
+      "description": "Prepare a laptop for a new colleague."
+    },
+    "status": "COMPLETED",
+    "createdAt": "2026-12-12T08:00:00.000Z",
+    "closedAt": "2026-12-12T09:00:00.000Z",
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "progress": {
+      "total": 2,
+      "completed": 2
+    },
+    "tasks": [
+      {
+        "id": 801,
+        "title": "Install operating system",
+        "description": "Use the current company image.",
+        "order": 0,
+        "completed": true,
+        "updatedAt": "2026-12-12T08:20:00.000Z"
+      },
+      {
+        "id": 802,
+        "title": "Join the domain",
+        "description": "",
+        "order": 1,
+        "completed": true,
+        "updatedAt": "2026-12-12T08:00:00.000Z"
+      }
+    ],
+    "fields": [
+      {
+        "id": 402,
+        "label": "Serial number",
+        "placeholder": "e.g. 5CG1234XYZ",
+        "type": "TEXT",
+        "order": 0,
+        "value": "5CG1234XYZ",
+        "updatedAt": "2026-12-12T08:05:00.000Z"
+      }
+    ],
+    "signature": {
+      "required": false,
+      "signed": false
+    }
+  }
+}
+```
+
+### Complete or reopen a process task
+
+`PATCH /processes/{processId}/tasks/{taskId}`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `processId` | path | `integer` | yes | Id of the process. |
+| `taskId` | path | `integer` | yes | Id of the process task. |
+
+**Request body** (`UpdateProcessTask`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `completed` | `boolean` | yes |  |
+
+**Response** `200 OK` — [`ProcessTask`](#processtask). The updated task. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/processes/57/tasks/801" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "completed": true
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 801,
+    "title": "Install operating system",
+    "description": "Use the current company image.",
+    "order": 0,
+    "completed": true,
+    "updatedAt": "2026-12-12T08:20:00.000Z"
+  }
+}
+```
+
+### Fill in a process field
+
+`PATCH /processes/{processId}/fields/{fieldId}`
+
+The value is stored as text, also for number fields.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `processId` | path | `integer` | yes | Id of the process. |
+| `fieldId` | path | `integer` | yes | Id of the process field. |
+
+**Request body** (`UpdateProcessField`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `value` | `string` | yes | max. 10000 characters |
+
+**Response** `200 OK` — [`ProcessField`](#processfield). The updated field. Possible errors: 400, 401, 403, 404, 409.
+
+**Example**
+
+```bash
+curl -X PATCH "https://tasca.example.com/api/v1/processes/57/fields/402" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "value": "5CG1234XYZ"
+  }'
+```
+
+```json
+{
+  "data": {
+    "id": 402,
+    "label": "Serial number",
+    "placeholder": "e.g. 5CG1234XYZ",
+    "type": "TEXT",
+    "order": 0,
+    "value": "5CG1234XYZ",
+    "updatedAt": "2026-12-12T08:05:00.000Z"
+  }
+}
+```
+
+## Objects
+
+The objects returned by the endpoints.
+
+### User
+
+Public profile of a user.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `userName` | `string` | yes |  |
+| `displayName` | `string \| null` | yes |  |
+
+### Me
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `userName` | `string` | yes |  |
+| `displayName` | `string \| null` | yes |  |
+| `role` | `"ADMINISTRATOR" \| "OPERATOR" \| "USER"` | yes | Global role. |
+
+### Team
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `name` | `string` | yes |  |
+| `description` | `string \| null` | yes |  |
+| `personal` | `boolean` | yes | Personal area of a single user. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `memberCount` | `integer` | yes |  |
+| `role` | `"OWNER" \| "ADMINISTRATOR" \| "MEMBER"` | yes | Your role in the team. |
+
+### TeamMember
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `user` | `User` | yes |  |
+| `role` | `"OWNER" \| "ADMINISTRATOR" \| "MEMBER"` | yes |  |
+| `joinedAt` | `string (date-time)` | yes |  |
+
+### Progress
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `total` | `integer` | yes |  |
+| `completed` | `integer` | yes |  |
+
+### Project
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `teamId` | `integer` | yes |  |
+| `name` | `string` | yes |  |
+| `description` | `string \| null` | yes |  |
+| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+| `createdById` | `integer \| null` | yes |  |
+| `progress` | `Progress` | yes |  |
+
+### ProjectDetail
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `teamId` | `integer` | yes |  |
+| `name` | `string` | yes |  |
+| `description` | `string \| null` | yes |  |
+| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+| `createdById` | `integer \| null` | yes |  |
+| `progress` | `Progress` | yes |  |
+| `statuses` | `Status[]` | yes | Ordered as on the board. |
+
+### Status
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `name` | `string` | yes |  |
+| `color` | `"gray" \| "blue" \| "violet" \| "amber" \| "orange" \| "red" \| "green" \| "teal"` | yes |  |
+| `order` | `integer` | yes |  |
+| `done` | `boolean` | yes | Tasks in this status count as completed. |
+
+### Task
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `projectId` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+| `description` | `string \| null` | yes |  |
+| `completed` | `boolean` | yes | Whether the task's status is a done status. |
+| `status` | `Status \| null` | yes |  |
+| `assignee` | `User \| null` | yes |  |
+| `dueDate` | `string (date) \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+### Template
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `teamId` | `integer` | yes |  |
+| `name` | `string` | yes |  |
+| `description` | `string \| null` | yes |  |
+| `needsSignature` | `boolean` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `createdBy` | `User \| null` | yes |  |
+
+### Process
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `teamId` | `integer` | yes |  |
+| `template` | `object` | yes |  |
+| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `closedAt` | `string (date-time) \| null` | yes |  |
+| `createdBy` | `User \| null` | yes |  |
+| `progress` | `Progress` | yes |  |
+
+### ProcessDetail
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `teamId` | `integer` | yes |  |
+| `template` | `object` | no |  |
+| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `closedAt` | `string (date-time) \| null` | yes |  |
+| `createdBy` | `User \| null` | yes |  |
+| `progress` | `Progress` | yes |  |
+| `tasks` | `ProcessTask[]` | yes |  |
+| `fields` | `ProcessField[]` | yes |  |
+| `signature` | `object` | yes | Signatures can only be given in the web interface; the image is not exposed. |
+
+### ProcessTask
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `order` | `integer` | yes |  |
+| `completed` | `boolean` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+### ProcessField
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `label` | `string` | yes |  |
+| `placeholder` | `string \| null` | yes |  |
+| `type` | `"TEXT" \| "NUMBER"` | yes |  |
+| `order` | `integer` | yes |  |
+| `value` | `string` | yes | Empty until filled in. |
+| `updatedAt` | `string (date-time)` | yes |  |

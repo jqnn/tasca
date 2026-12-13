@@ -27,7 +27,15 @@ import { db } from "~/server/db";
  *
  * @see https://trpc.io/docs/server/context
  */
-export const createTRPCContext = async (opts: { headers: Headers }) => {
+export const createTRPCContext = async (opts: {
+  headers: Headers;
+  /**
+   * Set when the request was authenticated with an API key (REST API, see
+   * `src/server/rest`) instead of a session cookie. `session` then holds a
+   * synthetic session of the key's user.
+   */
+  apiKeyId?: number;
+}) => {
   const session = await auth();
 
   return {
@@ -36,6 +44,8 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
     ...opts,
   };
 };
+
+export type TRPCContext = Awaited<ReturnType<typeof createTRPCContext>>;
 
 /**
  * 2. INITIALIZATION
@@ -150,6 +160,18 @@ export const protectedProcedure = t.procedure
       },
     });
   });
+
+/**
+ * Procedure for signed-in users only (session cookie), never for API keys.
+ * Used for account-level actions such as managing the API keys themselves,
+ * so a leaked key cannot create further keys.
+ */
+export const sessionProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.apiKeyId !== undefined) {
+    throw new TRPCError({ code: "FORBIDDEN" });
+  }
+  return next();
+});
 
 /**
  * Admin procedure

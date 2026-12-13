@@ -24,6 +24,7 @@ model User {
   Project          Project[]
   ProjectTask      ProjectTask[]
   AuditLog         AuditLog[]
+  ApiKey           ApiKey[]
 }
 
 model AuthMethod {
@@ -236,6 +237,26 @@ model AuditLog {
   @@index([createdAt])
   @@index([action, createdAt])
   @@index([teamId, createdAt])
+}
+
+/// Personal access key for the REST API (`/api/v1`). A request with the key
+/// acts as its user, with that user's current role and team memberships. Only
+/// a SHA-256 hash of the secret is stored; the secret is shown once on
+/// creation. `prefix` is the non-secret start of the key, shown in the list.
+model ApiKey {
+  id         Int       @id @default(autoincrement())
+  name       String    @db.VarChar(100)
+  prefix     String    @db.VarChar(32)
+  /// Hex SHA-256 of the full key.
+  keyHash    String    @unique @db.Char(64)
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  /// Updated at most once a minute (see API_KEY_TOUCH_INTERVAL_MS).
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+
+  @@index([userId])
 }
 
 /// Instance-wide settings managed in the admin area, one row per key. Values

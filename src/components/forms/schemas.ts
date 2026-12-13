@@ -6,6 +6,7 @@ import {
   splitControllers,
 } from "~/lib/validators/common";
 import {
+  API_KEY_NAME_MAX,
   DESCRIPTION_MAX,
   DISPLAY_NAME_MAX,
   LABEL_MAX,
@@ -209,3 +210,16 @@ export const createAuthMethodFormSchema = z
       forwardIssues(uid.error.issues, ctx, "uidAttribute");
     }
   });
+
+// ---------------------------------------------------------------------------
+// API keys
+// ---------------------------------------------------------------------------
+
+export const API_KEY_EXPIRY_CHOICES = ["30", "90", "365", "never"] as const;
+
+export const createApiKeyFormSchema = z.object({
+  name: z.string().trim().min(1).max(API_KEY_NAME_MAX),
+  expiry: z
+    .enum(API_KEY_EXPIRY_CHOICES)
+    .transform((value) => (value === "never" ? null : Number(value))),
+});

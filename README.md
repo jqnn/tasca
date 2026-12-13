@@ -99,6 +99,21 @@ Troubleshooting:
 
 ---
 
+### 🔌 REST API
+
+Users can create personal **API keys** (user menu → *API keys*) and use them to work with tasca from scripts and other tools, e.g. to create tasks in a project:
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/projects/12/tasks" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Order moving boxes", "dueDate": "2027-02-15"}'
+```
+
+A key acts as the user who created it, with that user's current permissions. The full reference is in [docs/API.md](docs/API.md) (German: [docs/API.de.md](docs/API.de.md)), in tasca under *API keys → API documentation*, and as an OpenAPI 3.1 document at `/api/v1/openapi.json` (German descriptions with `?lang=de`).
+
+---
+
 ### 🌐 Online Demo
 
 Try out **tasca** in your browser:
@@ -222,6 +237,21 @@ Fehlerbehebung:
   ausführen und den Container neu starten.
 - **„The database has no migration history and does not match the baseline schema“** – die Datenbank stammt von einer sehr alten tasca-Version. Einmal das letzte Image ohne Migrationen starten, damit es das Schema synchronisiert, danach erneut aktualisieren.
 - Ohne Docker dieselben Schritte manuell ausführen: `npx prisma migrate resolve --applied 0_init` (nur einmal und nur bei mit `db push` erstellten Datenbanken), danach `npm run db:migrate`.
+
+---
+
+### 🔌 REST-API
+
+Benutzer können persönliche **API-Schlüssel** erstellen (Benutzermenü → *API-Schlüssel*) und damit aus Skripten und anderen Tools mit tasca arbeiten, z. B. Aufgaben in einem Projekt anlegen:
+
+```bash
+curl -X POST "https://tasca.example.com/api/v1/projects/12/tasks" \
+  -H "Authorization: Bearer $TASCA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Umzugskartons bestellen", "dueDate": "2027-02-15"}'
+```
+
+Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, mit dessen aktuellen Berechtigungen. Die vollständige Referenz steht in [docs/API.de.md](docs/API.de.md) (englisch: [docs/API.md](docs/API.md)), in tasca unter *API-Schlüssel → API-Dokumentation* und als OpenAPI-3.1-Dokument unter `/api/v1/openapi.json?lang=de`.
 
 ---
 

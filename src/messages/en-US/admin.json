@@ -95,6 +95,8 @@
     "actions": {
       "LOGIN_SUCCEEDED": "<b>{actor}</b> signed in",
       "LOGIN_FAILED": "Failed sign-in as <b>{actor}</b>",
+      "API_KEY_CREATED": "<b>{actor}</b> created the API key <b>{target}</b>",
+      "API_KEY_DELETED": "<b>{actor}</b> deleted the API key <b>{target}</b>",
       "USER_CREATED": "<b>{actor}</b> created the user <b>{target}</b>",
       "USER_PROVISIONED": "<b>{actor}</b> was created on first sign-in via the directory",
       "USER_DELETED": "<b>{actor}</b> deleted the user <b>{target}</b>",

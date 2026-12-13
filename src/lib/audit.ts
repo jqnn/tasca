@@ -9,7 +9,12 @@
  * migration.
  */
 export const AUDIT_CATEGORIES = {
-  auth: ["LOGIN_SUCCEEDED", "LOGIN_FAILED"],
+  auth: [
+    "LOGIN_SUCCEEDED",
+    "LOGIN_FAILED",
+    "API_KEY_CREATED",
+    "API_KEY_DELETED",
+  ],
   users: [
     "USER_CREATED",
     "USER_PROVISIONED",
