@@ -351,7 +351,7 @@ export function DueDate({
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1 text-xs whitespace-nowrap tabular-nums",
-        !compact && "w-24",
+        !compact && "w-24 justify-end",
         overdue
           ? "text-destructive font-medium"
           : dueToday
