@@ -6,6 +6,7 @@ import {
   IconLayoutDashboard,
   IconLock,
   IconMailOpened,
+  IconSettings,
   IconUsers,
 } from "@tabler/icons-react";
 
@@ -55,6 +56,11 @@ const data = {
       title: "common.sidebar.authMethods",
       url: "/dashboard/authentication",
       icon: IconLock,
+    },
+    {
+      title: "common.sidebar.settings",
+      url: "/dashboard/settings",
+      icon: IconSettings,
     },
   ],
 } as const;

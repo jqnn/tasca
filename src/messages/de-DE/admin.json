@@ -83,7 +83,8 @@
       "auth": "Anmeldung",
       "users": "Benutzer",
       "teams": "Teams",
-      "content": "Inhalte"
+      "content": "Inhalte",
+      "system": "System"
     },
     "empty": "Noch keine Einträge. Ereignisse werden ab jetzt protokolliert.",
     "noMatches": "Keine Einträge passen zum Filter.",
@@ -95,6 +96,7 @@
       "LOGIN_SUCCEEDED": "<b>{actor}</b> hat sich angemeldet",
       "LOGIN_FAILED": "Fehlgeschlagene Anmeldung als <b>{actor}</b>",
       "USER_CREATED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> angelegt",
+      "USER_PROVISIONED": "<b>{actor}</b> wurde bei der ersten Anmeldung über das Verzeichnis angelegt",
       "USER_DELETED": "<b>{actor}</b> hat den Benutzer <b>{target}</b> gelöscht",
       "USER_ROLE_CHANGED": "<b>{actor}</b> hat die Rolle von <b>{target}</b> geändert",
       "AUTH_METHOD_CREATED": "<b>{actor}</b> hat die Authentifizierungsmethode <b>{target}</b> hinzugefügt",
@@ -115,7 +117,76 @@
       "PROCESS_REOPENED": "<b>{actor}</b> hat einen Prozess <b>{target}</b> wieder geöffnet",
       "PROJECT_CREATED": "<b>{actor}</b> hat das Projekt <b>{target}</b> erstellt",
       "PROJECT_COMPLETED": "<b>{actor}</b> hat das Projekt <b>{target}</b> abgeschlossen",
-      "PROJECT_REOPENED": "<b>{actor}</b> hat das Projekt <b>{target}</b> wieder geöffnet"
+      "PROJECT_REOPENED": "<b>{actor}</b> hat das Projekt <b>{target}</b> wieder geöffnet",
+      "SETTINGS_UPDATED": "<b>{actor}</b> hat die Einstellungen geändert",
+      "DIRECTORY_SYNCED": "Verzeichnis-Synchronisation abgeschlossen",
+      "AUDIT_LOG_PRUNED": "Alte Audit-Log-Einträge wurden gelöscht"
+    }
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "description": "Instanzweite Einstellungen für Benutzer, Teams, Verzeichnis-Synchronisation und das Audit-Log.",
+    "save": "Änderungen speichern",
+    "discard": "Verwerfen",
+    "saved": "Einstellungen gespeichert",
+    "unsaved": "Es gibt ungespeicherte Änderungen.",
+    "users": {
+      "title": "Benutzer",
+      "description": "Was beim Anlegen eines neuen Benutzerkontos passiert.",
+      "personalTeam": "Persönlichen Bereich anlegen",
+      "personalTeamHint": "Neue Benutzer erhalten ein eigenes, persönliches Team für private Vorlagen, Prozesse und Projekte. Gilt für manuell angelegte, aus dem Verzeichnis importierte und bei der ersten Anmeldung angelegte Benutzer. Bestehende Benutzer bleiben unverändert.",
+      "defaultRole": "Standardrolle",
+      "defaultRoleHint": "Vorausgewählt beim Anlegen eines Benutzers und vergeben an Benutzer aus einem Verzeichnis."
+    },
+    "teams": {
+      "title": "Teams",
+      "description": "Wer gemeinsame Teams erstellen darf.",
+      "creationRole": "Teams erstellen",
+      "creationRoleHint": "Benutzer unterhalb dieser Rolle können weiterhin in Teams eingeladen werden. Persönliche Bereiche sind nicht betroffen.",
+      "creationRoles": {
+        "USER": "Alle Benutzer",
+        "OPERATOR": "Operatoren und Administratoren",
+        "ADMINISTRATOR": "Nur Administratoren"
+      }
+    },
+    "directory": {
+      "title": "Verzeichnis-Synchronisation",
+      "description": "Gleicht Benutzer mit deinen LDAP- und Active-Directory-Authentifizierungsmethoden ab.",
+      "autoProvision": "Benutzer bei der ersten Anmeldung anlegen",
+      "autoProvisionHint": "Wer sich mit gültigen Verzeichnis-Zugangsdaten anmeldet, aber noch kein Konto hat, erhält automatisch eines mit der Standardrolle.",
+      "syncEnabled": "Automatisch synchronisieren",
+      "syncEnabledHint": "Liest regelmäßig alle Verzeichniskonten und aktualisiert die Anzeigenamen bestehender Benutzer.",
+      "interval": "Synchronisationsintervall",
+      "intervalHint": "Zwischen {min} und {max} Stunden.",
+      "hours": "Stunden",
+      "importUsers": "Neue Benutzer importieren",
+      "importUsersHint": "Legt auch Konten an, die im Verzeichnis, aber noch nicht in tasca existieren – bei automatischer und manueller Synchronisation. Deaktivierte Active-Directory-Konten werden übersprungen.",
+      "statusTitle": "Letzte Synchronisation",
+      "never": "Die Verzeichnisse wurden noch nicht synchronisiert.",
+      "lastManual": "Manuell gestartet {time}.",
+      "lastScheduled": "Automatisch ausgeführt {time}.",
+      "syncNow": "Jetzt synchronisieren",
+      "syncing": "Synchronisiere…",
+      "syncDone": "Verzeichnis-Synchronisation abgeschlossen",
+      "syncFailed": "{count, plural, one {# Verzeichnis konnte} other {# Verzeichnisse konnten}} nicht synchronisiert werden",
+      "syncRunning": "Es läuft bereits eine Synchronisation.",
+      "noDirectories": "Es ist noch keine LDAP- oder Active-Directory-Methode eingerichtet. Lege eine unter <link>Authentifizierungsmethoden</link> an.",
+      "counts": "{found} gefunden · {created} angelegt · {updated} aktualisiert · {missing} nicht mehr im Verzeichnis · {skipped} übersprungen",
+      "error": "Fehlgeschlagen: {message}",
+      "neverDeletes": "Eine Synchronisation löscht nie Benutzer; Konten, die im Verzeichnis fehlen, werden nur gezählt.",
+      "unsavedHint": "Speichere zuerst deine Änderungen: „Jetzt synchronisieren“ verwendet die gespeicherten Einstellungen."
+    },
+    "audit": {
+      "title": "Audit-Log",
+      "description": "Wie lange Anmeldungen und administrative Änderungen aufbewahrt werden.",
+      "retention": "Aufbewahrung",
+      "retentionHint": "Ältere Einträge werden automatisch gelöscht. 0 bewahrt sie unbegrenzt auf.",
+      "days": "Tage",
+      "oldest": "Ältester Eintrag: {date}",
+      "empty": "Das Audit-Log ist leer.",
+      "lastPrune": "Letzte Bereinigung {time}, {count, plural, =0 {nichts gelöscht} one {# Eintrag gelöscht} other {# Einträge gelöscht}}.",
+      "pruneNow": "Jetzt bereinigen",
+      "pruned": "{count, plural, =0 {Keine Einträge alt genug} one {# Eintrag gelöscht} other {# Einträge gelöscht}}"
     }
   }
 }

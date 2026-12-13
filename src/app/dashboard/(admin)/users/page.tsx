@@ -13,6 +13,7 @@ export default async function UsersPage() {
   const t = await getTranslations();
 
   void api.user.findAll.prefetch();
+  void api.settings.get.prefetch();
 
   return (
     <>

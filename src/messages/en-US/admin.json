@@ -83,7 +83,8 @@
       "auth": "Sign-in",
       "users": "Users",
       "teams": "Teams",
-      "content": "Content"
+      "content": "Content",
+      "system": "System"
     },
     "empty": "No entries yet. Events are recorded from now on.",
     "noMatches": "No entries match the filter.",
@@ -95,6 +96,7 @@
       "LOGIN_SUCCEEDED": "<b>{actor}</b> signed in",
       "LOGIN_FAILED": "Failed sign-in as <b>{actor}</b>",
       "USER_CREATED": "<b>{actor}</b> created the user <b>{target}</b>",
+      "USER_PROVISIONED": "<b>{actor}</b> was created on first sign-in via the directory",
       "USER_DELETED": "<b>{actor}</b> deleted the user <b>{target}</b>",
       "USER_ROLE_CHANGED": "<b>{actor}</b> changed the role of <b>{target}</b>",
       "AUTH_METHOD_CREATED": "<b>{actor}</b> added the authentication method <b>{target}</b>",
@@ -115,7 +117,76 @@
       "PROCESS_REOPENED": "<b>{actor}</b> reopened a <b>{target}</b> process",
       "PROJECT_CREATED": "<b>{actor}</b> created the project <b>{target}</b>",
       "PROJECT_COMPLETED": "<b>{actor}</b> completed the project <b>{target}</b>",
-      "PROJECT_REOPENED": "<b>{actor}</b> reopened the project <b>{target}</b>"
+      "PROJECT_REOPENED": "<b>{actor}</b> reopened the project <b>{target}</b>",
+      "SETTINGS_UPDATED": "<b>{actor}</b> changed the instance settings",
+      "DIRECTORY_SYNCED": "Directory sync completed",
+      "AUDIT_LOG_PRUNED": "Old audit log entries were deleted"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Instance-wide settings for users, teams, directory sync and the audit log.",
+    "save": "Save changes",
+    "discard": "Discard",
+    "saved": "Settings saved",
+    "unsaved": "You have unsaved changes.",
+    "users": {
+      "title": "Users",
+      "description": "What happens when a new user account is created.",
+      "personalTeam": "Create a personal area",
+      "personalTeamHint": "New users get their own personal team for private templates, processes and projects. Applies to users created by hand, imported from a directory or created on first sign-in. Existing users are not changed.",
+      "defaultRole": "Default role",
+      "defaultRoleHint": "Preselected when creating a user and given to users created from a directory."
+    },
+    "teams": {
+      "title": "Teams",
+      "description": "Who may create shared teams.",
+      "creationRole": "Team creation",
+      "creationRoleHint": "Users below this role can still be invited to teams. Personal areas are not affected.",
+      "creationRoles": {
+        "USER": "All users",
+        "OPERATOR": "Operators and administrators",
+        "ADMINISTRATOR": "Administrators only"
+      }
+    },
+    "directory": {
+      "title": "Directory sync",
+      "description": "Keeps users in line with your LDAP and Active Directory authentication methods.",
+      "autoProvision": "Create users on first sign-in",
+      "autoProvisionHint": "Someone who signs in with valid directory credentials but has no account yet gets one automatically, with the default role.",
+      "syncEnabled": "Sync automatically",
+      "syncEnabledHint": "Regularly reads all directory accounts and updates the display names of existing users.",
+      "interval": "Sync interval",
+      "intervalHint": "Between {min} and {max} hours.",
+      "hours": "hours",
+      "importUsers": "Import new users",
+      "importUsersHint": "Also creates accounts that exist in the directory but not yet in tasca, for scheduled and manual syncs. Disabled Active Directory accounts are skipped.",
+      "statusTitle": "Last sync",
+      "never": "The directories have not been synced yet.",
+      "lastManual": "Started by hand {time}.",
+      "lastScheduled": "Ran automatically {time}.",
+      "syncNow": "Sync now",
+      "syncing": "Syncing…",
+      "syncDone": "Directory sync completed",
+      "syncFailed": "{count, plural, one {# directory} other {# directories}} could not be synced",
+      "syncRunning": "A sync is already running.",
+      "noDirectories": "No LDAP or Active Directory method is set up yet. Add one under <link>Authentication methods</link>.",
+      "counts": "{found} found · {created} created · {updated} updated · {missing} no longer in the directory · {skipped} skipped",
+      "error": "Failed: {message}",
+      "neverDeletes": "Users are never deleted by a sync; accounts missing from the directory are only counted.",
+      "unsavedHint": "Save your changes first: \"Sync now\" uses the saved settings."
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "How long sign-ins and administrative changes are kept.",
+      "retention": "Retention",
+      "retentionHint": "Older entries are deleted automatically. 0 keeps them forever.",
+      "days": "days",
+      "oldest": "Oldest entry: {date}",
+      "empty": "The audit log is empty.",
+      "lastPrune": "Last cleanup {time}, {count, plural, =0 {nothing deleted} one {# entry deleted} other {# entries deleted}}.",
+      "pruneNow": "Clean up now",
+      "pruned": "{count, plural, =0 {No entries were old enough} one {# entry deleted} other {# entries deleted}}"
     }
   }
 }

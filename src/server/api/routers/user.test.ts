@@ -13,7 +13,9 @@ beforeEach(() => {
     user: ["create", "findMany"],
     team: ["create"],
     teamMember: ["create"],
+    setting: ["findMany"],
   });
+  mock.db.setting!.findMany!.mockResolvedValue([]);
 });
 
 const input = {
@@ -35,6 +37,19 @@ describe("user.create", () => {
     expect(mock.tx.teamMember!.create).toHaveBeenCalledWith({
       data: { userId: 4, teamId: 8, role: "OWNER" },
     });
+  });
+
+  it("skips the personal team when the setting is off", async () => {
+    mock.db.setting!.findMany!.mockResolvedValue([
+      { key: "personalTeamOnCreate", value: false },
+    ]);
+    mock.tx.user!.create!.mockResolvedValue({ id: 4 });
+
+    await createTestCaller(mock).user.create(input);
+
+    expect(mock.tx.user!.create).toHaveBeenCalledTimes(1);
+    expect(mock.tx.team!.create).not.toHaveBeenCalled();
+    expect(mock.tx.teamMember!.create).not.toHaveBeenCalled();
   });
 
   it("maps a unique violation to CONFLICT", async () => {

@@ -49,6 +49,7 @@
     "overview": "Übersicht",
     "users": "Benutzer",
     "authMethods": "Authentifizierungsmethoden",
+    "settings": "Einstellungen",
     "logout": "Abmelden"
   },
   "mutation": {

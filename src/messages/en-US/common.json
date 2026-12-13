@@ -49,6 +49,7 @@
     "overview": "Overview",
     "users": "Users",
     "authMethods": "Authentication methods",
+    "settings": "Settings",
     "logout": "Log out"
   },
   "mutation": {

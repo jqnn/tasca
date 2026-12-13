@@ -22,6 +22,7 @@ export default function CreateUserDialog({
   const existsMutation = api.user.exists.useMutation();
   const createMutation = api.user.create.useMutation();
   const { data: authMethods, status } = api.authMethod.findAll.useQuery();
+  const { data: settings } = api.settings.get.useQuery();
 
   const isLocalMethod = React.useCallback(
     (id: number) =>
@@ -45,7 +46,7 @@ export default function CreateUserDialog({
       defaultValues={{
         userName: "",
         displayName: "",
-        role: Role.USER,
+        role: settings?.defaultRole ?? Role.USER,
         authMethod: "",
         password: "",
       }}

@@ -214,6 +214,17 @@ model AuditLog {
   @@index([teamId, createdAt])
 }
 
+/// Instance-wide settings managed in the admin area, one row per key. Values
+/// are validated against SETTINGS_SCHEMA in src/lib/settings.ts; unknown or
+/// invalid values fall back to their defaults. Keys starting with "state."
+/// hold internal bookkeeping (e.g. the last directory sync) and are not
+/// editable.
+model Setting {
+  key       String   @id @db.VarChar(64)
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
 enum TeamRole {
   OWNER
   ADMINISTRATOR
