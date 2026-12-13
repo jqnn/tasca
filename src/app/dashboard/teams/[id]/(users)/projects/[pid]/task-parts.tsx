@@ -13,6 +13,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 import { StatusChip, StatusDot } from "~/components/project/status-chip";
 import { dateToIsoDate } from "~/lib/validators/project";
 import { cn, initialsOf, showErrorToast } from "~/lib/utils";
@@ -139,6 +147,110 @@ export function StatusMenu({
   );
 }
 
+/** Initials of the editor, or a dashed placeholder when nobody is assigned. */
+export function EditorAvatar({
+  name,
+  className,
+}: {
+  name: string | null;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex size-7 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-semibold",
+        name
+          ? "bg-accent text-accent-foreground"
+          : "text-muted-foreground border border-dashed",
+        className,
+      )}
+    >
+      {name ? initialsOf(name) : <IconUserOff className="size-3.5" />}
+    </span>
+  );
+}
+
+/**
+ * Editor of a task as a select with avatar and name (task list). Read-only
+ * projects show the same avatar and name without the select.
+ */
+export function EditorSelect({
+  task,
+  members,
+  disabled,
+  onChange,
+  className,
+}: {
+  task: ProjectTaskRow;
+  members: Members | undefined;
+  disabled: boolean;
+  onChange: (editorId: number | null) => void;
+  className?: string;
+}) {
+  const t = useTranslations();
+  const name = task.editor ? nameOf(task.editor) : null;
+  const label = name ?? t("team.project.unassigned");
+
+  if (disabled) {
+    return (
+      <span
+        className={cn(
+          "flex min-w-0 items-center gap-2 text-sm",
+          !name && "text-muted-foreground",
+          className,
+        )}
+      >
+        <EditorAvatar name={name} className="size-6" />
+        <span className="truncate">{label}</span>
+      </span>
+    );
+  }
+
+  // the current editor may have left the team; keep it selectable so the
+  // trigger still shows them
+  const options =
+    members?.map((member) => ({
+      id: member.userId,
+      name: nameOf(member.user),
+    })) ?? [];
+  if (task.editor && !options.some((option) => option.id === task.editor?.id)) {
+    options.unshift({ id: task.editor.id, name: nameOf(task.editor) });
+  }
+
+  return (
+    <Select
+      value={task.editorId !== null ? String(task.editorId) : "none"}
+      onValueChange={(value) =>
+        onChange(value === "none" ? null : Number(value))
+      }
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={`${t("team.project.assignedTo", { name: label })}. ${t("team.project.changeEditor")}`}
+        className={cn("min-w-0 pl-1.5", className)}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="end">
+        <SelectItem value="none">
+          <EditorAvatar name={null} className="size-6" />
+          <span className="text-muted-foreground">
+            {t("team.project.unassigned")}
+          </span>
+        </SelectItem>
+        {options.length > 0 && <SelectSeparator />}
+        {options.map((option) => (
+          <SelectItem key={option.id} value={String(option.id)}>
+            <EditorAvatar name={option.name} className="size-6" />
+            <span className="truncate">{option.name}</span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function EditorMenu({
   task,
   members,
@@ -152,22 +264,7 @@ export function EditorMenu({
 }) {
   const t = useTranslations();
   const name = task.editor ? nameOf(task.editor) : null;
-  const avatar = (
-    <span
-      className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-semibold",
-        name
-          ? "bg-accent text-accent-foreground"
-          : "text-muted-foreground border border-dashed",
-      )}
-    >
-      {name ? (
-        initialsOf(name)
-      ) : (
-        <IconUserOff className="size-3.5" aria-hidden="true" />
-      )}
-    </span>
-  );
+  const avatar = <EditorAvatar name={name} />;
   const label = name
     ? t("team.project.assignedTo", { name })
     : t("team.project.unassigned");
