@@ -34,7 +34,14 @@ import * as React from "react";
 import { ProfileImageDialog } from "~/components/dialogs/profile-image-dialog";
 import { UserAvatar } from "~/components/user-avatar";
 
-export function SidebarUser({ session }: { session: Session | null }) {
+export function SidebarUser({
+  session,
+  demo = false,
+}: {
+  session: Session | null;
+  /** Demo instances have no profile pictures. */
+  demo?: boolean;
+}) {
   const { isMobile, setOpenMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const t = useTranslations();
@@ -95,15 +102,17 @@ export function SidebarUser({ session }: { session: Session | null }) {
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                if (isMobile) setOpenMobile(false);
-                setImageOpen(true);
-              }}
-            >
-              <IconPhoto aria-hidden="true" />
-              {t("user.profileImage.menu")}
-            </DropdownMenuItem>
+            {!demo && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (isMobile) setOpenMobile(false);
+                  setImageOpen(true);
+                }}
+              >
+                <IconPhoto aria-hidden="true" />
+                {t("user.profileImage.menu")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem asChild>
               <Link
                 href={"/dashboard/api"}
@@ -122,12 +131,14 @@ export function SidebarUser({ session }: { session: Session | null }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ProfileImageDialog
-          open={imageOpen}
-          setOpen={setImageOpen}
-          name={name}
-          image={session.user.image}
-        />
+        {!demo && (
+          <ProfileImageDialog
+            open={imageOpen}
+            setOpen={setImageOpen}
+            name={name}
+            image={session.user.image}
+          />
+        )}
       </SidebarMenuItem>
     </SidebarMenu>
   );

@@ -83,4 +83,17 @@ describe("demo mode guards", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(mock.db.authMethod!.create).not.toHaveBeenCalled();
   });
+
+  it("disables profile pictures in demo mode", async () => {
+    vi.stubEnv("DEMO", "true");
+    mock.db.user!.findUnique!.mockResolvedValueOnce({
+      id: 1,
+      role: "USER",
+    });
+
+    await expect(
+      createTestCaller(mock).user.updateProfileImage({ image: null }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "demo-restricted" });
+    expect(mock.db.user!.update).not.toHaveBeenCalled();
+  });
 });
