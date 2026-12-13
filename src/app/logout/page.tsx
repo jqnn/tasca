@@ -2,12 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { authClient } from "~/lib/auth-client";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 export default function LogoutPage() {
   const t = useTranslations("common");
-  const router = useRouter();
   const started = useRef(false);
 
   useEffect(() => {
@@ -17,11 +15,17 @@ export default function LogoutPage() {
 
     authClient
       .endSession()
-      .then(() => router.replace("/"))
+      .then(({ error }) => {
+        // the client reports HTTP errors instead of throwing
+        if (error) console.error("Sign-out failed:", error);
+        // a full load: the client caches (router, queries) must not keep
+        // the previous account's pages and data for the next sign-in
+        window.location.replace("/");
+      })
       .catch((e) => {
         console.error(e);
       });
-  }, [router]);
+  }, []);
 
   return (
     <div
