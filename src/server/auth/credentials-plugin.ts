@@ -6,10 +6,10 @@ import {
 } from "better-auth/api";
 import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies";
 
+import { SIGN_IN_PATH, SIGN_OUT_PATH } from "~/lib/auth-paths";
 import { credentialsSchema, signInWithCredentials } from "./credentials";
 
-export const SIGN_IN_PATH = "/sign-in/credentials";
-export const SIGN_OUT_PATH = "/end-session";
+export { SIGN_IN_PATH, SIGN_OUT_PATH };
 
 /**
  * Sign-in and sign-out for tasca's own users.
