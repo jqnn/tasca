@@ -1,4 +1,4 @@
-<!-- Generated from src/server/rest/openapi.ts by `npm run docs:api`. Do not edit by hand. -->
+<!-- Generated from src/server/rest/openapi.ts by `bun run docs:api`. Do not edit by hand. -->
 
 # tasca REST-API
 

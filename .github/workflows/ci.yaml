@@ -26,29 +26,42 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Bun is the package manager; Node.js runs Next.js, Prisma and tsx.
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       # postinstall runs `prisma generate`
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Lint
-        run: npm run lint
+        run: bun run lint
 
       # Non-blocking until the codebase has been formatted once.
       - name: Prettier (non-blocking)
-        run: npm run format:check
+        run: bun run format:check
         continue-on-error: true
 
+      # `bun run test` (vitest), not `bun test` (Bun's own test runner)
       - name: Test
-        run: npm test
+        run: bun run test
 
       - name: Build
-        run: npm run build
+        run: bun run build

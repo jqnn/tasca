@@ -6,7 +6,7 @@ import { API_MARKDOWN_FILES, renderApiMarkdown } from "./markdown";
 
 describe("docs/API*.md", () => {
   it.each(API_LOCALES)(
-    "%s is up to date (run `npm run docs:api`)",
+    "%s is up to date (run `bun run docs:api`)",
     (locale) => {
       const file = fileURLToPath(
         new URL(`../../../${API_MARKDOWN_FILES[locale]}`, import.meta.url),

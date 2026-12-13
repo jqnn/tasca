@@ -24,8 +24,10 @@ cd tasca
 
 #### 📦 Install dependencies
 
+Requires [Bun](https://bun.sh) (package manager) and Node.js 22 or later (runtime).
+
 ```bash
-npm install
+bun install
 ```
 
 #### 🧾 Configure environment variables
@@ -51,10 +53,10 @@ The schema is managed with **Prisma Migrate** (`prisma/migrations`).
 
 | Command              | Purpose                                                                                       |
 |----------------------|-----------------------------------------------------------------------------------------------|
-| `npm run db:migrate` | Apply pending migrations (`prisma migrate deploy`). Safe for production.                       |
-| `npm run db:generate`| Create a new migration after changing `prisma/schema.prisma` (`prisma migrate dev`). Dev only. |
-| `npm run db:push`    | Sync the schema without a migration (`prisma db push`). **Development only** – never use it on a production database. |
-| `npm run db:seed`    | Create the local auth method and the `admin` account (with `DEMO=true`: reset the demo data).  |
+| `bun run db:migrate` | Apply pending migrations (`prisma migrate deploy`). Safe for production.                       |
+| `bun run db:generate`| Create a new migration after changing `prisma/schema.prisma` (`prisma migrate dev`). Dev only. |
+| `bun run db:push`    | Sync the schema without a migration (`prisma db push`). **Development only** – never use it on a production database. |
+| `bun run db:seed`    | Create the local auth method and the `admin` account (with `DEMO=true`: reset the demo data).  |
 
 #### 🐳 Docker
 
@@ -95,7 +97,7 @@ Troubleshooting:
   `docker compose run --rm --entrypoint "" web node /opt/prisma-cli/node_modules/prisma/build/index.js migrate resolve --rolled-back 20261211000000_updated_at_and_constraints --schema prisma/schema.prisma`
   and start the container again.
 - **"The database has no migration history and does not match the baseline schema"** – the database was created by a very old tasca version. Start the last image without migrations once so it syncs the schema, then upgrade again.
-- Outside Docker, run the same steps manually: `npx prisma migrate resolve --applied 0_init` (only once, only for databases created with `db push`), then `npm run db:migrate`.
+- Outside Docker, run the same steps manually: `bunx prisma migrate resolve --applied 0_init` (only once, only for databases created with `db push`), then `bun run db:migrate`.
 
 ---
 
@@ -165,8 +167,10 @@ cd tasca
 
 #### 📦 Abhängigkeiten installieren
 
+Benötigt [Bun](https://bun.sh) (Paketmanager) und Node.js 22 oder neuer (Laufzeit).
+
 ```bash
-npm install
+bun install
 ```
 
 #### 🧾 Umgebungsvariablen konfigurieren
@@ -192,10 +196,10 @@ Das Schema wird mit **Prisma Migrate** verwaltet (`prisma/migrations`).
 
 | Befehl               | Zweck                                                                                                      |
 |----------------------|------------------------------------------------------------------------------------------------------------|
-| `npm run db:migrate` | Ausstehende Migrationen anwenden (`prisma migrate deploy`). Für Produktion geeignet.                        |
-| `npm run db:generate`| Neue Migration nach Änderungen an `prisma/schema.prisma` erstellen (`prisma migrate dev`). Nur Entwicklung. |
-| `npm run db:push`    | Schema ohne Migration synchronisieren (`prisma db push`). **Nur für die Entwicklung** – nie auf einer Produktivdatenbank verwenden. |
-| `npm run db:seed`    | Lokale Anmeldemethode und `admin`-Konto anlegen (mit `DEMO=true`: Demodaten zurücksetzen).                  |
+| `bun run db:migrate` | Ausstehende Migrationen anwenden (`prisma migrate deploy`). Für Produktion geeignet.                        |
+| `bun run db:generate`| Neue Migration nach Änderungen an `prisma/schema.prisma` erstellen (`prisma migrate dev`). Nur Entwicklung. |
+| `bun run db:push`    | Schema ohne Migration synchronisieren (`prisma db push`). **Nur für die Entwicklung** – nie auf einer Produktivdatenbank verwenden. |
+| `bun run db:seed`    | Lokale Anmeldemethode und `admin`-Konto anlegen (mit `DEMO=true`: Demodaten zurücksetzen).                  |
 
 #### 🐳 Docker
 
@@ -236,7 +240,7 @@ Fehlerbehebung:
   `docker compose run --rm --entrypoint "" web node /opt/prisma-cli/node_modules/prisma/build/index.js migrate resolve --rolled-back 20261211000000_updated_at_and_constraints --schema prisma/schema.prisma`
   ausführen und den Container neu starten.
 - **„The database has no migration history and does not match the baseline schema“** – die Datenbank stammt von einer sehr alten tasca-Version. Einmal das letzte Image ohne Migrationen starten, damit es das Schema synchronisiert, danach erneut aktualisieren.
-- Ohne Docker dieselben Schritte manuell ausführen: `npx prisma migrate resolve --applied 0_init` (nur einmal und nur bei mit `db push` erstellten Datenbanken), danach `npm run db:migrate`.
+- Ohne Docker dieselben Schritte manuell ausführen: `bunx prisma migrate resolve --applied 0_init` (nur einmal und nur bei mit `db push` erstellten Datenbanken), danach `bun run db:migrate`.
 
 ---
 

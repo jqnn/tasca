@@ -1,6 +1,6 @@
 /**
  * Renders the API description as Markdown (`docs/API.md` in English,
- * `docs/API.de.md` in German). Regenerate with `npm run docs:api`;
+ * `docs/API.de.md` in German). Regenerate with `bun run docs:api`;
  * `markdown.test.ts` fails when a file is outdated.
  */
 import {
@@ -325,7 +325,7 @@ export function renderApiMarkdown(locale: ApiLocale = "en"): string {
     );
 
   const sections = [
-    `<!-- Generated from src/server/rest/openapi.ts by \`npm run docs:api\`. Do not edit by hand. -->`,
+    `<!-- Generated from src/server/rest/openapi.ts by \`bun run docs:api\`. Do not edit by hand. -->`,
     `# ${api.title}`,
     `*${text.otherLanguage}*`,
     api.intro,
