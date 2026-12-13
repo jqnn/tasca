@@ -18,7 +18,7 @@ export default async function TemplatePage({
   const template = await orNull(api.template.find({ id: templateId }));
   // The template must belong to the team in the URL (OWNER/ADMINISTRATOR role
   // is enforced by the (owner) layout); otherwise any id could be read.
-  if (!template || template.teamId !== teamId) {
+  if (template?.teamId !== teamId) {
     notFound();
   }
 

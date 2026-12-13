@@ -50,12 +50,15 @@ describe("updateSettings", () => {
     expect(changed).toEqual([
       { key: "personalTeamOnCreate", from: true, to: false },
     ]);
-    expect(db.setting.upsert).toHaveBeenCalledTimes(1);
-    expect(db.setting.upsert).toHaveBeenCalledWith({
-      where: { key: "personalTeamOnCreate" },
-      create: { key: "personalTeamOnCreate", value: false },
-      update: { value: false },
-    });
+    expect(db.setting.upsert.mock.calls).toEqual([
+      [
+        {
+          where: { key: "personalTeamOnCreate" },
+          create: { key: "personalTeamOnCreate", value: false },
+          update: { value: false },
+        },
+      ],
+    ]);
   });
 
   it("writes nothing without changes", async () => {

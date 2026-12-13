@@ -119,7 +119,7 @@ export function SelectSetting({
         <SettingRow label={label} description={description}>
           <Select
             name={field.name}
-            value={field.value as string}
+            value={field.value}
             onValueChange={field.onChange}
           >
             <FormControl>
