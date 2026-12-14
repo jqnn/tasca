@@ -2,7 +2,7 @@
  * Writes the REST API documentation to `docs/API.md` (English) and
  * `docs/API.de.md` (German), generated from `src/server/rest/openapi.ts`.
  *
- *   npm run docs:api
+ *   bun run docs:api
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

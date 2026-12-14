@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "check": "npm run lint && npm run typecheck",
+    "check": "bun run lint && bun run typecheck",
     "db:generate": "prisma migrate dev",
     "db:migrate": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "db:seed": "npx tsx prisma/seed.ts",
+    "db:seed": "tsx prisma/seed.ts",
     "db:seed:build": "esbuild prisma/seed.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/seed.mjs --external:@prisma/client --external:.prisma/client '--external:@node-rs/*' \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "dev": "next dev --turbo",
     "docs:api": "tsx scripts/generate-api-docs.ts",
@@ -27,7 +27,7 @@
     "typecheck": "tsc --noEmit"
   },
   "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -97,11 +97,9 @@
     "vitest": "^4.1.12",
     "vitest-mock-extended": "^6.0.1"
   },
-  "packageManager": "npm@10.9.2",
+  "packageManager": "bun@1.3.10",
   "overrides": {
-    "next": {
-      "postcss": "$postcss"
-    }
+    "postcss": "$postcss"
   },
   "engines": {
     "node": ">=22"

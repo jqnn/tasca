@@ -11,7 +11,8 @@ on:
       - Dockerfile
       - .dockerignore
       - docker-entrypoint.sh
-      - package-lock.json
+      - package.json
+      - bun.lock
       - next.config.js
       - prisma/schema.prisma
       - .github/workflows/build.yaml
