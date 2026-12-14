@@ -20,7 +20,15 @@ import {
   timeEntryMinutes,
   timeEntryNote,
   description as descriptionText,
+  checkScheduleRule,
+  dateToIsoDate,
+  scheduleDayOfMonth,
+  scheduleFrequency,
+  scheduleInterval,
+  scheduleMonth,
+  scheduleWeekday,
 } from "~/lib/validators";
+import { localToday } from "~/lib/process-schedule";
 import { apiError, validationError } from "./errors";
 import {
   serializeMe,
@@ -29,6 +37,7 @@ import {
   serializeProcessDetail,
   serializeProject,
   serializeProjectDetail,
+  serializeSchedule,
   serializeStatus,
   serializeTask,
   serializeTeam,
@@ -201,6 +210,41 @@ const createProcessBody = z.object({ templateId: id }).strict();
 const processTaskBody = z.object({ completed: z.boolean() }).strict();
 
 const processFieldBody = z.object({ value: fieldValue }).strict();
+
+const scheduleRuleFields = {
+  frequency: scheduleFrequency,
+  interval: scheduleInterval,
+  weekday: scheduleWeekday.nullable(),
+  dayOfMonth: scheduleDayOfMonth.nullable(),
+  month: scheduleMonth.nullable(),
+  startDate: isoDate,
+};
+
+const createScheduleBody = z
+  .object({
+    ...scheduleRuleFields,
+    interval: scheduleInterval.default(1),
+    weekday: scheduleRuleFields.weekday.optional(),
+    dayOfMonth: scheduleRuleFields.dayOfMonth.optional(),
+    month: scheduleRuleFields.month.optional(),
+    startDate: isoDate.optional(),
+    active: z.boolean().default(true),
+  })
+  .strict()
+  .superRefine(checkScheduleRule);
+
+const updateScheduleBody = z
+  .object({
+    frequency: scheduleRuleFields.frequency.optional(),
+    interval: scheduleRuleFields.interval.optional(),
+    weekday: scheduleRuleFields.weekday.optional(),
+    dayOfMonth: scheduleRuleFields.dayOfMonth.optional(),
+    month: scheduleRuleFields.month.optional(),
+    startDate: scheduleRuleFields.startDate.optional(),
+    active: z.boolean().optional(),
+  })
+  .strict()
+  .refine(atLeastOneField, NO_FIELDS);
 
 const emptyQuery = z.object({}).strict();
 
@@ -524,6 +568,91 @@ export const routes: Route[] = [
     path: "/statuses/{statusId}",
     handler: async (ctx) => {
       await ctx.caller.teamProjects.deleteStatus({ id: ctx.params.statusId! });
+      return noContent;
+    },
+  },
+
+  // recurring processes
+  {
+    method: "GET",
+    path: "/templates/{templateId}/schedules",
+    handler: async (ctx) => {
+      parseQuery(emptyQuery, ctx.query);
+      const schedules = await ctx.caller.processSchedule.findByTemplate({
+        templateId: ctx.params.templateId!,
+      });
+      return ok(schedules.map(serializeSchedule));
+    },
+  },
+  {
+    method: "POST",
+    path: "/templates/{templateId}/schedules",
+    handler: async (ctx) => {
+      const { active, ...rule } = parseBody(createScheduleBody, ctx.body);
+      let schedule = await ctx.caller.processSchedule.create({
+        ...rule,
+        templateId: ctx.params.templateId!,
+        startDate: rule.startDate ?? dateToIsoDate(localToday()),
+      });
+      if (!active) {
+        schedule = await ctx.caller.processSchedule.setActive({
+          id: schedule.id,
+          active: false,
+        });
+      }
+      return created(serializeSchedule(schedule));
+    },
+  },
+  {
+    method: "GET",
+    path: "/schedules/{scheduleId}",
+    handler: async (ctx) => {
+      parseQuery(emptyQuery, ctx.query);
+      return ok(
+        serializeSchedule(
+          await ctx.caller.processSchedule.find({ id: ctx.params.scheduleId! }),
+        ),
+      );
+    },
+  },
+  {
+    method: "PATCH",
+    path: "/schedules/{scheduleId}",
+    handler: async (ctx) => {
+      const { active, ...changes } = parseBody(updateScheduleBody, ctx.body);
+      const id = ctx.params.scheduleId!;
+      const current = await ctx.caller.processSchedule.find({ id });
+
+      if (Object.values(changes).some((value) => value !== undefined)) {
+        // the rule as a whole has to be valid after the change, e.g. a
+        // switch to WEEKLY needs a weekday
+        const rule = parseBody(
+          z.object(scheduleRuleFields).superRefine(checkScheduleRule),
+          {
+            frequency: current.frequency,
+            interval: current.interval,
+            weekday: current.weekday,
+            dayOfMonth: current.dayOfMonth,
+            month: current.month,
+            startDate: dateToIsoDate(current.startDate),
+            ...changes,
+          },
+        );
+        await ctx.caller.processSchedule.update({ ...rule, id });
+      }
+      if (active !== undefined) {
+        await ctx.caller.processSchedule.setActive({ id, active });
+      }
+      return ok(
+        serializeSchedule(await ctx.caller.processSchedule.find({ id })),
+      );
+    },
+  },
+  {
+    method: "DELETE",
+    path: "/schedules/{scheduleId}",
+    handler: async (ctx) => {
+      await ctx.caller.processSchedule.delete({ id: ctx.params.scheduleId! });
       return noContent;
     },
   },

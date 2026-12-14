@@ -512,6 +512,136 @@ describe("REST API", () => {
       expect(db.instanceTask.update.mock.calls).toHaveLength(0);
     });
   });
+
+  describe("recurring processes", () => {
+    const scheduleRow = {
+      id: 15,
+      templateId: 9,
+      frequency: "MONTHLY",
+      interval: 1,
+      weekday: null,
+      dayOfMonth: 1,
+      month: null,
+      startDate: new Date("2026-12-13T00:00:00Z"),
+      nextRunOn: new Date("2027-01-01T00:00:00Z"),
+      lastRunAt: null,
+      active: true,
+      createdById: 4,
+      createdBy: { id: 4, userName: "j.doe", displayName: null },
+      createdAt: new Date("2026-12-13T10:00:00Z"),
+      updatedAt: new Date("2026-12-13T10:00:00Z"),
+      InstanceTemplate: [],
+      template: { name: "Backup check", teamId: 3 },
+    };
+
+    beforeEach(() => {
+      db.teamMember.findUnique.mockResolvedValue({
+        role: "ADMINISTRATOR",
+      } as never);
+      db.template.findUnique.mockResolvedValue({ teamId: 3 } as never);
+      db.processSchedule.findUnique.mockResolvedValue(scheduleRow as never);
+      db.processSchedule.count.mockResolvedValue(0);
+      db.processSchedule.create.mockResolvedValue(scheduleRow as never);
+      db.processSchedule.update.mockResolvedValue(scheduleRow as never);
+    });
+
+    it("creates a monthly schedule with defaults", async () => {
+      const response = await request("POST", "/templates/9/schedules", {
+        body: { frequency: "MONTHLY", dayOfMonth: 1 },
+      });
+
+      expect(response.status).toBe(201);
+      expect(db.processSchedule.create.mock.calls[0]?.[0]).toMatchObject({
+        data: {
+          templateId: 9,
+          createdById: 4,
+          frequency: "MONTHLY",
+          interval: 1,
+          dayOfMonth: 1,
+          weekday: null,
+          month: null,
+        },
+      });
+      expect((await json(response)).data).toEqual({
+        id: 15,
+        templateId: 9,
+        frequency: "MONTHLY",
+        interval: 1,
+        weekday: null,
+        dayOfMonth: 1,
+        month: null,
+        startDate: "2026-12-13",
+        active: true,
+        nextRunOn: "2027-01-01",
+        lastRunAt: null,
+        lastProcess: null,
+        createdBy: { id: 4, userName: "j.doe", displayName: null },
+        createdAt: "2026-12-13T10:00:00.000Z",
+        updatedAt: "2026-12-13T10:00:00.000Z",
+      });
+    });
+
+    it("rejects a rule without the fields its frequency needs", async () => {
+      const response = await request("POST", "/templates/9/schedules", {
+        body: { frequency: "WEEKLY" },
+      });
+
+      expect(response.status).toBe(400);
+      expect((await json(response)).error?.issues).toEqual([
+        expect.objectContaining({ path: "body.weekday" }),
+      ]);
+      expect(db.processSchedule.create.mock.calls).toHaveLength(0);
+    });
+
+    it("is only for team administrators", async () => {
+      db.teamMember.findUnique.mockResolvedValue({ role: "MEMBER" } as never);
+
+      const response = await request("GET", "/schedules/15");
+
+      expect(response.status).toBe(403);
+    });
+
+    it("merges a partial change into the current rule", async () => {
+      const response = await request("PATCH", "/schedules/15", {
+        body: { interval: 3 },
+      });
+
+      expect(response.status).toBe(200);
+      expect(db.processSchedule.update.mock.calls[0]?.[0]).toMatchObject({
+        where: { id: 15 },
+        data: {
+          frequency: "MONTHLY",
+          interval: 3,
+          dayOfMonth: 1,
+          startDate: new Date("2026-12-13T00:00:00Z"),
+        },
+      });
+    });
+
+    it("needs a weekday when switching to WEEKLY", async () => {
+      const response = await request("PATCH", "/schedules/15", {
+        body: { frequency: "WEEKLY" },
+      });
+
+      expect(response.status).toBe(400);
+      expect((await json(response)).error?.issues).toEqual([
+        expect.objectContaining({ path: "body.weekday" }),
+      ]);
+      expect(db.processSchedule.update.mock.calls).toHaveLength(0);
+    });
+
+    it("pauses a schedule without changing its rule", async () => {
+      const response = await request("PATCH", "/schedules/15", {
+        body: { active: false },
+      });
+
+      expect(response.status).toBe(200);
+      expect(db.processSchedule.update.mock.calls).toHaveLength(1);
+      expect(db.processSchedule.update.mock.calls[0]?.[0]).toMatchObject({
+        data: { active: false },
+      });
+    });
+  });
 });
 
 describe("API description", () => {

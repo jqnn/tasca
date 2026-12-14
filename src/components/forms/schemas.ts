@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  SCHEDULE_FREQUENCIES,
+  SCHEDULE_INTERVAL_MAX,
+} from "~/lib/process-schedule";
 import { AuthMethodType, FieldType, Role, SecurityType } from "@prisma/client";
 import {
   isValidController,
@@ -127,6 +131,56 @@ export const createTemplateFormSchema = z.object({
   description: descriptionSchema.transform(emptyToNull),
   signature: z.enum(["true", "false"]).transform((value) => value === "true"),
 });
+
+/**
+ * Create and edit form of a recurring process. Selects hold strings; the
+ * fields a frequency does not use are ignored and sent as `null`.
+ */
+export const processScheduleFormSchema = z
+  .object({
+    frequency: z.enum(SCHEDULE_FREQUENCIES),
+    interval: z.number().int().min(1).max(SCHEDULE_INTERVAL_MAX),
+    weekday: z.string(),
+    dayOfMonth: z.number().int().min(1).max(31).optional(),
+    month: z.string(),
+    /** `YYYY-MM-DD` from the native date input. */
+    startDate: requiredSelect,
+  })
+  .superRefine((values, ctx) => {
+    const required = (path: string) =>
+      ctx.addIssue({
+        // reported like an empty required field: "required"
+        code: "too_small",
+        minimum: 1,
+        inclusive: true,
+        origin: "string",
+        path: [path],
+      });
+    const usesDay =
+      values.frequency === "MONTHLY" || values.frequency === "YEARLY";
+    if (values.frequency === "WEEKLY" && values.weekday === "") {
+      required("weekday");
+    }
+    if (usesDay && values.dayOfMonth === undefined) required("dayOfMonth");
+    if (values.frequency === "YEARLY" && values.month === "") required("month");
+  })
+  .transform((values) => ({
+    frequency: values.frequency,
+    interval: values.interval,
+    weekday: values.frequency === "WEEKLY" ? Number(values.weekday) : null,
+    dayOfMonth:
+      values.frequency === "MONTHLY" || values.frequency === "YEARLY"
+        ? (values.dayOfMonth ?? null)
+        : null,
+    month: values.frequency === "YEARLY" ? Number(values.month) : null,
+    startDate: values.startDate,
+  }));
+export type ProcessScheduleFormInput = z.input<
+  typeof processScheduleFormSchema
+>;
+export type ProcessScheduleFormOutput = z.output<
+  typeof processScheduleFormSchema
+>;
 
 export const createTemplateTaskFormSchema = z.object({
   task: taskSchema,

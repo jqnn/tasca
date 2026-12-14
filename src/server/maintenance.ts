@@ -9,6 +9,7 @@ import {
   setLastAuditPrune,
 } from "~/server/settings";
 import { runDirectorySync } from "~/server/directory-sync";
+import { runProcessSchedules } from "~/server/process-schedules";
 
 type Db = typeof appDb;
 
@@ -85,11 +86,19 @@ export async function runMaintenance(db: Db, now = Date.now()) {
   } catch (error) {
     console.error("[maintenance] Scheduled maintenance failed:", error);
   }
+
+  // separate, so a failing directory sync does not hold up recurring processes
+  try {
+    await runProcessSchedules(db, new Date(now));
+  } catch (error) {
+    console.error("[maintenance] Recurring processes failed:", error);
+  }
 }
 
 /**
  * Checks periodically whether the directory sync or the audit log cleanup is
- * due (see the admin settings), and removes expired sessions. The "last run"
+ * due (see the admin settings), starts due recurring processes and removes
+ * expired sessions. The "last run"
  * timestamps live in the database, so a restart does not reset the intervals.
  */
 export function startMaintenanceScheduler(db: Db) {

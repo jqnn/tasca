@@ -19,6 +19,7 @@ import {
   updateSignatureInput,
 } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
+import { createProcessFromTemplate } from "~/server/processes";
 
 function assertOpen(instance: { status: InstanceStatus } | null | undefined) {
   if (!instance) {
@@ -117,63 +118,21 @@ export const instanceRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      let templateName: string | null = null;
-      const created = await ctx.db.$transaction(async (tx) => {
-        const template = await tx.template.findUnique({
-          where: { id: input.templateId },
-          include: {
-            TemplateField: { select: { id: true } },
-            TemplateTask: { select: { id: true } },
-          },
-        });
-
-        // re-checked inside the transaction in case the template was
-        // deleted or moved concurrently
-        if (template?.teamId !== input.teamId) return null;
-        templateName = template.name;
-
-        const instance = await tx.instanceTemplate.create({
-          data: {
-            teamId: input.teamId,
-            templateId: input.templateId,
-            createdById: ctx.user.id,
-          },
-        });
-
-        if (template.TemplateField.length > 0) {
-          await tx.instanceField.createMany({
-            data: template.TemplateField.map((field) => ({
-              fieldId: field.id,
-              instanceId: instance.id,
-              value: "",
-            })),
-          });
-        }
-
-        if (template.TemplateTask.length > 0) {
-          await tx.instanceTask.createMany({
-            data: template.TemplateTask.map((task) => ({
-              taskId: task.id,
-              instanceId: instance.id,
-            })),
-          });
-        }
-
-        if (template.needsSignature) {
-          await tx.signature.create({
-            data: {
-              instanceId: instance.id,
-            },
-          });
-        }
-
-        return instance;
-      });
+      const result = await ctx.db.$transaction((tx) =>
+        // re-checks the template's team inside the transaction in case the
+        // template was deleted or moved concurrently
+        createProcessFromTemplate(tx, {
+          templateId: input.templateId,
+          teamId: input.teamId,
+          createdById: ctx.user.id,
+        }),
+      );
+      const created = result?.instance ?? null;
       if (created) {
         await audit(ctx.db, {
           action: "PROCESS_CREATED",
           actor: actorOf(ctx),
-          target: { id: created.id, name: templateName },
+          target: { id: created.id, name: result?.templateName ?? null },
           team: { id: created.teamId },
         });
       }

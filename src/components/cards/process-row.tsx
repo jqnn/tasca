@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { IconChevronRight } from "@tabler/icons-react";
+import { IconChevronRight, IconRepeat } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import type { ProcessListItem } from "~/types/api";
 import { TickStrip } from "~/components/ui/tick-strip";
@@ -43,6 +43,14 @@ export function ProcessRow({ process }: { process: ProcessListItem }) {
             <p className="truncate font-medium">
               {identity ? identity.value : process.template.name}
             </p>
+            {process.scheduleId !== null && (
+              <IconRepeat
+                className="text-muted-foreground size-3.5 shrink-0"
+                role="img"
+                aria-label={t("team.schedules.recurring")}
+                title={t("team.schedules.recurring")}
+              />
+            )}
             {process.status === "COMPLETED" && (
               <StatusBadge status={process.status} />
             )}

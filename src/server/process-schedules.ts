@@ -1,0 +1,87 @@
+import "server-only";
+
+import type { db as appDb } from "~/server/db";
+import { audit } from "~/server/audit";
+import { createProcessFromTemplate } from "~/server/processes";
+import {
+  localToday,
+  nextDay,
+  nextOccurrence,
+  type ScheduleRule,
+} from "~/lib/process-schedule";
+
+type Db = typeof appDb;
+
+/** Schedules handled per run; the rest follow on the next tick. */
+const SCHEDULES_PER_RUN = 100;
+
+/**
+ * Next day a schedule runs on, counted from `today`: today itself if it is
+ * an occurrence (so a schedule created on the 1st for "every 1st" still runs
+ * today), otherwise the next one.
+ */
+export function firstRunOn(
+  rule: ScheduleRule,
+  startDate: Date,
+  now = new Date(),
+) {
+  return nextOccurrence(rule, startDate, localToday(now));
+}
+
+/**
+ * Starts a process for every active schedule that is due and moves it to
+ * its next occurrence. If several occurrences were missed (e.g. the server
+ * was down), only one process is started. Safe to run on several instances
+ * at once: a schedule is claimed by moving `nextRunOn` with a conditional
+ * update, so each occurrence starts one process. Returns how many processes
+ * were started. Never throws for a single failing schedule.
+ */
+export async function runProcessSchedules(db: Db, now = new Date()) {
+  const today = localToday(now);
+  const due = await db.processSchedule.findMany({
+    where: { active: true, nextRunOn: { lte: today } },
+    orderBy: [{ nextRunOn: "asc" }, { id: "asc" }],
+    take: SCHEDULES_PER_RUN,
+    include: { template: { select: { teamId: true } } },
+  });
+
+  let started = 0;
+  for (const schedule of due) {
+    try {
+      const next = nextOccurrence(schedule, schedule.startDate, nextDay(today));
+      const result = await db.$transaction(async (tx) => {
+        const claimed = await tx.processSchedule.updateMany({
+          where: {
+            id: schedule.id,
+            active: true,
+            nextRunOn: schedule.nextRunOn,
+          },
+          data: { nextRunOn: next, lastRunAt: now },
+        });
+        if (claimed.count === 0) return null;
+
+        return createProcessFromTemplate(tx, {
+          templateId: schedule.templateId,
+          teamId: schedule.template.teamId,
+          createdById: schedule.createdById,
+          scheduleId: schedule.id,
+        });
+      });
+      if (!result) continue;
+
+      started += 1;
+      await audit(db, {
+        action: "PROCESS_SCHEDULED",
+        target: { id: result.instance.id, name: result.templateName },
+        team: { id: result.instance.teamId },
+        details: { scheduleId: schedule.id },
+      });
+    } catch (error) {
+      console.error(
+        `[schedules] Could not start the process of schedule ${schedule.id}:`,
+        error,
+      );
+    }
+  }
+  return started;
+}

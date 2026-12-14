@@ -260,5 +260,38 @@
     "recentProcesses": "Recently started processes",
     "openProjects": "Open projects",
     "showAll": "Show all"
+  },
+  "schedules": {
+    "tab": "Schedules",
+    "title": "Recurring processes",
+    "description": "Starts a process from this template automatically, e.g. on the 1st of every month to check the backup.",
+    "new": "Add schedule",
+    "emptyTitle": "No schedules yet",
+    "empty": "Add one to start processes from this template automatically.",
+    "rhythm": "Repeats",
+    "nextRun": "Next process",
+    "lastRun": "Last started",
+    "never": "Never",
+    "paused": "Paused",
+    "active": "Active",
+    "activate": "Resume schedule",
+    "pause": "Pause schedule",
+    "since": "from {date}",
+    "openProcess": "Open process",
+    "edit": "Edit schedule",
+    "delete": "Delete schedule",
+    "toggled": {
+      "active": "Schedule resumed",
+      "paused": "Schedule paused"
+    },
+    "recurring": "Recurring process",
+    "timeHint": "Processes start shortly after midnight (server time zone).",
+    "rule": {
+      "DAILY": "{interval, plural, one {Every day} other {Every # days}}",
+      "WEEKLY": "{interval, plural, one {Every {weekday}} other {Every # weeks on {weekday}}}",
+      "MONTHLY": "{interval, plural, one {Every month} other {Every # months}} on the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+      "MONTHLY_LAST": "{interval, plural, one {Every month} other {Every # months}} on the last day",
+      "YEARLY": "{interval, plural, one {Every year} other {Every # years}} on {date}"
+    }
   }
 }

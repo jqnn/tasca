@@ -22,7 +22,8 @@
   },
   "templates": {
     "fields": "Fields",
-    "tasks": "Tasks"
+    "tasks": "Tasks",
+    "schedules": "Schedules"
   },
   "signature": {
     "canvas": "Sign in the box with a mouse, pen or finger, then save the signature."

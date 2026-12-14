@@ -1,0 +1,201 @@
+import { TRPCError } from "@trpc/server";
+import {
+  assertResourceRole,
+  createTRPCRouter,
+  protectedProcedure,
+  publicUserSelect,
+} from "~/server/api/trpc";
+import {
+  createProcessScheduleInput,
+  findProcessSchedulesInput,
+  idInput,
+  isoDateToDate,
+  SCHEDULES_PER_TEMPLATE_MAX,
+  setProcessScheduleActiveInput,
+  updateProcessScheduleInput,
+} from "~/lib/validators";
+import { normalizeRule } from "~/lib/process-schedule";
+import { actorOf, audit } from "~/server/audit";
+import { firstRunOn } from "~/server/process-schedules";
+
+const scheduleInclude = {
+  createdBy: { select: publicUserSelect },
+  // the process the schedule started last
+  InstanceTemplate: {
+    select: { id: true, status: true, createdAt: true },
+    orderBy: { id: "desc" },
+    take: 1,
+  },
+} as const;
+
+/** What a schedule stores for a validated rule. */
+function ruleData(input: {
+  frequency: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+  interval: number;
+  weekday?: number | null;
+  dayOfMonth?: number | null;
+  month?: number | null;
+  startDate: string;
+}) {
+  const rule = normalizeRule(input);
+  const startDate = isoDateToDate(input.startDate);
+  return {
+    ...rule,
+    startDate,
+    nextRunOn: firstRunOn(rule, startDate),
+  };
+}
+
+/**
+ * Recurring processes: schedules that start a process from a template, e.g.
+ * every month on the 1st. Managed by team administrators on the template;
+ * the processes themselves are started by `runProcessSchedules`.
+ */
+export const processScheduleRouter = createTRPCRouter({
+  findByTemplate: protectedProcedure
+    .input(findProcessSchedulesInput)
+    .query(async ({ ctx, input }) => {
+      await assertResourceRole(
+        ctx,
+        "template",
+        input.templateId,
+        "ADMINISTRATOR",
+      );
+      return ctx.db.processSchedule.findMany({
+        where: { templateId: input.templateId },
+        orderBy: { id: "asc" },
+        include: scheduleInclude,
+      });
+    }),
+
+  find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    await assertResourceRole(ctx, "processSchedule", input.id, "ADMINISTRATOR");
+    const schedule = await ctx.db.processSchedule.findUnique({
+      where: { id: input.id },
+      include: scheduleInclude,
+    });
+    if (!schedule) throw new TRPCError({ code: "NOT_FOUND" });
+    return schedule;
+  }),
+
+  create: protectedProcedure
+    .input(createProcessScheduleInput)
+    .mutation(async ({ ctx, input }) => {
+      const teamId = await assertResourceRole(
+        ctx,
+        "template",
+        input.templateId,
+        "ADMINISTRATOR",
+      );
+      const count = await ctx.db.processSchedule.count({
+        where: { templateId: input.templateId },
+      });
+      if (count >= SCHEDULES_PER_TEMPLATE_MAX) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: `A template can have at most ${SCHEDULES_PER_TEMPLATE_MAX} schedules.`,
+        });
+      }
+
+      const schedule = await ctx.db.processSchedule.create({
+        data: {
+          templateId: input.templateId,
+          createdById: ctx.user.id,
+          ...ruleData(input),
+        },
+        include: { ...scheduleInclude, template: { select: { name: true } } },
+      });
+      await audit(ctx.db, {
+        action: "SCHEDULE_CREATED",
+        actor: actorOf(ctx),
+        target: { id: schedule.id, name: schedule.template.name },
+        team: { id: teamId },
+        details: { frequency: schedule.frequency },
+      });
+      return schedule;
+    }),
+
+  update: protectedProcedure
+    .input(updateProcessScheduleInput)
+    .mutation(async ({ ctx, input }) => {
+      const teamId = await assertResourceRole(
+        ctx,
+        "processSchedule",
+        input.id,
+        "ADMINISTRATOR",
+      );
+      // the next run follows the new rule, counted from today
+      const schedule = await ctx.db.processSchedule.update({
+        where: { id: input.id },
+        data: ruleData(input),
+        include: { ...scheduleInclude, template: { select: { name: true } } },
+      });
+      await audit(ctx.db, {
+        action: "SCHEDULE_UPDATED",
+        actor: actorOf(ctx),
+        target: { id: schedule.id, name: schedule.template.name },
+        team: { id: teamId },
+        details: { frequency: schedule.frequency },
+      });
+      return schedule;
+    }),
+
+  setActive: protectedProcedure
+    .input(setProcessScheduleActiveInput)
+    .mutation(async ({ ctx, input }) => {
+      const teamId = await assertResourceRole(
+        ctx,
+        "processSchedule",
+        input.id,
+        "ADMINISTRATOR",
+      );
+      const current = await ctx.db.processSchedule.findUnique({
+        where: { id: input.id },
+      });
+      if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+
+      const schedule = await ctx.db.processSchedule.update({
+        where: { id: input.id },
+        data: {
+          active: input.active,
+          // resuming does not catch up on the days it was paused
+          ...(input.active &&
+            !current.active && {
+              nextRunOn: firstRunOn(current, current.startDate),
+            }),
+        },
+        include: { ...scheduleInclude, template: { select: { name: true } } },
+      });
+      if (current.active !== schedule.active) {
+        await audit(ctx.db, {
+          action: "SCHEDULE_UPDATED",
+          actor: actorOf(ctx),
+          target: { id: schedule.id, name: schedule.template.name },
+          team: { id: teamId },
+          details: { active: schedule.active },
+        });
+      }
+      return schedule;
+    }),
+
+  delete: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    const teamId = await assertResourceRole(
+      ctx,
+      "processSchedule",
+      input.id,
+      "ADMINISTRATOR",
+    );
+    // processes it started stay; their `scheduleId` is cleared
+    const schedule = await ctx.db.processSchedule.delete({
+      where: { id: input.id },
+      include: { template: { select: { name: true } } },
+    });
+    await audit(ctx.db, {
+      action: "SCHEDULE_DELETED",
+      actor: actorOf(ctx),
+      target: { id: schedule.id, name: schedule.template.name },
+      team: { id: teamId },
+    });
+    return schedule;
+  }),
+});

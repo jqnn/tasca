@@ -59,3 +59,6 @@ export const API_KEY_NAME_MAX = 100;
 /** Active and expired keys a single user may hold. */
 export const API_KEYS_PER_USER_MAX = 25;
 export const API_KEY_EXPIRY_MAX_DAYS = 3650;
+
+/** Schedules (recurring processes) a template may have. */
+export const SCHEDULES_PER_TEMPLATE_MAX = 20;
