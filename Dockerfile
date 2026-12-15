@@ -43,33 +43,16 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   bun install --frozen-lockfile
 
 # ---------------------------------------------------------------------------
-# builder: build the Next.js standalone server and the seed script
+# builder: build the Next.js standalone server
 # ---------------------------------------------------------------------------
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV SKIP_ENV_VALIDATION=1
-# The seed is bundled to plain JS (no tsx at runtime). Native modules stay
-# external (e.g. @node-rs/argon2); the @node-rs directory is created so the
-# COPY in the app stage also works while no such module is installed.
+# The @node-rs directory is created so the COPY in the app stage also works
+# while no such native module is installed.
 RUN bun run build \
-  && bun run db:seed:build \
   && mkdir -p node_modules/@node-rs
-
-# ---------------------------------------------------------------------------
-# prisma-cli: a minimal, production-only install of the Prisma CLI (same
-# version as the one installed from bun.lock) for `prisma migrate deploy` at
-# startup
-# ---------------------------------------------------------------------------
-FROM base AS prisma-cli
-WORKDIR /opt/prisma-cli
-COPY --from=deps /app/node_modules/prisma/package.json /tmp/prisma-package.json
-RUN --mount=type=cache,target=/root/.bun/install/cache \
-  PRISMA_VERSION="$(node -p "require('/tmp/prisma-package.json').version")" \
-  && echo "{\"name\":\"tasca-prisma-cli\",\"private\":true,\"dependencies\":{\"prisma\":\"${PRISMA_VERSION}\"}}" > package.json \
-  && bun install --production --no-save \
-  && find . \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.md' \) -type f -delete \
-  && rm -f package.json /tmp/prisma-package.json
 
 # ---------------------------------------------------------------------------
 # app: assemble everything that ends up in /app in one directory, so files
@@ -83,15 +66,14 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 
-# Prisma client + query engine (also used by the seed and the entrypoint)
+# Prisma client + query engine (also used to apply the migrations at start)
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=builder /app/node_modules/@node-rs ./node_modules/@node-rs
 
-COPY --from=builder /app/prisma/schema.prisma ./prisma/schema.prisma
+# Applied by the server itself at start (src/server/setup/migrate.ts); the
+# image contains no Prisma CLI.
 COPY --from=builder /app/prisma/migrations ./prisma/migrations
-COPY --from=builder /app/dist/seed.mjs ./dist/seed.mjs
-COPY --chmod=0755 docker-entrypoint.sh ./docker-entrypoint.sh
 
 # Prune what is never loaded at runtime:
 # - sharp/libvips: only used by the Next.js image optimizer, which is
@@ -106,7 +88,7 @@ RUN rm -rf node_modules/sharp node_modules/@img \
   && find . \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.wasm' \) -type f -delete
 
 # ---------------------------------------------------------------------------
-# runner: plain Alpine + the Node binary, the Prisma CLI and the app
+# runner: plain Alpine + the Node binary and the app
 # ---------------------------------------------------------------------------
 FROM alpine:${ALPINE_VERSION} AS runner
 RUN apk add --no-cache libstdc++ openssl \
@@ -123,12 +105,11 @@ ENV NODE_ENV=production \
   CHECKPOINT_DISABLE=1 \
   PRISMA_HIDE_UPDATE_MESSAGE=1
 
-COPY --from=prisma-cli /opt/prisma-cli /opt/prisma-cli
 COPY --from=app --chown=node:node /out ./
 
 USER node
 
 EXPOSE 3000
 
-ENTRYPOINT ["/app/docker-entrypoint.sh"]
+# Applies pending migrations before serving (see src/instrumentation.ts).
 CMD ["node", "server.js"]

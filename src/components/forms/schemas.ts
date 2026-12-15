@@ -91,6 +91,15 @@ export const optionalEmailSchema = z
   .transform((value) => (value === "" ? null : value.toLowerCase()))
   .pipe(z.string().email().nullable());
 
+/** Required email address, stored in lower case. */
+export const requiredEmailSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(EMAIL_MAX)
+  .transform((value) => value.toLowerCase())
+  .pipe(z.string().email());
+
 /** A `<Select>` value that must be chosen (Radix uses `""` for "nothing"). */
 const requiredSelect = z.string().min(1);
 

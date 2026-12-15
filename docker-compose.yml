@@ -37,6 +37,7 @@ services:
       AUTH_URL: ${AUTH_URL:-}
       AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
       DATABASE_URL: mysql://tasca:${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in .env}@mariadb:3306/tasca
+      # demo mode only; regular instances create the first admin on /setup
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       DEMO: ${DEMO:-false}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}

@@ -1,9 +1,9 @@
 /**
  * Demo mode settings, read from the environment.
  *
- * Kept free of `server-only`, `~/env` and Prisma imports: it is also bundled
- * into the standalone seed script (`prisma/seed.ts`), which runs without the
- * Next.js environment.
+ * Kept free of `server-only`, `~/env` and Prisma imports: it is also used by
+ * client components (login form, demo error hints) and at server start
+ * (`src/server/setup/startup.ts`).
  */
 
 export const DEMO_LOCALES = ["en-US", "de-DE"] as const;

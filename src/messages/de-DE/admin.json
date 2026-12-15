@@ -129,7 +129,8 @@
       "PROJECT_REOPENED": "<b>{actor}</b> hat das Projekt <b>{target}</b> wieder geöffnet",
       "SETTINGS_UPDATED": "<b>{actor}</b> hat die Einstellungen geändert",
       "DIRECTORY_SYNCED": "Verzeichnis-Synchronisation abgeschlossen",
-      "AUDIT_LOG_PRUNED": "Alte Audit-Log-Einträge wurden gelöscht"
+      "AUDIT_LOG_PRUNED": "Alte Audit-Log-Einträge wurden gelöscht",
+      "SETUP_COMPLETED": "<b>{actor}</b> hat tasca eingerichtet"
     }
   },
   "settings": {

@@ -2,7 +2,7 @@
  * Sample data of a demo instance. Every text is given in English and German;
  * `DEMO_LOCALE` picks the language when the data is seeded.
  *
- * Pure data, no imports with side effects (bundled into the seed script).
+ * Pure data, no imports with side effects.
  */
 import type { FieldType, TeamRole } from "@prisma/client";
 

@@ -5,8 +5,15 @@ import { LoginIllustration } from "~/components/login-illustration";
 import { BrandLogo } from "~/components/brand/brand-mark";
 import { auth } from "~/server/auth";
 import { getDemoConfig } from "~/server/demo/config";
+import { isSetupComplete } from "~/server/setup";
+
+// depends on the database, never prerender it at build time
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
+  // first start: no schema or no user yet
+  if (!(await isSetupComplete())) redirect("/setup");
+
   const session = await auth();
   if (session?.user?.id) {
     redirect("/dashboard/home");

@@ -1,0 +1,57 @@
+{
+  "metaTitle": "Setup",
+  "eyebrow": "First-time setup",
+  "title": "Welcome to tasca",
+  "description": "Create the first administrator account. You sign in with it and set up users, teams and settings.",
+  "descriptionDemo": "This instance runs in demo mode. The sample data is loaded on start; that has not worked yet.",
+  "retry": "Try again",
+  "output": "Show output",
+  "unreachable": {
+    "title": "Database not reachable",
+    "generic": "tasca cannot connect to the database.",
+    "hint": "Check DATABASE_URL and whether the database server is running. The server log has the details.",
+    "code": "Error code {code}",
+    "codes": {
+      "P1000": "Signing in to the database failed. The user name or password in DATABASE_URL is wrong.",
+      "P1001": "The database server does not respond.",
+      "P1003": "The database named in DATABASE_URL does not exist."
+    }
+  },
+  "foreign": {
+    "title": "Database already in use",
+    "problem": "The database has tables, but none of them belong to tasca.",
+    "hint": "tasca only sets up empty databases, so it never changes someone else's data. Point DATABASE_URL to an empty database."
+  },
+  "incomplete": {
+    "title": "Database from an older version",
+    "problem": "The database has tasca tables without migration history, and some of them are missing.",
+    "hint": "It was probably created by a very old tasca version. See “Upgrading an existing installation” in the README. Nothing has been changed. Missing:"
+  },
+  "database": {
+    "title": "Database not ready",
+    "problem": "The database migrations were not applied on start.",
+    "hint": "The server log has the reason. “Try again” applies them now.",
+    "failedProblem": "A migration failed.",
+    "failedHint": "It has to be repaired by hand first and marked as rolled back (see README). Then restart the server."
+  },
+  "admin": {
+    "title": "Create the administrator",
+    "description": "This local account has every permission. Add more users and sign-in methods (AD/LDAP) in the admin area afterwards.",
+    "emailHint": "Email address of the administrator. You can change it later.",
+    "passwordConfirm": "Repeat password",
+    "passwordMismatch": "The passwords do not match.",
+    "submit": "Create account and sign in"
+  },
+  "demo": {
+    "title": "Load demo data",
+    "description": "The database is ready, but the demo data was not loaded on start.",
+    "submit": "Load demo data"
+  },
+  "errors": {
+    "closed": "Setup is already complete. Reload the page.",
+    "busy": "Setup is already running. Wait a moment and reload the page.",
+    "failed": "The migrations could not be applied.",
+    "invalid": "The input is invalid.",
+    "unknown": "Something went wrong. The server log has the details."
+  }
+}

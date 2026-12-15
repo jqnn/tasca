@@ -52,7 +52,12 @@ export const AUDIT_CATEGORIES = {
     "PROJECT_COMPLETED",
     "PROJECT_REOPENED",
   ],
-  system: ["SETTINGS_UPDATED", "DIRECTORY_SYNCED", "AUDIT_LOG_PRUNED"],
+  system: [
+    "SETTINGS_UPDATED",
+    "DIRECTORY_SYNCED",
+    "AUDIT_LOG_PRUNED",
+    "SETUP_COMPLETED",
+  ],
 } as const;
 
 export type AuditCategory = keyof typeof AUDIT_CATEGORIES;
