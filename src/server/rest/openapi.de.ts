@@ -264,20 +264,22 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       response: "Der Prozess.",
     },
     updateProcess: {
-      summary: "Prozess abschließen oder wieder öffnen",
+      summary: "Prozess ändern, abschließen oder wieder öffnen",
       description:
-        "Ein Prozess lässt sich nur abschließen, wenn alle Aufgaben erledigt und alle Felder ausgefüllt sind (sonst 409). Ein abgeschlossener Prozess ist schreibgeschützt, bis er wieder geöffnet wird.",
+        "Ein Prozess lässt sich nur abschließen, wenn jede zutreffende Aufgabe erledigt oder als nicht zutreffend markiert ist und alle Felder ausgefüllt sind (sonst 409). Ein abgeschlossener Prozess ist schreibgeschützt, bis er wieder geöffnet wird.",
       response: "Der geänderte Prozess.",
     },
     updateProcessTask: {
-      summary: "Prozessaufgabe erledigen oder wieder öffnen",
+      summary: "Prozessaufgabe ändern",
+      description:
+        "Erledigt eine Aufgabe oder öffnet sie wieder, markiert sie als nicht zutreffend oder ändert ihre Notiz.",
       response: "Die geänderte Aufgabe.",
       parameters: { taskId: "Id der Prozessaufgabe." },
     },
     updateProcessField: {
       summary: "Prozessfeld ausfüllen",
       description:
-        "Der Wert wird als Text gespeichert, auch bei Zahlenfeldern.",
+        "Der Wert wird als Text gespeichert: Zahlen als Ziffern, DATE-Felder als YYYY-MM-DD und SELECT-Felder als eine ihrer `options`. Ein leerer Text leert das Feld.",
       response: "Das geänderte Feld.",
       parameters: { fieldId: "Id des Prozessfelds." },
     },
@@ -322,6 +324,10 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       properties: {
         scheduleId:
           "Die Wiederholung, die den Prozess gestartet hat; `null`, wenn er von Hand gestartet wurde.",
+        assignee: "Teammitglied, das für den Prozess verantwortlich ist.",
+        dueDate: "Tag, bis zu dem der Prozess abgeschlossen sein soll.",
+        progress:
+          "Zählt nur zutreffende Aufgaben; als nicht zutreffend markierte Aufgaben zählen als erledigt.",
       },
     },
     Schedule: {
@@ -339,6 +345,9 @@ export const API_TRANSLATION_DE: ApiTranslation = {
           "Tag, an dem der nächste Prozess startet, falls die Wiederholung aktiv ist.",
         lastRunAt: "Wann die Wiederholung zuletzt einen Prozess gestartet hat.",
         lastProcess: "Der zuletzt von der Wiederholung gestartete Prozess.",
+        assignee: "Bearbeiter der Prozesse, die die Wiederholung startet.",
+        dueAfterDays:
+          "Fälligkeit der Prozesse, die die Wiederholung startet, in Tagen nach ihrem Start.",
       },
     },
     CreateSchedule: {
@@ -354,6 +363,10 @@ export const API_TRANSLATION_DE: ApiTranslation = {
         startDate:
           "Erster Tag, an dem die Wiederholung laufen darf, YYYY-MM-DD. Standard ist heute.",
         active: "`false` legt die Wiederholung pausiert an.",
+        assigneeId:
+          "Ein Mitglied des Teams der Vorlage; Bearbeiter der Prozesse, die die Wiederholung startet.",
+        dueAfterDays:
+          "Fälligkeit der Prozesse, die die Wiederholung startet, in Tagen nach ihrem Start.",
       },
     },
     UpdateSchedule: {
@@ -366,16 +379,34 @@ export const API_TRANSLATION_DE: ApiTranslation = {
         dayOfMonth:
           "Nur MONTHLY und YEARLY. In kürzeren Monaten der letzte Tag des Monats.",
         month: "Nur YEARLY: 1 (Januar) bis 12.",
+        assigneeId:
+          "Ein Mitglied des Teams der Vorlage; Bearbeiter der Prozesse, die die Wiederholung startet.",
+        dueAfterDays:
+          "Fälligkeit der Prozesse, die die Wiederholung startet, in Tagen nach ihrem Start.",
       },
     },
     ProcessDetail: {
       properties: {
         signature:
           "Unterschriften lassen sich nur in der Weboberfläche leisten; das Bild wird nicht ausgegeben.",
+        templateChanged:
+          "Die Vorlage wurde geändert, seit der Prozess gestartet wurde. Ein Prozess behält die Felder und Aufgaben, mit denen er gestartet wurde; in der Weboberfläche lässt er sich auf den aktuellen Stand der Vorlage bringen.",
+      },
+    },
+    ProcessTask: {
+      properties: {
+        status: "SKIPPED = als nicht zutreffend markiert.",
+        applicable:
+          "`false` bei einer bedingten Aufgabe, deren Bedingung (ein Wert eines Auswahlfelds) nicht erfüllt ist. Solche Aufgaben verhindern nicht, dass der Prozess abgeschlossen wird.",
+        completedAt:
+          "Wann die Aufgabe erledigt oder als nicht zutreffend markiert wurde.",
       },
     },
     ProcessField: {
-      properties: { value: "Leer, bis das Feld ausgefüllt ist." },
+      properties: {
+        value: "Leer, bis das Feld ausgefüllt ist.",
+        options: "Nur SELECT: die Auswahlmöglichkeiten.",
+      },
     },
     CreateTask: {
       properties: {
@@ -396,7 +427,28 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       },
     },
     CreateProcess: {
-      properties: { templateId: "Eine Vorlage desselben Teams." },
+      properties: {
+        templateId: "Eine Vorlage desselben Teams.",
+        assigneeId: "Ein Mitglied des Teams.",
+        dueDate: "Kalendertag, YYYY-MM-DD.",
+      },
+    },
+    UpdateProcess: {
+      description:
+        "Nur die gesendeten Felder ändern sich. Bearbeiter und Fälligkeitsdatum lassen sich nur ändern, solange der Prozess offen ist (oder zusammen mit `status: OPEN`).",
+      properties: {
+        assigneeId: "Ein Mitglied des Teams; `null` entfernt den Bearbeiter.",
+        dueDate: "Kalendertag, YYYY-MM-DD; `null` entfernt ihn.",
+      },
+    },
+    UpdateProcessTask: {
+      description:
+        "Sende `completed` oder `status` (nicht beides), eine `note` oder beides.",
+      properties: {
+        completed: "`true` erledigt die Aufgabe, `false` öffnet sie wieder.",
+        status: "SKIPPED markiert die Aufgabe als nicht zutreffend.",
+        note: "`null` oder ein leerer Text entfernt die Notiz.",
+      },
     },
     Error: {
       properties: {
@@ -457,5 +509,6 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     "Join the domain": "In die Domäne aufnehmen",
     "Serial number": "Seriennummer",
     "e.g. 5CG1234XYZ": "z. B. 5CG1234XYZ",
+    "Image 2026-11": "Image 2026-11",
   },
 };

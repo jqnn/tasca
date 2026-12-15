@@ -71,7 +71,10 @@
   "logging-out": "Abmeldung läuft…",
   "fieldTypes": {
     "text": "Text",
-    "number": "Zahl"
+    "number": "Zahl",
+    "date": "Datum",
+    "select": "Auswahlliste"
   },
-  "close": "Schließen"
+  "close": "Schließen",
+  "edit": "Bearbeiten"
 }

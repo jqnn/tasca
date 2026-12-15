@@ -71,7 +71,10 @@
   "logging-out": "Logging out…",
   "fieldTypes": {
     "text": "Text",
-    "number": "Number"
+    "number": "Number",
+    "date": "Date",
+    "select": "Choice list"
   },
-  "close": "Close"
+  "close": "Close",
+  "edit": "Edit"
 }

@@ -9,7 +9,13 @@ const models = {
   template: ["findUnique"],
   instanceTemplate: ["findUnique", "findMany", "create", "update"],
   instanceField: ["findUnique", "update", "createMany", "create"],
-  instanceTask: ["findUnique", "update", "createMany", "create"],
+  instanceTask: [
+    "findUnique",
+    "findUniqueOrThrow",
+    "update",
+    "createMany",
+    "create",
+  ],
   signature: ["findUnique", "update", "create"],
   project: ["findUnique", "update"],
 };
@@ -63,10 +69,40 @@ describe("instance.create", () => {
       id: 3,
       teamId: 7,
       needsSignature: true,
-      TemplateField: [{ id: 10 }, { id: 11 }],
-      TemplateTask: [{ id: 20 }],
+      version: 2,
+      TemplateField: [
+        {
+          id: 10,
+          label: "Serial",
+          placeHolder: "",
+          fieldType: "TEXT",
+          options: null,
+          order: 0,
+        },
+        {
+          id: 11,
+          label: "Type",
+          placeHolder: "",
+          fieldType: "SELECT",
+          options: ["Desktop", "Laptop"],
+          order: 1,
+        },
+      ],
+      TemplateTask: [
+        {
+          id: 20,
+          task: "Encrypt",
+          description: "",
+          order: 0,
+          conditionFieldId: 11,
+          conditionValues: ["Laptop"],
+        },
+      ],
     });
     mock.tx.instanceTemplate!.create!.mockResolvedValue({ id: 99 });
+    mock.tx
+      .instanceField!.create!.mockResolvedValueOnce({ id: 50 })
+      .mockResolvedValueOnce({ id: 51 });
 
     const result = await createTestCaller(mock).instance.create({
       teamId: 7,
@@ -75,14 +111,32 @@ describe("instance.create", () => {
 
     expect(result).toEqual({ id: 99 });
     expect(mock.$transaction).toHaveBeenCalledTimes(1);
-    expect(mock.tx.instanceField!.createMany).toHaveBeenCalledWith({
-      data: [
-        { fieldId: 10, instanceId: 99, value: "" },
-        { fieldId: 11, instanceId: 99, value: "" },
-      ],
+    expect(mock.tx.instanceTemplate!.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ templateVersion: 2 }) as unknown,
     });
+    expect(mock.tx.instanceField!.create).toHaveBeenCalledTimes(2);
+    expect(mock.tx.instanceField!.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({
+        fieldId: 11,
+        instanceId: 99,
+        value: "",
+        label: "Type",
+        fieldType: "SELECT",
+        options: ["Desktop", "Laptop"],
+      }) as unknown,
+      select: { id: true },
+    });
+    // the step's condition points to the process' copy of the field
     expect(mock.tx.instanceTask!.createMany).toHaveBeenCalledWith({
-      data: [{ taskId: 20, instanceId: 99 }],
+      data: [
+        expect.objectContaining({
+          taskId: 20,
+          instanceId: 99,
+          title: "Encrypt",
+          conditionFieldId: 51,
+          conditionValues: ["Laptop"],
+        }),
+      ],
     });
     expect(mock.tx.signature!.create).toHaveBeenCalledWith({
       data: { instanceId: 99 },
@@ -90,7 +144,6 @@ describe("instance.create", () => {
     // Nothing is written outside of the transaction.
     expect(mock.db.instanceTemplate!.create).not.toHaveBeenCalled();
     expect(mock.db.instanceField!.create).not.toHaveBeenCalled();
-    expect(mock.tx.instanceField!.create).not.toHaveBeenCalled();
   });
 
   it("does not create a process from another team's template", async () => {
@@ -217,6 +270,115 @@ describe("instance updates on completed processes", () => {
         id: 1,
         value: "<svg/>",
       }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mock.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("instance steps and fields", () => {
+  it("rejects a value that is not one of the field's choices", async () => {
+    mock.tx.instanceField!.findUnique!.mockResolvedValue({
+      instance: { status: "OPEN" },
+      fieldType: "SELECT",
+      options: ["Desktop", "Laptop"],
+    });
+
+    await expect(
+      createTestCaller(mock).instance.updateValue({ id: 1, value: "Tablet" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mock.tx.instanceField!.update).not.toHaveBeenCalled();
+  });
+
+  it("stores a valid date", async () => {
+    mock.tx.instanceField!.findUnique!.mockResolvedValue({
+      instance: { status: "OPEN" },
+      fieldType: "DATE",
+      options: null,
+    });
+
+    await createTestCaller(mock).instance.updateValue({
+      id: 1,
+      value: "2027-01-15",
+    });
+
+    expect(mock.tx.instanceField!.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { value: "2027-01-15" },
+    });
+  });
+
+  it("records who marked a step as not applicable, and when", async () => {
+    mock.tx.instanceTask!.findUnique!.mockResolvedValue({
+      instance: { status: "OPEN" },
+      status: "OPEN",
+    });
+
+    await createTestCaller(mock).instance.updateStepStatus({
+      id: 3,
+      status: "SKIPPED",
+    });
+
+    expect(mock.tx.instanceTask!.update).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: {
+        status: "SKIPPED",
+        completedAt: expect.any(Date) as Date,
+        completedById: 1,
+      },
+    });
+  });
+
+  it("forgets who settled a step when it is reopened", async () => {
+    mock.tx.instanceTask!.findUnique!.mockResolvedValue({
+      instance: { status: "OPEN" },
+      status: "COMPLETED",
+    });
+
+    await createTestCaller(mock).instance.updateStepStatus({
+      id: 3,
+      status: "OPEN",
+    });
+
+    expect(mock.tx.instanceTask!.update).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: { status: "OPEN", completedAt: null, completedById: null },
+    });
+  });
+
+  it("keeps who settled a step when its status does not change", async () => {
+    mock.tx.instanceTask!.findUnique!.mockResolvedValue({
+      instance: { status: "OPEN" },
+      status: "COMPLETED",
+    });
+
+    await createTestCaller(mock).instance.updateStepStatus({
+      id: 3,
+      status: "COMPLETED",
+    });
+
+    expect(mock.tx.instanceTask!.update).not.toHaveBeenCalled();
+  });
+
+  it("removes a blank note", async () => {
+    mock.tx.instanceTask!.findUnique!.mockResolvedValue({
+      instance: { status: "OPEN" },
+    });
+
+    await createTestCaller(mock).instance.updateStepNote({ id: 3, note: "  " });
+
+    expect(mock.tx.instanceTask!.update).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: { note: null },
+    });
+  });
+
+  it("rejects an assignee outside the team", async () => {
+    mock.db
+      .teamMember!.findUnique!.mockResolvedValueOnce({ role: "OWNER" })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      createTestCaller(mock).instance.updateDetails({ id: 1, assigneeId: 9 }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(mock.$transaction).not.toHaveBeenCalled();
   });

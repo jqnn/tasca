@@ -50,6 +50,8 @@
     "saving": "Speichert…",
     "saved": "Gespeichert",
     "error": "Nicht gespeichert",
-    "required": "Noch leer"
+    "required": "Noch leer",
+    "choose": "Auswählen…",
+    "clear": "{label} leeren"
   }
 }

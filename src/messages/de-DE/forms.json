@@ -18,7 +18,8 @@
     "invalidFormat": "Das Format ist ungültig.",
     "invalidOption": "Bitte wähle eine gültige Option.",
     "invalid": "Der Wert ist ungültig.",
-    "invalidEmail": "Gib eine gültige E-Mail-Adresse ein."
+    "invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+    "pickAtLeastOne": "Wähle mindestens eins aus."
   },
   "team": {
     "title": "Team erstellen",
@@ -78,24 +79,43 @@
     "title": "Prozess erstellen",
     "description": "Erstelle einen Prozess aus einer Vorlage.",
     "template": "Vorlage",
-    "templatePlaceholder": "Wähle eine Vorlage"
+    "templatePlaceholder": "Wähle eine Vorlage",
+    "assignee": "Zuständig",
+    "dueDate": "Fällig am"
   },
   "template": {
     "title": "Vorlage erstellen",
     "description": "Erstelle eine neue Vorlage.",
     "signature": "Unterschrift",
-    "signaturePlaceholder": "Wird eine Unterschrift benötigt?"
+    "signaturePlaceholder": "Wird eine Unterschrift benötigt?",
+    "editTitle": "Vorlage bearbeiten",
+    "editDescription": "Eine geänderte Unterschriftspflicht gilt für neue Prozesse und für laufende, sobald sie auf die aktuelle Vorlage aktualisiert werden."
   },
   "templateField": {
     "title": "Feld hinzufügen",
     "description": "Füge ein neues Feld hinzu.",
     "fieldType": "Typ",
-    "fieldTypePlaceholder": "Wähle einen Feldtyp"
+    "fieldTypePlaceholder": "Wähle einen Feldtyp",
+    "editTitle": "Feld bearbeiten",
+    "editDescription": "Laufende Prozesse behalten das alte Feld, bis sie auf die aktuelle Vorlage aktualisiert werden.",
+    "options": "Auswahlmöglichkeiten",
+    "optionsHint": "Eine Auswahlmöglichkeit pro Zeile.",
+    "optionsPlaceholder": "Desktop\nLaptop",
+    "duplicateOptions": "Jede Auswahlmöglichkeit darf nur einmal vorkommen."
   },
   "templateTask": {
     "title": "Aufgabe hinzufügen",
     "description": "Füge eine neue Aufgabe hinzu.",
-    "task": "Aufgabe"
+    "task": "Aufgabe",
+    "editTitle": "Schritt bearbeiten",
+    "editDescription": "Laufende Prozesse behalten den alten Schritt, bis sie auf die aktuelle Vorlage aktualisiert werden.",
+    "condition": "Gilt",
+    "conditionAlways": "Immer",
+    "conditionField": "Nur wenn „{field}“ …",
+    "conditionValues": "Werte",
+    "conditionHint": "Der Schritt ist in einem Prozess ausgeblendet, bis das Feld einen der angehakten Werte hat.",
+    "noChoiceFields": "Lege ein Feld vom Typ Auswahlliste an, damit der Schritt davon abhängen kann.",
+    "pickValue": "Hake mindestens einen Wert an."
   },
   "schedule": {
     "createTitle": "Wiederholung hinzufügen",
@@ -121,7 +141,10 @@
     "month": "Monat",
     "startDate": "Ab",
     "startDateHint": "Erster möglicher Tag. Intervalle zählen ab hier.",
-    "preview": "Nächste Prozesse"
+    "preview": "Nächste Prozesse",
+    "assignee": "Zuständig",
+    "dueAfterDays": "Fällig nach (Tagen)",
+    "dueAfterDaysHint": "Optional. 0 = am Starttag fällig."
   },
   "invite": {
     "title": "Einladung",

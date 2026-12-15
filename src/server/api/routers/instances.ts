@@ -1,25 +1,34 @@
 import { TRPCError } from "@trpc/server";
 import {
   assertResourceRole,
+  assertTeamMemberUser,
   assertTeamRole,
   createTRPCRouter,
   protectedProcedure,
   publicUserSelect,
   resolveTeamId,
 } from "~/server/api/trpc";
-import { InstanceStatus } from "@prisma/client";
+import { InstanceStatus, type Prisma, type StepStatus } from "@prisma/client";
 import {
   createInstanceInput,
   findInstancesInput,
   idInput,
   isInstanceComplete,
+  isoDateToDate,
+  updateInstanceDetailsInput,
   updateInstanceStateInput,
+  updateInstanceTaskNoteInput,
   updateInstanceTaskStateInput,
+  updateInstanceTaskStatusInput,
   updateInstanceValueInput,
   updateSignatureInput,
 } from "~/lib/validators";
+import { checkFieldValue } from "~/lib/process-fields";
 import { actorOf, audit } from "~/server/audit";
-import { createProcessFromTemplate } from "~/server/processes";
+import {
+  createProcessFromTemplate,
+  updateProcessToTemplate,
+} from "~/server/processes";
 
 function assertOpen(instance: { status: InstanceStatus } | null | undefined) {
   if (!instance) {
@@ -33,24 +42,51 @@ function assertOpen(instance: { status: InstanceStatus } | null | undefined) {
   }
 }
 
-/** What a process row in a list needs: identity, creator and progress. */
+/** What a step needs to decide whether it applies (see `isStepVisible`). */
+const stepConditionSelect = {
+  conditionFieldId: true,
+  conditionValues: true,
+} as const;
+
+/** What a process row in a list needs: identity, people, dates and progress. */
 export const processListInclude = {
   template: { select: { id: true, name: true } },
   createdBy: { select: publicUserSelect },
+  assignee: { select: publicUserSelect },
   InstanceField: {
-    select: {
-      id: true,
-      value: true,
-      field: { select: { label: true, order: true } },
-    },
+    select: { id: true, value: true, label: true, order: true },
   },
-  InstanceTask: { select: { id: true, status: true } },
+  InstanceTask: {
+    select: { id: true, status: true, ...stepConditionSelect },
+  },
 } as const;
+
+/** Everything the process page (and its PDF) shows. */
+export const processDetailInclude = {
+  template: {
+    select: { id: true, name: true, description: true, version: true },
+  },
+  createdBy: { select: publicUserSelect },
+  assignee: { select: publicUserSelect },
+  Signature: true,
+  InstanceField: { orderBy: [{ order: "asc" }, { id: "asc" }] },
+  InstanceTask: {
+    orderBy: [{ order: "asc" }, { id: "asc" }],
+    include: { completedBy: { select: publicUserSelect } },
+  },
+} satisfies Prisma.InstanceTemplateInclude;
 
 /** Selects the parent process' status of a field, task or signature. */
 const instanceStatusSelect = {
   instance: { select: { status: true } },
 } as const;
+
+/** Data of a step that moves to `status` (who and when it was settled). */
+function stepStatusData(status: StepStatus, userId: number) {
+  return status === "OPEN"
+    ? { status, completedAt: null, completedById: null }
+    : { status, completedAt: new Date(), completedById: userId };
+}
 
 export const instanceRouter = createTRPCRouter({
   findAll: protectedProcedure
@@ -88,21 +124,7 @@ export const instanceRouter = createTRPCRouter({
     await assertResourceRole(ctx, "instance", input.id);
     return ctx.db.instanceTemplate.findUnique({
       where: { id: input.id },
-      include: {
-        template: true,
-        createdBy: { select: publicUserSelect },
-        Signature: true,
-        InstanceField: {
-          include: {
-            field: true,
-          },
-        },
-        InstanceTask: {
-          include: {
-            task: true,
-          },
-        },
-      },
+      include: processDetailInclude,
     });
   }),
 
@@ -117,6 +139,7 @@ export const instanceRouter = createTRPCRouter({
       ) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
+      await assertTeamMemberUser(ctx.db, input.assigneeId, input.teamId);
 
       const result = await ctx.db.$transaction((tx) =>
         // re-checks the template's team inside the transaction in case the
@@ -125,6 +148,8 @@ export const instanceRouter = createTRPCRouter({
           templateId: input.templateId,
           teamId: input.teamId,
           createdById: ctx.user.id,
+          assigneeId: input.assigneeId ?? null,
+          dueDate: input.dueDate ? isoDateToDate(input.dueDate) : null,
         }),
       );
       const created = result?.instance ?? null;
@@ -137,6 +162,32 @@ export const instanceRouter = createTRPCRouter({
         });
       }
       return created;
+    }),
+
+  /** Changes the assignee or the due date of an open process. */
+  updateDetails: protectedProcedure
+    .input(updateInstanceDetailsInput)
+    .mutation(async ({ ctx, input }) => {
+      const teamId = await assertResourceRole(ctx, "instance", input.id);
+      await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
+      return ctx.db.$transaction(async (tx) => {
+        const instance = await tx.instanceTemplate.findUnique({
+          where: { id: input.id },
+          select: { status: true },
+        });
+        assertOpen(instance);
+        return tx.instanceTemplate.update({
+          where: { id: input.id },
+          data: {
+            ...(input.assigneeId !== undefined && {
+              assigneeId: input.assigneeId,
+            }),
+            ...(input.dueDate !== undefined && {
+              dueDate: input.dueDate ? isoDateToDate(input.dueDate) : null,
+            }),
+          },
+        });
+      });
     }),
 
   updateInstanceState: protectedProcedure
@@ -158,8 +209,10 @@ export const instanceRouter = createTRPCRouter({
             status: true,
             teamId: true,
             template: { select: { name: true } },
-            InstanceTask: { select: { status: true } },
-            InstanceField: { select: { value: true } },
+            InstanceTask: {
+              select: { status: true, ...stepConditionSelect },
+            },
+            InstanceField: { select: { id: true, value: true } },
           },
         });
 
@@ -177,7 +230,7 @@ export const instanceRouter = createTRPCRouter({
             throw new TRPCError({
               code: "PRECONDITION_FAILED",
               message:
-                "All tasks must be completed and all fields filled before the process can be completed.",
+                "All steps must be completed (or marked as not applicable) and all fields filled before the process can be completed.",
             });
           }
 
@@ -213,6 +266,33 @@ export const instanceRouter = createTRPCRouter({
       return updated;
     }),
 
+  /**
+   * Brings an open process up to the current state of its template (see
+   * `updateProcessToTemplate`).
+   */
+  updateToTemplate: protectedProcedure
+    .input(idInput)
+    .mutation(async ({ ctx, input }) => {
+      const teamId = await assertResourceRole(ctx, "instance", input.id);
+      const result = await ctx.db.$transaction(async (tx) => {
+        const instance = await tx.instanceTemplate.findUnique({
+          where: { id: input.id },
+          select: { status: true },
+        });
+        assertOpen(instance);
+        return updateProcessToTemplate(tx, input.id);
+      });
+      if (!result) throw new TRPCError({ code: "NOT_FOUND" });
+      await audit(ctx.db, {
+        action: "PROCESS_UPDATED_TO_TEMPLATE",
+        actor: actorOf(ctx),
+        target: { id: input.id, name: result.templateName },
+        team: { id: teamId },
+        details: { added: result.added, removed: result.removed },
+      });
+      return result;
+    }),
+
   updateValue: protectedProcedure
     .input(updateInstanceValueInput)
     .mutation(async ({ ctx, input }) => {
@@ -220,9 +300,13 @@ export const instanceRouter = createTRPCRouter({
       return ctx.db.$transaction(async (tx) => {
         const field = await tx.instanceField.findUnique({
           where: { id: input.id },
-          select: instanceStatusSelect,
+          select: { ...instanceStatusSelect, fieldType: true, options: true },
         });
         assertOpen(field?.instance);
+        const problem = checkFieldValue(field!, input.value);
+        if (problem) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: problem });
+        }
 
         return tx.instanceField.update({
           where: { id: input.id },
@@ -231,6 +315,7 @@ export const instanceRouter = createTRPCRouter({
       });
     }),
 
+  /** Ticks a step off or reopens it. */
   updateState: protectedProcedure
     .input(updateInstanceTaskStateInput)
     .mutation(async ({ ctx, input }) => {
@@ -244,7 +329,48 @@ export const instanceRouter = createTRPCRouter({
 
         return tx.instanceTask.update({
           where: { id: input.id },
-          data: { status: input.value ? "COMPLETED" : "OPEN" },
+          data: stepStatusData(input.value ? "COMPLETED" : "OPEN", ctx.user.id),
+        });
+      });
+    }),
+
+  /** Sets a step to open, completed or not applicable. */
+  updateStepStatus: protectedProcedure
+    .input(updateInstanceTaskStatusInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "instanceTask", input.id);
+      return ctx.db.$transaction(async (tx) => {
+        const task = await tx.instanceTask.findUnique({
+          where: { id: input.id },
+          select: { ...instanceStatusSelect, status: true },
+        });
+        assertOpen(task?.instance);
+        // keeps who settled the step when nothing changes
+        if (task!.status === input.status) {
+          return tx.instanceTask.findUniqueOrThrow({ where: { id: input.id } });
+        }
+
+        return tx.instanceTask.update({
+          where: { id: input.id },
+          data: stepStatusData(input.status, ctx.user.id),
+        });
+      });
+    }),
+
+  updateStepNote: protectedProcedure
+    .input(updateInstanceTaskNoteInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "instanceTask", input.id);
+      return ctx.db.$transaction(async (tx) => {
+        const task = await tx.instanceTask.findUnique({
+          where: { id: input.id },
+          select: instanceStatusSelect,
+        });
+        assertOpen(task?.instance);
+
+        return tx.instanceTask.update({
+          where: { id: input.id },
+          data: { note: input.note.trim() === "" ? null : input.note },
         });
       });
     }),

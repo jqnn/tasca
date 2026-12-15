@@ -16,6 +16,8 @@ type Schedule = {
   nextRunOn: Date;
   active: boolean;
   createdById: number | null;
+  assigneeId: number | null;
+  dueAfterDays: number | null;
   template: { teamId: number };
 };
 
@@ -32,13 +34,22 @@ function schedule(overrides: Partial<Schedule> = {}): Schedule {
     nextRunOn: day("2027-02-01"),
     active: true,
     createdById: 3,
+    assigneeId: null,
+    dueAfterDays: null,
     template: { teamId: 7 },
     ...overrides,
   };
 }
 
-function createDb(due: Schedule[], { claimed = 1 } = {}) {
+function createDb(
+  due: Schedule[],
+  { claimed = 1, member = true }: { claimed?: number; member?: boolean } = {},
+) {
+  let nextFieldId = 100;
   const tx = {
+    teamMember: {
+      findUnique: vi.fn(async () => (member ? { role: "MEMBER" } : null)),
+    },
     processSchedule: {
       updateMany: vi.fn(async () => ({ count: claimed })),
     },
@@ -48,14 +59,41 @@ function createDb(due: Schedule[], { claimed = 1 } = {}) {
         teamId: 7,
         name: "Backup check",
         needsSignature: false,
-        TemplateField: [{ id: 1 }],
-        TemplateTask: [{ id: 2 }, { id: 3 }],
+        version: 4,
+        TemplateField: [
+          {
+            id: 1,
+            label: "Size",
+            placeHolder: "GB",
+            fieldType: "NUMBER",
+            options: null,
+            order: 0,
+          },
+        ],
+        TemplateTask: [
+          {
+            id: 2,
+            task: "Check",
+            description: "",
+            order: 0,
+            conditionFieldId: null,
+            conditionValues: null,
+          },
+          {
+            id: 3,
+            task: "Report",
+            description: "Mail it",
+            order: 1,
+            conditionFieldId: null,
+            conditionValues: null,
+          },
+        ],
       })),
     },
     instanceTemplate: {
       create: vi.fn(async () => ({ id: 99, teamId: 7 })),
     },
-    instanceField: { createMany: vi.fn(async () => ({ count: 1 })) },
+    instanceField: { create: vi.fn(async () => ({ id: nextFieldId++ })) },
     instanceTask: { createMany: vi.fn(async () => ({ count: 2 })) },
     signature: { create: vi.fn() },
   };
@@ -99,14 +137,38 @@ describe("runProcessSchedules", () => {
       data: {
         teamId: 7,
         templateId: 11,
+        templateVersion: 4,
         createdById: 3,
         scheduleId: 1,
+        assigneeId: null,
+        dueDate: null,
       },
+    });
+    expect(tx.instanceField.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        instanceId: 99,
+        fieldId: 1,
+        value: "",
+        label: "Size",
+        fieldType: "NUMBER",
+      }) as unknown,
+      select: { id: true },
     });
     expect(tx.instanceTask.createMany).toHaveBeenCalledWith({
       data: [
-        { taskId: 2, instanceId: 99 },
-        { taskId: 3, instanceId: 99 },
+        expect.objectContaining({
+          taskId: 2,
+          instanceId: 99,
+          title: "Check",
+          order: 0,
+          conditionFieldId: null,
+        }),
+        expect.objectContaining({
+          taskId: 3,
+          instanceId: 99,
+          title: "Report",
+          description: "Mail it",
+        }),
       ],
     });
     expect(db.auditLog.create).toHaveBeenCalledWith({
@@ -117,6 +179,38 @@ describe("runProcessSchedules", () => {
         targetName: "Backup check",
         teamId: 7,
       }) as unknown,
+    });
+  });
+
+  it("assigns the process and sets its due date", async () => {
+    const { tx, client } = createDb([
+      schedule({ assigneeId: 5, dueAfterDays: 3 }),
+    ]);
+
+    await runProcessSchedules(client, NOW);
+
+    expect(tx.teamMember.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId_teamId: { userId: 5, teamId: 7 } },
+      }),
+    );
+    expect(tx.instanceTemplate.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        assigneeId: 5,
+        dueDate: day("2027-02-04"),
+      }) as unknown,
+    });
+  });
+
+  it("leaves the process unassigned when the assignee left the team", async () => {
+    const { tx, client } = createDb([schedule({ assigneeId: 5 })], {
+      member: false,
+    });
+
+    await runProcessSchedules(client, NOW);
+
+    expect(tx.instanceTemplate.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ assigneeId: null }) as unknown,
     });
   });
 

@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import {
   assertResourceRole,
   assertTeamRole,
@@ -9,6 +10,7 @@ import {
   createTemplateInput,
   findTemplatesInput,
   idInput,
+  updateTemplateInput,
 } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
 
@@ -54,6 +56,37 @@ export const templateRouter = createTRPCRouter({
       });
       await audit(ctx.db, {
         action: "TEMPLATE_CREATED",
+        actor: actorOf(ctx),
+        target: { id: template.id, name: template.name },
+        team: { id: template.teamId },
+      });
+      return template;
+    }),
+
+  /** Renames a template or changes whether its processes need a signature. */
+  update: protectedProcedure
+    .input(updateTemplateInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
+      const current = await ctx.db.template.findUnique({
+        where: { id: input.id },
+        select: { needsSignature: true },
+      });
+      if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+      const template = await ctx.db.template.update({
+        where: { id: input.id },
+        data: {
+          name: input.name,
+          description: input.description ?? null,
+          needsSignature: input.signature,
+          // processes only copy fields, steps and the signature requirement
+          ...(current.needsSignature !== input.signature && {
+            version: { increment: 1 },
+          }),
+        },
+      });
+      await audit(ctx.db, {
+        action: "TEMPLATE_UPDATED",
         actor: actorOf(ctx),
         target: { id: template.id, name: template.name },
         team: { id: template.teamId },

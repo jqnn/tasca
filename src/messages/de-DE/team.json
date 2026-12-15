@@ -117,7 +117,40 @@
     "remainingTasks": "{count, plural, one {# Aufgabe offen} other {# Aufgaben offen}}",
     "emptyFields": "{count, plural, one {# Feld leer} other {# Felder leer}}",
     "ready": "Alles erledigt. Der Prozess kann abgeschlossen werden.",
-    "complete": "Prozess abschließen"
+    "complete": "Prozess abschließen",
+    "assignee": "Zuständig",
+    "unassigned": "Niemand",
+    "changeAssignee": "Zuständige Person ändern",
+    "dueDate": "Fällig am",
+    "noDueDate": "Kein Fälligkeitsdatum",
+    "dueOn": "Fällig {date}",
+    "dueToday": "Heute fällig",
+    "overdue": "Überfällig seit {date}",
+    "downloadPdf": "PDF",
+    "downloadPdfLabel": "Prozess als PDF herunterladen",
+    "saved": "Gespeichert",
+    "templateChanged": {
+      "title": "Die Vorlage wurde geändert, seit dieser Prozess gestartet wurde.",
+      "message": "Der Prozess behält seine Felder und Schritte, bis du ihn aktualisierst. Beim Aktualisieren bleiben Werte, Haken und Notizen von allem erhalten, was noch in der Vorlage ist; was dort gelöscht wurde, entfällt.",
+      "action": "Auf aktuelle Vorlage aktualisieren",
+      "confirmTitle": "Prozess auf die aktuelle Vorlage aktualisieren?",
+      "done": "Der Prozess entspricht jetzt der aktuellen Vorlage."
+    },
+    "step": {
+      "actions": "Mehr zu „{step}“",
+      "skip": "Nicht zutreffend",
+      "unskip": "Trifft wieder zu",
+      "skipped": "Nicht zutreffend",
+      "addNote": "Notiz hinzufügen",
+      "editNote": "Notiz bearbeiten",
+      "note": "Notiz zu „{step}“",
+      "notePlaceholder": "Was sollten andere zu diesem Schritt wissen?",
+      "saveNote": "Notiz speichern",
+      "by": "{name}, {date}",
+      "hidden": "{count, plural, one {# Schritt entfällt} other {# Schritte entfallen}} aufgrund der Angaben oben.",
+      "condition": "Nur wenn {field}: {values}"
+    },
+    "or": " oder "
   },
   "project": {
     "addTask": "Aufgabe hinzufügen",
@@ -224,7 +257,11 @@
     "empty": "Noch keine Vorlagen. Lege die erste an, damit dein Team Prozesse starten kann.",
     "needsSignature": "Prozesse aus dieser Vorlage werden unterschrieben.",
     "delete": "Vorlage löschen",
-    "addField": "Feld hinzufügen"
+    "addField": "Feld hinzufügen",
+    "edit": "Vorlage bearbeiten",
+    "condition": "Bedingung",
+    "always": "Immer",
+    "choices": "Auswahl"
   },
   "members": {
     "description": "Lege fest, wer im Team ist und wer Vorlagen pflegen darf."
@@ -293,5 +330,28 @@
       "MONTHLY_LAST": "{interval, plural, one {Monatlich} other {Alle # Monate}} am letzten Tag",
       "YEARLY": "{interval, plural, one {Jährlich} other {Alle # Jahre}} am {date}"
     }
+  },
+  "pdf": {
+    "template": "Vorlage",
+    "status": "Status",
+    "startedBy": "Gestartet von",
+    "startedAt": "Gestartet am",
+    "completedAt": "Abgeschlossen am",
+    "assignee": "Zuständig",
+    "dueDate": "Fällig am",
+    "recurring": "Von einer Wiederholung gestartet",
+    "origin": "Herkunft",
+    "details": "Angaben",
+    "steps": "Schritte",
+    "signature": "Unterschrift",
+    "notSigned": "Noch nicht unterschrieben.",
+    "done": "Erledigt von {name} am {date}",
+    "doneUnknown": "Erledigt am {date}",
+    "skipped": "Nicht zutreffend, markiert von {name} am {date}",
+    "skippedUnknown": "Nicht zutreffend, markiert am {date}",
+    "note": "Notiz: {note}",
+    "hidden": "{count, plural, one {# Schritt entfiel} other {# Schritte entfielen}} aufgrund der Angaben oben.",
+    "footer": "Erstellt mit tasca am {date} · Seite {page} von {pages}",
+    "unknown": "Unbekannt"
   }
 }

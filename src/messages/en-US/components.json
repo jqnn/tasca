@@ -50,6 +50,8 @@
     "saving": "Saving…",
     "saved": "Saved",
     "error": "Not saved",
-    "required": "Still empty"
+    "required": "Still empty",
+    "choose": "Choose…",
+    "clear": "Clear {label}"
   }
 }

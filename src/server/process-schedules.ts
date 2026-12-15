@@ -12,6 +12,8 @@ import {
 
 type Db = typeof appDb;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Schedules handled per run; the rest follow on the next tick. */
 const SCHEDULES_PER_RUN = 100;
 
@@ -60,11 +62,31 @@ export async function runProcessSchedules(db: Db, now = new Date()) {
         });
         if (claimed.count === 0) return null;
 
+        // the assignee may have left the team since the schedule was set up
+        const assigneeId =
+          schedule.assigneeId !== null &&
+          (await tx.teamMember.findUnique({
+            where: {
+              userId_teamId: {
+                userId: schedule.assigneeId,
+                teamId: schedule.template.teamId,
+              },
+            },
+            select: { role: true },
+          }))
+            ? schedule.assigneeId
+            : null;
+
         return createProcessFromTemplate(tx, {
           templateId: schedule.templateId,
           teamId: schedule.template.teamId,
           createdById: schedule.createdById,
           scheduleId: schedule.id,
+          assigneeId,
+          dueDate:
+            schedule.dueAfterDays !== null
+              ? new Date(today.getTime() + schedule.dueAfterDays * DAY_MS)
+              : null,
         });
       });
       if (!result) continue;

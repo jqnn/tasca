@@ -13,7 +13,10 @@ import {
   API_KEY_NAME_MAX,
   DESCRIPTION_MAX,
   DISPLAY_NAME_MAX,
+  DUE_AFTER_DAYS_MAX,
   EMAIL_MAX,
+  FIELD_OPTION_MAX,
+  FIELD_OPTIONS_MAX,
   LABEL_MAX,
   NAME_MAX,
   PASSWORD_MAX,
@@ -154,6 +157,9 @@ export const processScheduleFormSchema = z
     month: z.string(),
     /** `YYYY-MM-DD` from the native date input. */
     startDate: requiredSelect,
+    /** `"none"` means nobody. */
+    assigneeId: z.string(),
+    dueAfterDays: z.number().int().min(0).max(DUE_AFTER_DAYS_MAX).optional(),
   })
   .superRefine((values, ctx) => {
     const required = (path: string) =>
@@ -183,6 +189,11 @@ export const processScheduleFormSchema = z
         : null,
     month: values.frequency === "YEARLY" ? Number(values.month) : null,
     startDate: values.startDate,
+    assigneeId:
+      values.assigneeId === "" || values.assigneeId === "none"
+        ? null
+        : Number(values.assigneeId),
+    dueAfterDays: values.dueAfterDays ?? null,
   }));
 export type ProcessScheduleFormInput = z.input<
   typeof processScheduleFormSchema
@@ -191,19 +202,113 @@ export type ProcessScheduleFormOutput = z.output<
   typeof processScheduleFormSchema
 >;
 
-export const createTemplateTaskFormSchema = z.object({
-  task: taskSchema,
-  description: requiredDescriptionSchema,
-});
+/** Splits the choices textarea into trimmed, non-empty lines. */
+export function splitOptions(value: string) {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
 
-export const createTemplateFieldFormSchema = z.object({
-  label: labelSchema,
-  placeHolder: placeHolderSchema.transform(emptyToNull),
-  fieldType: z.nativeEnum(FieldType),
-});
+/**
+ * Create and edit form of a template step. `conditionFieldId` is `"none"`
+ * for steps that always apply.
+ */
+export const createTemplateTaskFormSchema = z
+  .object({
+    task: taskSchema,
+    description: requiredDescriptionSchema,
+    conditionFieldId: z.string(),
+    conditionValues: z.array(z.string()),
+  })
+  .superRefine((value, ctx) => {
+    if (
+      value.conditionFieldId !== "none" &&
+      value.conditionValues.length === 0
+    ) {
+      ctx.addIssue({
+        code: "too_small",
+        minimum: 1,
+        inclusive: true,
+        origin: "array",
+        path: ["conditionValues"],
+      });
+    }
+  })
+  .transform(({ conditionFieldId, conditionValues, ...rest }) => ({
+    ...rest,
+    condition:
+      conditionFieldId === "none"
+        ? null
+        : { fieldId: Number(conditionFieldId), values: conditionValues },
+  }));
+export type TemplateTaskFormInput = z.input<
+  typeof createTemplateTaskFormSchema
+>;
+
+/** Create and edit form of a template field; choices one per line. */
+export const createTemplateFieldFormSchema = z
+  .object({
+    label: labelSchema,
+    placeHolder: placeHolderSchema.transform(emptyToNull),
+    fieldType: z.nativeEnum(FieldType),
+    options: z.string(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.fieldType !== FieldType.SELECT) return;
+    const options = splitOptions(value.options);
+    if (options.length === 0) {
+      ctx.addIssue({
+        code: "too_small",
+        minimum: 1,
+        inclusive: true,
+        origin: "string",
+        path: ["options"],
+      });
+    } else if (options.length > FIELD_OPTIONS_MAX) {
+      ctx.addIssue({
+        code: "too_big",
+        maximum: FIELD_OPTIONS_MAX,
+        inclusive: true,
+        origin: "array",
+        path: ["options"],
+      });
+    } else if (options.some((option) => option.length > FIELD_OPTION_MAX)) {
+      ctx.addIssue({
+        code: "too_big",
+        maximum: FIELD_OPTION_MAX,
+        inclusive: true,
+        origin: "string",
+        path: ["options"],
+      });
+    } else if (new Set(options).size !== options.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        params: { duplicateOptions: true },
+      });
+    }
+  })
+  .transform(({ options, ...rest }) => ({
+    ...rest,
+    options: rest.fieldType === FieldType.SELECT ? splitOptions(options) : null,
+  }));
+export type TemplateFieldFormInput = z.input<
+  typeof createTemplateFieldFormSchema
+>;
+
+/** `"none"` (or empty) means nobody. */
+const optionalUserSelect = z
+  .string()
+  .transform((value) =>
+    value === "" || value === "none" ? null : Number(value),
+  );
 
 export const createProcessFormSchema = z.object({
   templateId: requiredSelect.transform(Number),
+  assigneeId: optionalUserSelect,
+  /** `YYYY-MM-DD` from the native date input, `""` for none. */
+  dueDate: z.string().transform(emptyToNull),
 });
 
 export const inviteTeamMemberFormSchema = z.object({

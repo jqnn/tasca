@@ -209,6 +209,7 @@ export default function TemplateSchedules({
     <>
       {dialog && (
         <ScheduleDialog
+          teamId={teamId}
           // a fresh form per schedule
           key={dialog.schedule?.id ?? "new"}
           templateId={templateId}

@@ -7,7 +7,8 @@ import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Button } from "~/components/ui/button";
 import { PageHeader } from "~/components/ui/site-header";
-import { IconTrash } from "@tabler/icons-react";
+import { IconEdit, IconTrash } from "@tabler/icons-react";
+import CreateTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/create-template";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
@@ -29,6 +30,8 @@ export default function TemplateDetail({
   const t = useTranslations();
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
   const [tab, setTab] = React.useState<string>("fields");
+  const [editOpen, setEditOpen] = React.useState(false);
+  const utils = api.useUtils();
 
   const router = useRouter();
 
@@ -51,14 +54,20 @@ export default function TemplateDetail({
           </>
         }
         actions={
-          <Button
-            variant="outline"
-            className="text-destructive hover:text-destructive"
-            onClick={() => setDeleteId(template.id)}
-          >
-            <IconTrash aria-hidden="true" />
-            {t("team.templates.delete")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <IconEdit aria-hidden="true" />
+              {t("team.templates.edit")}
+            </Button>
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setDeleteId(template.id)}
+            >
+              <IconTrash aria-hidden="true" />
+              {t("team.templates.delete")}
+            </Button>
+          </div>
         }
       />
 
@@ -84,6 +93,7 @@ export default function TemplateDetail({
           <TemplateTaskTable
             templateId={template.id}
             tasks={template.TemplateTask ?? []}
+            fields={template.TemplateField ?? []}
           />
         </TabsContent>
         <TabsContent value="schedules">
@@ -93,6 +103,17 @@ export default function TemplateDetail({
           />
         </TabsContent>
       </Tabs>
+
+      {editOpen && (
+        <CreateTemplateDialog
+          template={template}
+          open={editOpen}
+          setOpen={setEditOpen}
+          onCreate={() => {
+            void utils.template.find.invalidate({ id: template.id });
+          }}
+        />
+      )}
 
       {deleteId !== null && (
         <ConfirmDeleteDialog

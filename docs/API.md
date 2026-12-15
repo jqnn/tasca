@@ -1281,6 +1281,12 @@ curl "https://tasca.example.com/api/v1/teams/3/processes" \
         "userName": "j.doe",
         "displayName": "Jane Doe"
       },
+      "assignee": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "dueDate": "2026-12-18",
       "scheduleId": null,
       "progress": {
         "total": 2,
@@ -1309,6 +1315,8 @@ Creates a process from a template of the team, with all of its tasks open and it
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `templateId` | `integer` | yes | A template of the same team. |
+| `assigneeId` | `integer \| null` | no | A member of the team. |
+| `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD. |
 
 **Response** `201 Created` — [`ProcessDetail`](#processdetail). The created process. Possible errors: 400, 401, 403, 404, 429.
 
@@ -1319,7 +1327,9 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
   -H "Authorization: Bearer $TASCA_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "templateId": 9
+    "templateId": 9,
+    "assigneeId": 4,
+    "dueDate": "2026-12-18"
   }'
 ```
 
@@ -1341,11 +1351,18 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2026-12-18",
     "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 0
     },
+    "templateChanged": false,
     "tasks": [
       {
         "id": 801,
@@ -1353,6 +1370,11 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
         "description": "Use the current company image.",
         "order": 0,
         "completed": false,
+        "status": "OPEN",
+        "applicable": true,
+        "note": null,
+        "completedAt": null,
+        "completedBy": null,
         "updatedAt": "2026-12-12T08:20:00.000Z"
       },
       {
@@ -1361,6 +1383,11 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
         "description": "",
         "order": 1,
         "completed": false,
+        "status": "OPEN",
+        "applicable": true,
+        "note": null,
+        "completedAt": null,
+        "completedBy": null,
         "updatedAt": "2026-12-12T08:00:00.000Z"
       }
     ],
@@ -1370,6 +1397,7 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
         "label": "Serial number",
         "placeholder": "e.g. 5CG1234XYZ",
         "type": "TEXT",
+        "options": null,
         "order": 0,
         "value": "",
         "updatedAt": "2026-12-12T08:05:00.000Z"
@@ -1422,11 +1450,18 @@ curl "https://tasca.example.com/api/v1/processes/57" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2026-12-18",
     "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 1
     },
+    "templateChanged": false,
     "tasks": [
       {
         "id": 801,
@@ -1434,6 +1469,15 @@ curl "https://tasca.example.com/api/v1/processes/57" \
         "description": "Use the current company image.",
         "order": 0,
         "completed": true,
+        "status": "COMPLETED",
+        "applicable": true,
+        "note": "Image 2026-11",
+        "completedAt": "2026-12-12T08:20:00.000Z",
+        "completedBy": {
+          "id": 4,
+          "userName": "j.doe",
+          "displayName": "Jane Doe"
+        },
         "updatedAt": "2026-12-12T08:20:00.000Z"
       },
       {
@@ -1442,6 +1486,11 @@ curl "https://tasca.example.com/api/v1/processes/57" \
         "description": "",
         "order": 1,
         "completed": false,
+        "status": "OPEN",
+        "applicable": true,
+        "note": null,
+        "completedAt": null,
+        "completedBy": null,
         "updatedAt": "2026-12-12T08:00:00.000Z"
       }
     ],
@@ -1451,6 +1500,7 @@ curl "https://tasca.example.com/api/v1/processes/57" \
         "label": "Serial number",
         "placeholder": "e.g. 5CG1234XYZ",
         "type": "TEXT",
+        "options": null,
         "order": 0,
         "value": "5CG1234XYZ",
         "updatedAt": "2026-12-12T08:05:00.000Z"
@@ -1464,11 +1514,11 @@ curl "https://tasca.example.com/api/v1/processes/57" \
 }
 ```
 
-### Complete or reopen a process
+### Update, complete or reopen a process
 
 `PATCH /processes/{processId}`
 
-A process can only be completed when all tasks are completed and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.
+A process can only be completed when every task that applies is completed or not applicable and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.
 
 **Parameters**
 
@@ -1476,11 +1526,15 @@ A process can only be completed when all tasks are completed and all fields are 
 | --- | --- | --- | --- | --- |
 | `processId` | path | `integer` | yes | Id of the process. |
 
-**Request body** (`UpdateState`)
+**Request body** (`UpdateProcess`)
+
+Only the given fields change. Assignee and due date can only be changed while the process is open (or together with `status: OPEN`).
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+| `status` | `"OPEN" \| "COMPLETED"` | no |  |
+| `assigneeId` | `integer \| null` | no | A member of the team; `null` removes the assignee. |
+| `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD; `null` removes it. |
 
 **Response** `200 OK` — [`ProcessDetail`](#processdetail). The updated process. Possible errors: 400, 401, 403, 404, 409, 429.
 
@@ -1513,11 +1567,18 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
       "userName": "j.doe",
       "displayName": "Jane Doe"
     },
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2026-12-18",
     "scheduleId": null,
     "progress": {
       "total": 2,
       "completed": 2
     },
+    "templateChanged": false,
     "tasks": [
       {
         "id": 801,
@@ -1525,6 +1586,15 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
         "description": "Use the current company image.",
         "order": 0,
         "completed": true,
+        "status": "COMPLETED",
+        "applicable": true,
+        "note": "Image 2026-11",
+        "completedAt": "2026-12-12T08:20:00.000Z",
+        "completedBy": {
+          "id": 4,
+          "userName": "j.doe",
+          "displayName": "Jane Doe"
+        },
         "updatedAt": "2026-12-12T08:20:00.000Z"
       },
       {
@@ -1533,6 +1603,11 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
         "description": "",
         "order": 1,
         "completed": true,
+        "status": "COMPLETED",
+        "applicable": true,
+        "note": null,
+        "completedAt": null,
+        "completedBy": null,
         "updatedAt": "2026-12-12T08:00:00.000Z"
       }
     ],
@@ -1542,6 +1617,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
         "label": "Serial number",
         "placeholder": "e.g. 5CG1234XYZ",
         "type": "TEXT",
+        "options": null,
         "order": 0,
         "value": "5CG1234XYZ",
         "updatedAt": "2026-12-12T08:05:00.000Z"
@@ -1555,9 +1631,11 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
 }
 ```
 
-### Complete or reopen a process task
+### Update a process task
 
 `PATCH /processes/{processId}/tasks/{taskId}`
+
+Completes or reopens a task, marks it as not applicable, or changes its note.
 
 **Parameters**
 
@@ -1568,9 +1646,13 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
 
 **Request body** (`UpdateProcessTask`)
 
+Give `completed` or `status` (not both), a `note`, or both.
+
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `completed` | `boolean` | yes |  |
+| `completed` | `boolean` | no | `true` completes the task, `false` reopens it. |
+| `status` | `"OPEN" \| "COMPLETED" \| "SKIPPED"` | no | SKIPPED marks the task as not applicable. |
+| `note` | `string \| null` | no | `null` or an empty text removes the note. — max. 2000 characters |
 
 **Response** `200 OK` — [`ProcessTask`](#processtask). The updated task. Possible errors: 400, 401, 403, 404, 409, 429.
 
@@ -1593,6 +1675,15 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57/tasks/801" \
     "description": "Use the current company image.",
     "order": 0,
     "completed": true,
+    "status": "COMPLETED",
+    "applicable": true,
+    "note": "Image 2026-11",
+    "completedAt": "2026-12-12T08:20:00.000Z",
+    "completedBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
     "updatedAt": "2026-12-12T08:20:00.000Z"
   }
 }
@@ -1602,7 +1693,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57/tasks/801" \
 
 `PATCH /processes/{processId}/fields/{fieldId}`
 
-The value is stored as text, also for number fields.
+The value is stored as text: numbers as digits, DATE fields as YYYY-MM-DD and SELECT fields as one of their `options`. An empty text clears the field.
 
 **Parameters**
 
@@ -1637,6 +1728,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57/fields/402" \
     "label": "Serial number",
     "placeholder": "e.g. 5CG1234XYZ",
     "type": "TEXT",
+    "options": null,
     "order": 0,
     "value": "5CG1234XYZ",
     "updatedAt": "2026-12-12T08:05:00.000Z"
@@ -1685,6 +1777,12 @@ curl "https://tasca.example.com/api/v1/templates/9/schedules" \
       "nextRunOn": "2027-01-01",
       "lastRunAt": null,
       "lastProcess": null,
+      "assignee": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "dueAfterDays": 7,
       "createdBy": {
         "id": 4,
         "userName": "j.doe",
@@ -1722,6 +1820,8 @@ If today is one of the schedule's days, the first process starts today.
 | `month` | `integer \| null` | no | YEARLY only: 1 (January) to 12. — 1–12 |
 | `startDate` | `string (date)` | no | First day the schedule may run, YYYY-MM-DD. Defaults to today. |
 | `active` | `boolean` | no | `false` creates the schedule paused. — default: true |
+| `assigneeId` | `integer \| null` | no | A member of the template's team; assignee of the processes the schedule starts. |
+| `dueAfterDays` | `integer \| null` | no | Due date of the processes the schedule starts, in days after their start. — 0–365 |
 
 **Response** `201 Created` — [`Schedule`](#schedule). The created schedule. Possible errors: 400, 401, 403, 404, 409, 429.
 
@@ -1752,6 +1852,12 @@ curl -X POST "https://tasca.example.com/api/v1/templates/9/schedules" \
     "nextRunOn": "2027-01-01",
     "lastRunAt": null,
     "lastProcess": null,
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueAfterDays": 7,
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -1797,6 +1903,12 @@ curl "https://tasca.example.com/api/v1/schedules/15" \
     "nextRunOn": "2027-01-01",
     "lastRunAt": null,
     "lastProcess": null,
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueAfterDays": 7,
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -1833,6 +1945,8 @@ Only the given fields change; the resulting rule has to be complete (e.g. switch
 | `month` | `integer \| null` | no | YEARLY only: 1 (January) to 12. — 1–12 |
 | `startDate` | `string (date)` | no |  |
 | `active` | `boolean` | no |  |
+| `assigneeId` | `integer \| null` | no | A member of the template's team; assignee of the processes the schedule starts. |
+| `dueAfterDays` | `integer \| null` | no | Due date of the processes the schedule starts, in days after their start. — 0–365 |
 
 **Response** `200 OK` — [`Schedule`](#schedule). The updated schedule. Possible errors: 400, 401, 403, 404, 429.
 
@@ -1862,6 +1976,12 @@ curl -X PATCH "https://tasca.example.com/api/v1/schedules/15" \
     "nextRunOn": "2027-01-01",
     "lastRunAt": null,
     "lastProcess": null,
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueAfterDays": 7,
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -2031,8 +2151,10 @@ Public profile of a user.
 | `createdAt` | `string (date-time)` | yes |  |
 | `closedAt` | `string (date-time) \| null` | yes |  |
 | `createdBy` | `User \| null` | yes |  |
+| `assignee` | `User \| null` | yes | Team member responsible for the process. |
+| `dueDate` | `string (date) \| null` | yes | Day the process should be completed by. |
 | `scheduleId` | `integer \| null` | yes | The schedule that started the process; `null` if it was started by hand. |
-| `progress` | `Progress` | yes |  |
+| `progress` | `Progress` | yes | Counts only tasks that apply; tasks marked as not applicable count as completed. |
 
 ### ProcessDetail
 
@@ -2045,8 +2167,11 @@ Public profile of a user.
 | `createdAt` | `string (date-time)` | yes |  |
 | `closedAt` | `string (date-time) \| null` | yes |  |
 | `createdBy` | `User \| null` | yes |  |
+| `assignee` | `User \| null` | yes | Team member responsible for the process. |
+| `dueDate` | `string (date) \| null` | yes | Day the process should be completed by. |
 | `scheduleId` | `integer \| null` | yes | The schedule that started the process; `null` if it was started by hand. |
-| `progress` | `Progress` | yes |  |
+| `progress` | `Progress` | yes | Counts only tasks that apply; tasks marked as not applicable count as completed. |
+| `templateChanged` | `boolean` | yes | The template has changed since the process was started. A process keeps the fields and tasks it was started with; it can be updated to the current template in the web interface. |
 | `tasks` | `ProcessTask[]` | yes |  |
 | `fields` | `ProcessField[]` | yes |  |
 | `signature` | `object` | yes | Signatures can only be given in the web interface; the image is not exposed. |
@@ -2060,6 +2185,11 @@ Public profile of a user.
 | `description` | `string` | yes |  |
 | `order` | `integer` | yes |  |
 | `completed` | `boolean` | yes |  |
+| `status` | `"OPEN" \| "COMPLETED" \| "SKIPPED"` | yes | SKIPPED = marked as not applicable. |
+| `applicable` | `boolean` | yes | `false` for a conditional task whose condition (a value of a choice field) is not met. Such tasks do not block completing the process. |
+| `note` | `string \| null` | yes |  |
+| `completedAt` | `string (date-time) \| null` | yes | When the task was completed or marked as not applicable. |
+| `completedBy` | `User \| null` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |
 
 ### ProcessField
@@ -2069,7 +2199,8 @@ Public profile of a user.
 | `id` | `integer` | yes |  |
 | `label` | `string` | yes |  |
 | `placeholder` | `string \| null` | yes |  |
-| `type` | `"TEXT" \| "NUMBER"` | yes |  |
+| `type` | `"TEXT" \| "NUMBER" \| "DATE" \| "SELECT"` | yes |  |
+| `options` | `string[] \| null` | yes | SELECT only: the choices. |
 | `order` | `integer` | yes |  |
 | `value` | `string` | yes | Empty until filled in. |
 | `updatedAt` | `string (date-time)` | yes |  |
@@ -2090,6 +2221,8 @@ Public profile of a user.
 | `nextRunOn` | `string (date)` | yes | Day the next process starts, if the schedule is active. |
 | `lastRunAt` | `string (date-time) \| null` | yes | When the schedule last started a process. |
 | `lastProcess` | `object \| null` | yes | The process the schedule started last. |
+| `assignee` | `User \| null` | yes | Assignee of the processes the schedule starts. |
+| `dueAfterDays` | `integer \| null` | yes | Due date of the processes the schedule starts, in days after their start. — 0–365 |
 | `createdBy` | `User \| null` | yes |  |
 | `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |

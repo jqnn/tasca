@@ -27,6 +27,8 @@ export interface SelectFieldProps<
   placeholder?: string;
   /** Shows a loading placeholder and disables the select. */
   loading?: boolean;
+  /** Called after the form value changed, e.g. to reset a dependent field. */
+  onValueChange?: (value: string) => void;
 }
 
 /** Radix select bound to a string form value (`""` means "nothing chosen"). */
@@ -44,6 +46,7 @@ export function SelectField<
   options,
   placeholder,
   loading = false,
+  onValueChange,
 }: SelectFieldProps<TInput, TOutput, TName>) {
   const t = useTranslations("forms.select");
 
@@ -57,7 +60,10 @@ export function SelectField<
           <Select
             name={field.name}
             value={field.value ?? ""}
-            onValueChange={field.onChange}
+            onValueChange={(value) => {
+              field.onChange(value);
+              onValueChange?.(value);
+            }}
             disabled={field.disabled === true || loading}
           >
             <FormControl>

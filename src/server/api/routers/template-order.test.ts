@@ -9,7 +9,7 @@ let mock: ReturnType<typeof createMockDb>;
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   mock = createMockDb({
-    template: ["findUnique"],
+    template: ["findUnique", "update"],
     templateField: ["count", "update"],
     templateTask: ["count", "update"],
   });
@@ -56,6 +56,11 @@ describe("templateField.updateOrder", () => {
     expect(mock.db.templateField!.update).toHaveBeenNthCalledWith(2, {
       where: { id: 1, templateId: 5 },
       data: { order: 2 },
+    });
+    // open processes see that the template changed
+    expect(mock.db.template!.update).toHaveBeenCalledWith({
+      where: { id: 5 },
+      data: { version: { increment: 1 } },
     });
   });
 });

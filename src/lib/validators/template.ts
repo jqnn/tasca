@@ -10,3 +10,11 @@ export const createTemplateInput = z.object({
   signature: z.boolean(),
 });
 export type CreateTemplateInput = z.infer<typeof createTemplateInput>;
+
+export const updateTemplateInput = z.object({
+  id,
+  name,
+  description: description.nullable(),
+  signature: z.boolean(),
+});
+export type UpdateTemplateInput = z.infer<typeof updateTemplateInput>;

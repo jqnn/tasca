@@ -9,7 +9,11 @@ import {
   PROJECT_STATUS_MAX,
 } from "~/lib/project-status";
 import { SCHEDULE_INTERVAL_MAX } from "~/lib/process-schedule";
-import { SCHEDULES_PER_TEMPLATE_MAX } from "~/lib/validators/limits";
+import {
+  DUE_AFTER_DAYS_MAX,
+  SCHEDULES_PER_TEMPLATE_MAX,
+  STEP_NOTE_MAX,
+} from "~/lib/validators/limits";
 import {
   DESCRIPTION_MAX,
   FIELD_VALUE_MAX,
@@ -143,6 +147,28 @@ const scheduleRuleProperties = {
     ...nullable({ type: "integer", minimum: 1, maximum: 12 }),
     description: "YEARLY only: 1 (January) to 12.",
   },
+} as const;
+
+const scheduleProcessProperties = {
+  assignee: {
+    ...nullable(ref("User")),
+    description: "Assignee of the processes the schedule starts.",
+  },
+  dueAfterDays: {
+    ...nullable({ type: "integer", minimum: 0, maximum: DUE_AFTER_DAYS_MAX }),
+    description:
+      "Due date of the processes the schedule starts, in days after their start.",
+  },
+} as const;
+
+/** Request fields matching {@link scheduleProcessProperties}. */
+const scheduleProcessInputProperties = {
+  assigneeId: {
+    ...nullable(idSchema),
+    description:
+      "A member of the template's team; assignee of the processes the schedule starts.",
+  },
+  dueAfterDays: scheduleProcessProperties.dueAfterDays,
 } as const;
 
 const schemas: Record<string, JsonSchema> = {
@@ -363,6 +389,8 @@ const schemas: Record<string, JsonSchema> = {
       "createdAt",
       "closedAt",
       "createdBy",
+      "assignee",
+      "dueDate",
       "scheduleId",
       "progress",
     ],
@@ -378,12 +406,24 @@ const schemas: Record<string, JsonSchema> = {
       createdAt: dateTime,
       closedAt: nullable(dateTime),
       createdBy: nullable(ref("User")),
+      assignee: {
+        ...nullable(ref("User")),
+        description: "Team member responsible for the process.",
+      },
+      dueDate: {
+        ...nullable({ type: "string", format: "date" }),
+        description: "Day the process should be completed by.",
+      },
       scheduleId: {
         ...nullable(idSchema),
         description:
           "The schedule that started the process; `null` if it was started by hand.",
       },
-      progress: ref("Progress"),
+      progress: {
+        ...ref("Progress"),
+        description:
+          "Counts only tasks that apply; tasks marked as not applicable count as completed.",
+      },
     },
   },
   ProcessDetail: {
@@ -391,8 +431,13 @@ const schemas: Record<string, JsonSchema> = {
       ref("Process"),
       {
         type: "object",
-        required: ["tasks", "fields", "signature"],
+        required: ["tasks", "fields", "signature", "templateChanged"],
         properties: {
+          templateChanged: {
+            type: "boolean",
+            description:
+              "The template has changed since the process was started. A process keeps the fields and tasks it was started with; it can be updated to the current template in the web interface.",
+          },
           template: {
             type: "object",
             required: ["id", "name", "description"],
@@ -420,13 +465,41 @@ const schemas: Record<string, JsonSchema> = {
   },
   ProcessTask: {
     type: "object",
-    required: ["id", "title", "description", "order", "completed", "updatedAt"],
+    required: [
+      "id",
+      "title",
+      "description",
+      "order",
+      "completed",
+      "status",
+      "applicable",
+      "note",
+      "completedAt",
+      "completedBy",
+      "updatedAt",
+    ],
     properties: {
       id: idSchema,
       title: { type: "string" },
       description: { type: "string" },
       order: { type: "integer" },
       completed: { type: "boolean" },
+      status: {
+        type: "string",
+        enum: ["OPEN", "COMPLETED", "SKIPPED"],
+        description: "SKIPPED = marked as not applicable.",
+      },
+      applicable: {
+        type: "boolean",
+        description:
+          "`false` for a conditional task whose condition (a value of a choice field) is not met. Such tasks do not block completing the process.",
+      },
+      note: nullable({ type: "string" }),
+      completedAt: {
+        ...nullable(dateTime),
+        description: "When the task was completed or marked as not applicable.",
+      },
+      completedBy: nullable(ref("User")),
       updatedAt: dateTime,
     },
   },
@@ -437,6 +510,7 @@ const schemas: Record<string, JsonSchema> = {
       "label",
       "placeholder",
       "type",
+      "options",
       "order",
       "value",
       "updatedAt",
@@ -445,7 +519,11 @@ const schemas: Record<string, JsonSchema> = {
       id: idSchema,
       label: { type: "string" },
       placeholder: nullable({ type: "string" }),
-      type: { type: "string", enum: ["TEXT", "NUMBER"] },
+      type: { type: "string", enum: ["TEXT", "NUMBER", "DATE", "SELECT"] },
+      options: {
+        ...nullable({ type: "array", items: { type: "string" } }),
+        description: "SELECT only: the choices.",
+      },
       order: { type: "integer" },
       value: { type: "string", description: "Empty until filled in." },
       updatedAt: dateTime,
@@ -466,6 +544,8 @@ const schemas: Record<string, JsonSchema> = {
       "nextRunOn",
       "lastRunAt",
       "lastProcess",
+      "assignee",
+      "dueAfterDays",
       "createdBy",
       "createdAt",
       "updatedAt",
@@ -501,6 +581,7 @@ const schemas: Record<string, JsonSchema> = {
         }),
         description: "The process the schedule started last.",
       },
+      ...scheduleProcessProperties,
       createdBy: nullable(ref("User")),
       createdAt: dateTime,
       updatedAt: dateTime,
@@ -526,6 +607,7 @@ const schemas: Record<string, JsonSchema> = {
         default: true,
         description: "`false` creates the schedule paused.",
       },
+      ...scheduleProcessInputProperties,
     },
   },
   UpdateSchedule: {
@@ -538,6 +620,7 @@ const schemas: Record<string, JsonSchema> = {
       ...scheduleRuleProperties,
       startDate: { type: "string", format: "date" },
       active: { type: "boolean" },
+      ...scheduleProcessInputProperties,
     },
   },
   CreateProject: {
@@ -662,13 +745,54 @@ const schemas: Record<string, JsonSchema> = {
         ...idSchema,
         description: "A template of the same team.",
       },
+      assigneeId: {
+        ...nullable(idSchema),
+        description: "A member of the team.",
+      },
+      dueDate: {
+        ...nullable({ type: "string", format: "date" }),
+        description: "Calendar day, YYYY-MM-DD.",
+      },
+    },
+  },
+  UpdateProcess: {
+    type: "object",
+    additionalProperties: false,
+    minProperties: 1,
+    description:
+      "Only the given fields change. Assignee and due date can only be changed while the process is open (or together with `status: OPEN`).",
+    properties: {
+      status: state,
+      assigneeId: {
+        ...nullable(idSchema),
+        description: "A member of the team; `null` removes the assignee.",
+      },
+      dueDate: {
+        ...nullable({ type: "string", format: "date" }),
+        description: "Calendar day, YYYY-MM-DD; `null` removes it.",
+      },
     },
   },
   UpdateProcessTask: {
     type: "object",
     additionalProperties: false,
-    required: ["completed"],
-    properties: { completed: { type: "boolean" } },
+    minProperties: 1,
+    description: "Give `completed` or `status` (not both), a `note`, or both.",
+    properties: {
+      completed: {
+        type: "boolean",
+        description: "`true` completes the task, `false` reopens it.",
+      },
+      status: {
+        type: "string",
+        enum: ["OPEN", "COMPLETED", "SKIPPED"],
+        description: "SKIPPED marks the task as not applicable.",
+      },
+      note: {
+        ...nullable({ type: "string", maxLength: STEP_NOTE_MAX }),
+        description: "`null` or an empty text removes the note.",
+      },
+    },
   },
   UpdateProcessField: {
     type: "object",
@@ -773,6 +897,8 @@ const exampleProcess = {
   createdAt: "2026-12-12T08:00:00.000Z",
   closedAt: null,
   createdBy: exampleUser,
+  assignee: exampleUser,
+  dueDate: "2026-12-18",
   scheduleId: null,
   progress: { total: 2, completed: 1 },
 };
@@ -789,6 +915,8 @@ const exampleSchedule = {
   nextRunOn: "2027-01-01",
   lastRunAt: null,
   lastProcess: null,
+  assignee: exampleUser,
+  dueAfterDays: 7,
   createdBy: exampleUser,
   createdAt: "2026-12-13T10:00:00.000Z",
   updatedAt: "2026-12-13T10:00:00.000Z",
@@ -799,6 +927,11 @@ const exampleProcessTask = {
   description: "Use the current company image.",
   order: 0,
   completed: true,
+  status: "COMPLETED",
+  applicable: true,
+  note: "Image 2026-11",
+  completedAt: "2026-12-12T08:20:00.000Z",
+  completedBy: exampleUser,
   updatedAt: "2026-12-12T08:20:00.000Z",
 };
 const exampleProcessField = {
@@ -806,6 +939,7 @@ const exampleProcessField = {
   label: "Serial number",
   placeholder: "e.g. 5CG1234XYZ",
   type: "TEXT",
+  options: null,
   order: 0,
   value: "5CG1234XYZ",
   updatedAt: "2026-12-12T08:05:00.000Z",
@@ -817,6 +951,7 @@ const exampleProcessDetail = {
     name: "Laptop setup",
     description: "Prepare a laptop for a new colleague.",
   },
+  templateChanged: false,
   tasks: [
     exampleProcessTask,
     {
@@ -825,6 +960,11 @@ const exampleProcessDetail = {
       description: "",
       order: 1,
       completed: false,
+      status: "OPEN",
+      applicable: true,
+      note: null,
+      completedAt: null,
+      completedBy: null,
       updatedAt: "2026-12-12T08:00:00.000Z",
     },
   ],
@@ -1413,7 +1553,10 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     description:
       "Creates a process from a template of the team, with all of its tasks open and its fields empty.",
     parameters: [teamId],
-    requestBody: { schema: "CreateProcess", example: { templateId: 9 } },
+    requestBody: {
+      schema: "CreateProcess",
+      example: { templateId: 9, assigneeId: 4, dueDate: "2026-12-18" },
+    },
     response: {
       status: 201,
       description: "The created process.",
@@ -1424,6 +1567,10 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         tasks: exampleProcessDetail.tasks.map((task) => ({
           ...task,
           completed: false,
+          status: "OPEN",
+          note: null,
+          completedAt: null,
+          completedBy: null,
         })),
         fields: [{ ...exampleProcessField, value: "" }],
       },
@@ -1451,11 +1598,11 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/processes/{processId}",
     tag: "Processes",
     operationId: "updateProcess",
-    summary: "Complete or reopen a process",
+    summary: "Update, complete or reopen a process",
     description:
-      "A process can only be completed when all tasks are completed and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.",
+      "A process can only be completed when every task that applies is completed or not applicable and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.",
     parameters: [processId],
-    requestBody: { schema: "UpdateState", example: { status: "COMPLETED" } },
+    requestBody: { schema: "UpdateProcess", example: { status: "COMPLETED" } },
     response: {
       status: 200,
       description: "The updated process.",
@@ -1468,6 +1615,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         tasks: exampleProcessDetail.tasks.map((task) => ({
           ...task,
           completed: true,
+          status: "COMPLETED",
         })),
       },
     },
@@ -1478,7 +1626,9 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/processes/{processId}/tasks/{taskId}",
     tag: "Processes",
     operationId: "updateProcessTask",
-    summary: "Complete or reopen a process task",
+    summary: "Update a process task",
+    description:
+      "Completes or reopens a task, marks it as not applicable, or changes its note.",
     parameters: [processId, pathId("taskId", "process task", 801)],
     requestBody: { schema: "UpdateProcessTask", example: { completed: true } },
     response: {
@@ -1495,7 +1645,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     tag: "Processes",
     operationId: "updateProcessField",
     summary: "Fill in a process field",
-    description: "The value is stored as text, also for number fields.",
+    description:
+      "The value is stored as text: numbers as digits, DATE fields as YYYY-MM-DD and SELECT fields as one of their `options`. An empty text clears the field.",
     parameters: [processId, pathId("fieldId", "process field", 402)],
     requestBody: {
       schema: "UpdateProcessField",

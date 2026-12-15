@@ -117,7 +117,40 @@
     "remainingTasks": "{count, plural, one {# task open} other {# tasks open}}",
     "emptyFields": "{count, plural, one {# field empty} other {# fields empty}}",
     "ready": "Everything is done. The process can be completed.",
-    "complete": "Complete process"
+    "complete": "Complete process",
+    "assignee": "Assignee",
+    "unassigned": "Unassigned",
+    "changeAssignee": "Change assignee",
+    "dueDate": "Due date",
+    "noDueDate": "No due date",
+    "dueOn": "Due {date}",
+    "dueToday": "Due today",
+    "overdue": "Overdue since {date}",
+    "downloadPdf": "PDF",
+    "downloadPdfLabel": "Download the process as a PDF",
+    "saved": "Saved",
+    "templateChanged": {
+      "title": "The template has changed since this process was started.",
+      "message": "The process keeps its fields and steps until you update it. Updating keeps the values, ticks and notes of everything that is still in the template and removes what was deleted from it.",
+      "action": "Update to current template",
+      "confirmTitle": "Update the process to the current template?",
+      "done": "The process now matches the current template."
+    },
+    "step": {
+      "actions": "More for “{step}”",
+      "skip": "Not applicable",
+      "unskip": "Applies again",
+      "skipped": "Not applicable",
+      "addNote": "Add note",
+      "editNote": "Edit note",
+      "note": "Note on “{step}”",
+      "notePlaceholder": "What should others know about this step?",
+      "saveNote": "Save note",
+      "by": "{name}, {date}",
+      "hidden": "{count, plural, one {# step does not apply} other {# steps do not apply}} because of the details above.",
+      "condition": "Only if {field} is {values}"
+    },
+    "or": " or "
   },
   "project": {
     "addTask": "Add task",
@@ -224,7 +257,11 @@
     "empty": "No templates yet. Create the first one so your team can start processes.",
     "needsSignature": "Processes from this template are signed.",
     "delete": "Delete template",
-    "addField": "Add field"
+    "addField": "Add field",
+    "edit": "Edit template",
+    "condition": "Condition",
+    "always": "Always",
+    "choices": "Choices"
   },
   "members": {
     "description": "Decide who is in the team and who may maintain templates."
@@ -293,5 +330,28 @@
       "MONTHLY_LAST": "{interval, plural, one {Every month} other {Every # months}} on the last day",
       "YEARLY": "{interval, plural, one {Every year} other {Every # years}} on {date}"
     }
+  },
+  "pdf": {
+    "template": "Template",
+    "status": "Status",
+    "startedBy": "Started by",
+    "startedAt": "Started",
+    "completedAt": "Completed",
+    "assignee": "Assignee",
+    "dueDate": "Due date",
+    "recurring": "Started by a recurring schedule",
+    "origin": "Origin",
+    "details": "Details",
+    "steps": "Steps",
+    "signature": "Signature",
+    "notSigned": "Not signed yet.",
+    "done": "Done by {name} on {date}",
+    "doneUnknown": "Done on {date}",
+    "skipped": "Not applicable, marked by {name} on {date}",
+    "skippedUnknown": "Not applicable, marked on {date}",
+    "note": "Note: {note}",
+    "hidden": "{count, plural, one {# step did not apply} other {# steps did not apply}} because of the details above.",
+    "footer": "Created with tasca on {date} · Page {page} of {pages}",
+    "unknown": "Unknown"
   }
 }

@@ -62,3 +62,11 @@ export const API_KEY_EXPIRY_MAX_DAYS = 3650;
 
 /** Schedules (recurring processes) a template may have. */
 export const SCHEDULES_PER_TEMPLATE_MAX = 20;
+
+/** Choices of a SELECT field. */
+export const FIELD_OPTIONS_MAX = 50;
+export const FIELD_OPTION_MAX = 100;
+/** Note on a process step (`@db.Text`). */
+export const STEP_NOTE_MAX = 2_000;
+/** Due date of scheduled processes, in days after their start. */
+export const DUE_AFTER_DAYS_MAX = 365;

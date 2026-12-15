@@ -34,6 +34,9 @@ export function createZodErrorMap(t: Translator): z.core.$ZodErrorMap {
         if (issue.origin === "number" || issue.origin === "int") {
           return { message: t("forms.validation.tooSmall", { min }) };
         }
+        if (issue.origin === "array") {
+          return { message: t("forms.validation.pickAtLeastOne") };
+        }
         break;
       }
 
@@ -42,11 +45,21 @@ export function createZodErrorMap(t: Translator): z.core.$ZodErrorMap {
         if (issue.origin === "string") {
           return { message: t("forms.validation.tooLong", { max }) };
         }
-        if (issue.origin === "number" || issue.origin === "int") {
+        if (
+          issue.origin === "number" ||
+          issue.origin === "int" ||
+          issue.origin === "array"
+        ) {
           return { message: t("forms.validation.tooBig", { max }) };
         }
         break;
       }
+
+      case "custom":
+        if (issue.params?.duplicateOptions) {
+          return { message: t("forms.templateField.duplicateOptions") };
+        }
+        break;
 
       case "invalid_format":
         if (issue.format === "email") {

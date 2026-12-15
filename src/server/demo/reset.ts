@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 import { ARGON2_OPTIONS } from "../auth/argon2-options";
 import {
@@ -16,6 +16,7 @@ import {
   type DemoTemplate,
   type DemoText,
   type DemoUserKey,
+  type DemoValue,
 } from "./data";
 import { createDemoSignature } from "./signature";
 import { defaultProjectStatuses } from "~/lib/project-status";
@@ -82,15 +83,26 @@ export async function resetDemoDatabase(
   };
   const signature = createDemoSignature();
 
+  const value = (input: DemoValue) =>
+    typeof input === "object" && "inDays" in input
+      ? dueDate(input.inDays).toISOString().slice(0, 10)
+      : text(input);
+
   const createTemplates = async (
     tx: Tx,
     teamId: number,
     createdById: number,
     templates: readonly DemoTemplate[],
   ) => {
+    const select = {
+      id: true,
+      needsSignature: true,
+      TemplateField: { orderBy: { order: "asc" } },
+      TemplateTask: { orderBy: { order: "asc" } },
+    } satisfies Prisma.TemplateSelect;
     const created = new Map<
       string,
-      { id: number; needsSignature: boolean; fields: number[]; tasks: number[] }
+      Prisma.TemplateGetPayload<{ select: typeof select }>
     >();
     for (const [index, template] of templates.entries()) {
       const row = await tx.template.create({
@@ -106,30 +118,38 @@ export async function resetDemoDatabase(
               label: text(field.label),
               placeHolder: field.placeHolder ? text(field.placeHolder) : null,
               fieldType: field.type ?? "TEXT",
-              order: order + 1,
-            })),
-          },
-          TemplateTask: {
-            create: template.tasks.map((task, order) => ({
-              task: text(task.task),
-              description: text(task.description),
+              options: field.options ? field.options.map(text) : Prisma.DbNull,
               order: order + 1,
             })),
           },
         },
         select: {
           id: true,
-          needsSignature: true,
           TemplateField: { select: { id: true }, orderBy: { order: "asc" } },
-          TemplateTask: { select: { id: true }, orderBy: { order: "asc" } },
         },
       });
-      created.set(template.key, {
-        id: row.id,
-        needsSignature: row.needsSignature,
-        fields: row.TemplateField.map((field) => field.id),
-        tasks: row.TemplateTask.map((task) => task.id),
+      // steps second: their conditions need the ids of the fields
+      const fieldIds = row.TemplateField.map((field) => field.id);
+      const full = await tx.template.update({
+        where: { id: row.id },
+        data: {
+          TemplateTask: {
+            create: template.tasks.map((task, order) => ({
+              task: text(task.task),
+              description: text(task.description),
+              order: order + 1,
+              conditionFieldId: task.condition
+                ? fieldIds[task.condition.field]
+                : null,
+              conditionValues: task.condition
+                ? task.condition.values.map(text)
+                : Prisma.DbNull,
+            })),
+          },
+        },
+        select,
       });
+      created.set(template.key, full);
     }
     return created;
   };
@@ -148,32 +168,68 @@ export async function resetDemoDatabase(
       }
       const completed = process.closedDaysAgo !== undefined;
 
-      await tx.instanceTemplate.create({
+      const createdBy = userIds[process.createdBy];
+      const startedAt = ago(process.startedDaysAgo, 1 + (index % 5));
+      const instance = await tx.instanceTemplate.create({
         data: {
           teamId,
           templateId: template.id,
-          createdById: userIds[process.createdBy],
-          createdAt: ago(process.startedDaysAgo, 1 + (index % 5)),
+          createdById: createdBy,
+          createdAt: startedAt,
           status: completed ? "COMPLETED" : "OPEN",
           closedAt: completed ? ago(process.closedDaysAgo ?? 0) : null,
-          InstanceField: {
-            create: template.fields.map((fieldId, order) => ({
-              fieldId,
-              value: text(process.values[order] ?? ""),
-            })),
-          },
-          InstanceTask: {
-            create: template.tasks.map((taskId, order) => ({
-              taskId,
-              status: order < process.done ? "COMPLETED" : "OPEN",
-            })),
-          },
+          assigneeId: process.assignee ? userIds[process.assignee] : null,
+          dueDate:
+            process.dueInDays === undefined ? null : dueDate(process.dueInDays),
           ...(template.needsSignature && {
             Signature: {
               create: { signature: completed ? signature : null },
             },
           }),
         },
+        select: { id: true },
+      });
+      // copies of the template's fields and steps, as `createProcessFromTemplate`
+      const fieldIds = new Map<number, number>();
+      for (const [order, field] of template.TemplateField.entries()) {
+        const row = await tx.instanceField.create({
+          data: {
+            instanceId: instance.id,
+            fieldId: field.id,
+            label: field.label,
+            placeHolder: field.placeHolder,
+            fieldType: field.fieldType,
+            options: field.options ?? Prisma.DbNull,
+            order: field.order,
+            value: value(process.values[order] ?? ""),
+          },
+          select: { id: true },
+        });
+        fieldIds.set(field.id, row.id);
+      }
+      await tx.instanceTask.createMany({
+        data: template.TemplateTask.map((task, order) => {
+          const done = order < process.done;
+          const conditionFieldId =
+            task.conditionFieldId === null
+              ? null
+              : (fieldIds.get(task.conditionFieldId) ?? null);
+          return {
+            instanceId: instance.id,
+            taskId: task.id,
+            title: task.task,
+            description: task.description,
+            order: task.order,
+            conditionFieldId,
+            conditionValues:
+              conditionFieldId === null
+                ? Prisma.DbNull
+                : (task.conditionValues ?? Prisma.DbNull),
+            status: done ? ("COMPLETED" as const) : ("OPEN" as const),
+            completedAt: done ? startedAt : null,
+            completedById: done ? createdBy : null,
+          };
+        }),
       });
     }
   };

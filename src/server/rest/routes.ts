@@ -5,7 +5,7 @@
  * described in `openapi.ts` (checked by `routes.test.ts`).
  */
 import { z } from "zod";
-import { InstanceStatus } from "@prisma/client";
+import { InstanceStatus, StepStatus } from "@prisma/client";
 import type { createCaller } from "~/server/api/root";
 import type { ApiKeyPrincipal } from "~/server/api-keys";
 import {
@@ -27,6 +27,8 @@ import {
   scheduleInterval,
   scheduleMonth,
   scheduleWeekday,
+  scheduleDueAfterDays,
+  stepNote,
 } from "~/lib/validators";
 import { localToday } from "~/lib/process-schedule";
 import { apiError, validationError } from "./errors";
@@ -205,9 +207,35 @@ const listProcessesQuery = z
   })
   .strict();
 
-const createProcessBody = z.object({ templateId: id }).strict();
+const createProcessBody = z
+  .object({
+    templateId: id,
+    assigneeId: id.nullish(),
+    dueDate: isoDate.nullish(),
+  })
+  .strict();
 
-const processTaskBody = z.object({ completed: z.boolean() }).strict();
+const updateProcessBody = z
+  .object({
+    status: z.nativeEnum(InstanceStatus).optional(),
+    assigneeId: id.nullable().optional(),
+    dueDate: isoDate.nullable().optional(),
+  })
+  .strict()
+  .refine(atLeastOneField, NO_FIELDS);
+
+const processTaskBody = z
+  .object({
+    completed: z.boolean().optional(),
+    status: z.nativeEnum(StepStatus).optional(),
+    note: stepNote.nullable().optional(),
+  })
+  .strict()
+  .refine(atLeastOneField, NO_FIELDS)
+  .refine(
+    (body) => body.completed === undefined || body.status === undefined,
+    "Give either `completed` or `status`.",
+  );
 
 const processFieldBody = z.object({ value: fieldValue }).strict();
 
@@ -229,6 +257,8 @@ const createScheduleBody = z
     month: scheduleRuleFields.month.optional(),
     startDate: isoDate.optional(),
     active: z.boolean().default(true),
+    assigneeId: id.nullish(),
+    dueAfterDays: scheduleDueAfterDays.nullish(),
   })
   .strict()
   .superRefine(checkScheduleRule);
@@ -242,6 +272,8 @@ const updateScheduleBody = z
     month: scheduleRuleFields.month.optional(),
     startDate: scheduleRuleFields.startDate.optional(),
     active: z.boolean().optional(),
+    assigneeId: id.nullable().optional(),
+    dueAfterDays: scheduleDueAfterDays.nullable().optional(),
   })
   .strict()
   .refine(atLeastOneField, NO_FIELDS);
@@ -619,11 +651,18 @@ export const routes: Route[] = [
     method: "PATCH",
     path: "/schedules/{scheduleId}",
     handler: async (ctx) => {
-      const { active, ...changes } = parseBody(updateScheduleBody, ctx.body);
+      const { active, assigneeId, dueAfterDays, ...changes } = parseBody(
+        updateScheduleBody,
+        ctx.body,
+      );
       const id = ctx.params.scheduleId!;
       const current = await ctx.caller.processSchedule.find({ id });
 
-      if (Object.values(changes).some((value) => value !== undefined)) {
+      if (
+        assigneeId !== undefined ||
+        dueAfterDays !== undefined ||
+        Object.values(changes).some((value) => value !== undefined)
+      ) {
         // the rule as a whole has to be valid after the change, e.g. a
         // switch to WEEKLY needs a weekday
         const rule = parseBody(
@@ -638,7 +677,12 @@ export const routes: Route[] = [
             ...changes,
           },
         );
-        await ctx.caller.processSchedule.update({ ...rule, id });
+        await ctx.caller.processSchedule.update({
+          ...rule,
+          id,
+          assigneeId,
+          dueAfterDays,
+        });
       }
       if (active !== undefined) {
         await ctx.caller.processSchedule.setActive({ id, active });
@@ -694,6 +738,8 @@ export const routes: Route[] = [
         await ctx.caller.instance.create({
           teamId: ctx.params.teamId!,
           templateId: body.templateId,
+          assigneeId: body.assigneeId,
+          dueDate: body.dueDate,
         }),
       );
       return created(
@@ -715,11 +761,29 @@ export const routes: Route[] = [
     method: "PATCH",
     path: "/processes/{processId}",
     handler: async (ctx) => {
-      const body = parseBody(stateBody, ctx.body);
-      await ctx.caller.instance.updateInstanceState({
-        id: ctx.params.processId!,
-        value: body.status,
-      });
+      const body = parseBody(updateProcessBody, ctx.body);
+      const processId = ctx.params.processId!;
+      if (body.assigneeId !== undefined || body.dueDate !== undefined) {
+        // assignee and due date can only change while the process is open:
+        // reopen first, change them, then complete again if asked to
+        if (body.status === "OPEN") {
+          await ctx.caller.instance.updateInstanceState({
+            id: processId,
+            value: "OPEN",
+          });
+        }
+        await ctx.caller.instance.updateDetails({
+          id: processId,
+          assigneeId: body.assigneeId,
+          dueDate: body.dueDate,
+        });
+      }
+      if (body.status !== undefined) {
+        await ctx.caller.instance.updateInstanceState({
+          id: processId,
+          value: body.status,
+        });
+      }
       return ok(
         serializeProcessDetail(await loadProcess(ctx, ctx.params.processId!)),
       );
@@ -730,11 +794,26 @@ export const routes: Route[] = [
     path: "/processes/{processId}/tasks/{taskId}",
     handler: async (ctx) => {
       const body = parseBody(processTaskBody, ctx.body);
-      await loadProcessPart(ctx, "tasks", ctx.params.taskId!);
-      await ctx.caller.instance.updateState({
-        id: ctx.params.taskId!,
-        value: body.completed,
-      });
+      const taskId = ctx.params.taskId!;
+      await loadProcessPart(ctx, "tasks", taskId);
+      if (body.note !== undefined) {
+        await ctx.caller.instance.updateStepNote({
+          id: taskId,
+          note: body.note ?? "",
+        });
+      }
+      if (body.completed !== undefined) {
+        await ctx.caller.instance.updateState({
+          id: taskId,
+          value: body.completed,
+        });
+      }
+      if (body.status !== undefined) {
+        await ctx.caller.instance.updateStepStatus({
+          id: taskId,
+          status: body.status,
+        });
+      }
       return ok(await loadProcessPart(ctx, "tasks", ctx.params.taskId!));
     },
   },
