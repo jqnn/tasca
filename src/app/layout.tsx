@@ -81,6 +81,14 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} className={archivo.variable} suppressHydrationWarning>
+      <head>
+        {/*
+          The app ships its own dark mode. Tell the Dark Reader extension to
+          stay out: it rewrites inline SVG attributes (data-darkreader-inline-*)
+          before React hydrates, which causes hydration mismatches.
+        */}
+        <meta name="darkreader-lock" />
+      </head>
       <body className="font-sans">
         <ThemeProvider
           attribute={"class"}
