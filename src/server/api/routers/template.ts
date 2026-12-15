@@ -7,12 +7,20 @@ import {
   publicUserSelect,
 } from "~/server/api/trpc";
 import {
+  copyTemplateInput,
   createTemplateInput,
   findTemplatesInput,
   idInput,
+  importTemplateInput,
   updateTemplateInput,
 } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
+import {
+  createTemplateFromDefinition,
+  templateDefinitionOf,
+  templateExportOf,
+  templateTransferInclude,
+} from "~/server/template-transfer";
 
 export const templateRouter = createTRPCRouter({
   findAll: protectedProcedure
@@ -87,6 +95,76 @@ export const templateRouter = createTRPCRouter({
       });
       await audit(ctx.db, {
         action: "TEMPLATE_UPDATED",
+        actor: actorOf(ctx),
+        target: { id: template.id, name: template.name },
+        team: { id: template.teamId },
+      });
+      return template;
+    }),
+
+  /** The template as the content of a JSON file (see `templateExport`). */
+  export: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
+    const template = await ctx.db.template.findUnique({
+      where: { id: input.id },
+      include: templateTransferInclude,
+    });
+    if (!template) throw new TRPCError({ code: "NOT_FOUND" });
+    return templateExportOf(template);
+  }),
+
+  /**
+   * Copies a template with its fields and steps, within its team or into
+   * another team the caller administers. Processes and schedules stay.
+   */
+  copy: protectedProcedure
+    .input(copyTemplateInput)
+    .mutation(async ({ ctx, input }) => {
+      const sourceTeamId = await assertResourceRole(
+        ctx,
+        "template",
+        input.id,
+        "ADMINISTRATOR",
+      );
+      if (input.teamId !== sourceTeamId) {
+        await assertTeamRole(ctx, input.teamId, "ADMINISTRATOR");
+      }
+      const template = await ctx.db.$transaction(async (tx) => {
+        const source = await tx.template.findUnique({
+          where: { id: input.id },
+          include: templateTransferInclude,
+        });
+        if (!source) throw new TRPCError({ code: "NOT_FOUND" });
+        return createTemplateFromDefinition(tx, {
+          teamId: input.teamId,
+          createdById: ctx.user.id,
+          definition: { ...templateDefinitionOf(source), name: input.name },
+        });
+      });
+      await audit(ctx.db, {
+        action: "TEMPLATE_COPIED",
+        actor: actorOf(ctx),
+        target: { id: template.id, name: template.name },
+        team: { id: template.teamId },
+        details: { sourceTemplateId: input.id, sourceTeamId },
+      });
+      return template;
+    }),
+
+  /** Creates a template from an exported file. */
+  import: protectedProcedure
+    .input(importTemplateInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId, "ADMINISTRATOR");
+      const template = await ctx.db.$transaction((tx) =>
+        createTemplateFromDefinition(tx, {
+          teamId: input.teamId,
+          createdById: ctx.user.id,
+          definition: input.data.template,
+        }),
+      );
+      await audit(ctx.db, {
+        action: "TEMPLATE_IMPORTED",
         actor: actorOf(ctx),
         target: { id: template.id, name: template.name },
         team: { id: template.teamId },

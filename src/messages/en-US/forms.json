@@ -159,5 +159,28 @@
     "description": "Email address of {user}. Leave it empty to remove it.",
     "email": "Email",
     "submit": "Save"
+  },
+  "copyTemplate": {
+    "title": "Copy template",
+    "description": "Copies \"{name}\" with its fields and steps. Processes and recurring processes are not copied.",
+    "submit": "Copy",
+    "defaultName": "{name} (copy)",
+    "team": "Team",
+    "teamHint": "Teams in which you maintain templates.",
+    "personal": "Your personal space",
+    "done": "Template copied",
+    "doneInTeam": "The copy is in the team {team}."
+  },
+  "importTemplate": {
+    "title": "Import template",
+    "description": "Creates a template from a file exported from tasca.",
+    "submit": "Import",
+    "file": "File",
+    "fileHint": "A .template.json file.",
+    "pickFile": "Choose a valid template file first.",
+    "tooLarge": "The file is too large for a template.",
+    "noJson": "The file is not a JSON file.",
+    "invalid": "The file is not a template exported from tasca, or it is damaged.",
+    "summary": "{fields, plural, one {# field} other {# fields}} and {steps, plural, one {# step} other {# steps}}."
   }
 }

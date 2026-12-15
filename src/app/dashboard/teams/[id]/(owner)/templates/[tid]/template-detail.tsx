@@ -7,8 +7,15 @@ import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Button } from "~/components/ui/button";
 import { PageHeader } from "~/components/ui/site-header";
-import { IconEdit, IconTrash } from "@tabler/icons-react";
+import {
+  IconCopy,
+  IconDownload,
+  IconEdit,
+  IconTrash,
+} from "@tabler/icons-react";
 import CreateTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/create-template";
+import CopyTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/copy-template";
+import { useExportTemplate } from "~/app/dashboard/teams/[id]/(owner)/templates/use-export-template";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
@@ -31,6 +38,8 @@ export default function TemplateDetail({
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
   const [tab, setTab] = React.useState<string>("fields");
   const [editOpen, setEditOpen] = React.useState(false);
+  const [copyOpen, setCopyOpen] = React.useState(false);
+  const exportTemplate = useExportTemplate();
   const utils = api.useUtils();
 
   const router = useRouter();
@@ -58,6 +67,14 @@ export default function TemplateDetail({
             <Button variant="outline" onClick={() => setEditOpen(true)}>
               <IconEdit aria-hidden="true" />
               {t("team.templates.edit")}
+            </Button>
+            <Button variant="outline" onClick={() => setCopyOpen(true)}>
+              <IconCopy aria-hidden="true" />
+              {t("team.templates.copy")}
+            </Button>
+            <Button variant="outline" onClick={() => exportTemplate(template)}>
+              <IconDownload aria-hidden="true" />
+              {t("team.templates.export")}
             </Button>
             <Button
               variant="outline"
@@ -111,6 +128,22 @@ export default function TemplateDetail({
           setOpen={setEditOpen}
           onCreate={() => {
             void utils.template.find.invalidate({ id: template.id });
+          }}
+        />
+      )}
+
+      {copyOpen && (
+        <CopyTemplateDialog
+          template={template}
+          open={copyOpen}
+          setOpen={setCopyOpen}
+          onCopied={(copy) => {
+            void utils.template.findAll.invalidate({ teamId: copy.teamId });
+            if (copy.teamId === template.teamId) {
+              router.push(
+                `/dashboard/teams/${copy.teamId}/templates/${copy.id}`,
+              );
+            }
           }}
         />
       )}

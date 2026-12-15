@@ -33,6 +33,8 @@ interface DataTableProps<TData> {
   description?: string;
   /** Text shown when there are no rows. */
   emptyText?: string;
+  /** More header buttons, shown before the add button. */
+  headerActions?: ReactNode;
   children?: ReactNode | null;
   className?: string | undefined;
 }
@@ -45,6 +47,7 @@ export function DataTable<TData>({
   title,
   description,
   emptyText,
+  headerActions,
   children,
   className,
 }: DataTableProps<TData>) {
@@ -55,12 +58,18 @@ export function DataTable<TData>({
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const addButton = onButtonClick ? (
-    <Button onClick={onButtonClick}>
-      <IconPlus aria-hidden="true" />
-      {buttonText ?? t("common.add")}
-    </Button>
-  ) : null;
+  const addButton =
+    onButtonClick || headerActions ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {headerActions}
+        {onButtonClick && (
+          <Button onClick={onButtonClick}>
+            <IconPlus aria-hidden="true" />
+            {buttonText ?? t("common.add")}
+          </Button>
+        )}
+      </div>
+    ) : null;
 
   return (
     <div className={cn("w-full", className)}>

@@ -70,3 +70,5 @@ export const FIELD_OPTION_MAX = 100;
 export const STEP_NOTE_MAX = 2_000;
 /** Due date of scheduled processes, in days after their start. */
 export const DUE_AFTER_DAYS_MAX = 365;
+/** Fields, and steps, of an imported template. */
+export const TEMPLATE_ITEMS_MAX = 200;

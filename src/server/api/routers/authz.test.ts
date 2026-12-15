@@ -616,6 +616,35 @@ describe("templates (team ADMINISTRATOR+)", () => {
     });
   });
 
+  it("only exports, copies and imports with administrator rights", async () => {
+    await expectCode(
+      callerFor(MEMBER_A).template.export({ id: 11 }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(MEMBER_A).template.import({
+        teamId: TEAM_A,
+        data: {
+          format: "tasca.template",
+          version: 1,
+          template: { name: "t" },
+        },
+      }),
+      "FORBIDDEN",
+    );
+    // the template's team administrator, but no member of the target team
+    await expectCode(
+      callerFor(OWNER_A).template.copy({ id: 11, teamId: TEAM_B, name: "t" }),
+      "FORBIDDEN",
+    );
+    // the target team's owner, but no member of the template's team
+    await expectCode(
+      callerFor(OUTSIDER).template.copy({ id: 11, teamId: TEAM_B, name: "t" }),
+      "FORBIDDEN",
+    );
+    expect(db.template.create).not.toHaveBeenCalled();
+  });
+
   it("rejects reordering fields of another template", async () => {
     db.templateField.count.mockResolvedValueOnce(1);
     await expectCode(

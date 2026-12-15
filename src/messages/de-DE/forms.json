@@ -159,5 +159,28 @@
     "description": "E-Mail-Adresse von {user}. Leer lassen, um sie zu entfernen.",
     "email": "E-Mail",
     "submit": "Speichern"
+  },
+  "copyTemplate": {
+    "title": "Vorlage kopieren",
+    "description": "Kopiert „{name}“ mit seinen Feldern und Schritten. Prozesse und wiederkehrende Prozesse werden nicht kopiert.",
+    "submit": "Kopieren",
+    "defaultName": "{name} (Kopie)",
+    "team": "Team",
+    "teamHint": "Teams, in denen du Vorlagen pflegst.",
+    "personal": "Dein persönlicher Bereich",
+    "done": "Vorlage kopiert",
+    "doneInTeam": "Die Kopie liegt im Team {team}."
+  },
+  "importTemplate": {
+    "title": "Vorlage importieren",
+    "description": "Legt eine Vorlage aus einer Datei an, die aus tasca exportiert wurde.",
+    "submit": "Importieren",
+    "file": "Datei",
+    "fileHint": "Eine .template.json-Datei.",
+    "pickFile": "Wähle zuerst eine gültige Vorlagendatei.",
+    "tooLarge": "Die Datei ist zu groß für eine Vorlage.",
+    "noJson": "Die Datei ist keine JSON-Datei.",
+    "invalid": "Die Datei ist keine aus tasca exportierte Vorlage oder sie ist beschädigt.",
+    "summary": "{fields, plural, one {# Feld} other {# Felder}} und {steps, plural, one {# Schritt} other {# Schritte}}."
   }
 }

@@ -261,7 +261,11 @@
     "edit": "Edit template",
     "condition": "Condition",
     "always": "Always",
-    "choices": "Choices"
+    "choices": "Choices",
+    "actions": "Actions for {name}",
+    "copy": "Copy",
+    "export": "Export",
+    "import": "Import"
   },
   "members": {
     "description": "Decide who is in the team and who may maintain templates."

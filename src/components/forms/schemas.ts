@@ -144,6 +144,17 @@ export const createTemplateFormSchema = z.object({
   signature: z.enum(["true", "false"]).transform((value) => value === "true"),
 });
 
+/** Copies a template into its own or another team. */
+export const copyTemplateFormSchema = z.object({
+  name: nameSchema,
+  teamId: requiredSelect.transform(Number),
+});
+
+/** Imports a template file; the file itself is checked by the dialog. */
+export const importTemplateFormSchema = z.object({
+  name: nameSchema,
+});
+
 /**
  * Create and edit form of a recurring process. Selects hold strings; the
  * fields a frequency does not use are ignored and sent as `null`.

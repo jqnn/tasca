@@ -261,7 +261,11 @@
     "edit": "Vorlage bearbeiten",
     "condition": "Bedingung",
     "always": "Immer",
-    "choices": "Auswahl"
+    "choices": "Auswahl",
+    "actions": "Aktionen für {name}",
+    "copy": "Kopieren",
+    "export": "Exportieren",
+    "import": "Importieren"
   },
   "members": {
     "description": "Lege fest, wer im Team ist und wer Vorlagen pflegen darf."

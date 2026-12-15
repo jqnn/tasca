@@ -132,7 +132,9 @@
       "AUDIT_LOG_PRUNED": "Alte Audit-Log-Einträge wurden gelöscht",
       "SETUP_COMPLETED": "<b>{actor}</b> hat tasca eingerichtet",
       "TEMPLATE_UPDATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> geändert",
-      "PROCESS_UPDATED_TO_TEMPLATE": "<b>{actor}</b> hat einen Prozess <b>{target}</b> auf die aktuelle Vorlage aktualisiert"
+      "PROCESS_UPDATED_TO_TEMPLATE": "<b>{actor}</b> hat einen Prozess <b>{target}</b> auf die aktuelle Vorlage aktualisiert",
+      "TEMPLATE_COPIED": "Vorlage kopiert",
+      "TEMPLATE_IMPORTED": "Vorlage importiert"
     }
   },
   "settings": {

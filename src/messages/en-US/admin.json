@@ -132,7 +132,9 @@
       "AUDIT_LOG_PRUNED": "Old audit log entries were deleted",
       "SETUP_COMPLETED": "<b>{actor}</b> set up tasca",
       "TEMPLATE_UPDATED": "<b>{actor}</b> changed the template <b>{target}</b>",
-      "PROCESS_UPDATED_TO_TEMPLATE": "<b>{actor}</b> updated a <b>{target}</b> process to the current template"
+      "PROCESS_UPDATED_TO_TEMPLATE": "<b>{actor}</b> updated a <b>{target}</b> process to the current template",
+      "TEMPLATE_COPIED": "Template copied",
+      "TEMPLATE_IMPORTED": "Template imported"
     }
   },
   "settings": {
