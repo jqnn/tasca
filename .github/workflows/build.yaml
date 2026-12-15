@@ -10,7 +10,7 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
-      - docker-entrypoint.sh
+      - prisma/migrations/**
       - package.json
       - bun.lock
       - next.config.js

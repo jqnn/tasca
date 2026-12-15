@@ -10,6 +10,7 @@ import {
 } from "~/server/settings";
 import { runDirectorySync } from "~/server/directory-sync";
 import { runProcessSchedules } from "~/server/process-schedules";
+import { isSetupComplete } from "~/server/setup";
 
 type Db = typeof appDb;
 
@@ -95,6 +96,11 @@ export async function runMaintenance(db: Db, now = Date.now()) {
   }
 }
 
+/** Skips the jobs until the setup page has created the schema and a user. */
+async function runWhenSetUp(db: Db) {
+  if (await isSetupComplete()) await runMaintenance(db);
+}
+
 /**
  * Checks periodically whether the directory sync or the audit log cleanup is
  * due (see the admin settings), starts due recurring processes and removes
@@ -107,7 +113,7 @@ export function startMaintenanceScheduler(db: Db) {
 
   const schedule = (delay: number) => {
     globalForMaintenance.tascaMaintenanceTimer = setTimeout(() => {
-      void runMaintenance(db).finally(() => schedule(TICK_MS));
+      void runWhenSetUp(db).finally(() => schedule(TICK_MS));
     }, delay);
     // never keep the process alive just for maintenance
     globalForMaintenance.tascaMaintenanceTimer.unref?.();

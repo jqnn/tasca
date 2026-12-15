@@ -129,7 +129,8 @@
       "PROJECT_REOPENED": "<b>{actor}</b> reopened the project <b>{target}</b>",
       "SETTINGS_UPDATED": "<b>{actor}</b> changed the instance settings",
       "DIRECTORY_SYNCED": "Directory sync completed",
-      "AUDIT_LOG_PRUNED": "Old audit log entries were deleted"
+      "AUDIT_LOG_PRUNED": "Old audit log entries were deleted",
+      "SETUP_COMPLETED": "<b>{actor}</b> set up tasca"
     }
   },
   "settings": {

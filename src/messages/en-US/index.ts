@@ -10,6 +10,7 @@ import demoLocale from "./demo.json";
 import adminLocale from "./admin.json";
 import homeLocale from "./home.json";
 import apiLocale from "./api.json";
+import setupLocale from "./setup.json";
 
 const messages = {
   common: commonLocale,
@@ -24,6 +25,7 @@ const messages = {
   admin: adminLocale,
   home: homeLocale,
   api: apiLocale,
+  setup: setupLocale,
 };
 
 export default messages;

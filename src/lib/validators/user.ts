@@ -50,3 +50,12 @@ export const searchUsersInput = z.object({
   take: z.number().int().min(1).max(SEARCH_TAKE_MAX).default(10),
 });
 export type SearchUsersInput = z.input<typeof searchUsersInput>;
+
+/** First administrator, created on the setup page. Always a local account. */
+export const setupAdminInput = z.object({
+  userName,
+  displayName,
+  password,
+  email,
+});
+export type SetupAdminInput = z.infer<typeof setupAdminInput>;

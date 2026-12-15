@@ -1,0 +1,57 @@
+{
+  "metaTitle": "Einrichtung",
+  "eyebrow": "Ersteinrichtung",
+  "title": "Willkommen bei tasca",
+  "description": "Lege das erste Administratorkonto an. Damit meldest du dich an und richtest Benutzer, Teams und Einstellungen ein.",
+  "descriptionDemo": "Diese Instanz läuft im Demo-Modus. Die Beispieldaten werden beim Start geladen; das hat noch nicht geklappt.",
+  "retry": "Erneut versuchen",
+  "output": "Ausgabe anzeigen",
+  "unreachable": {
+    "title": "Datenbank nicht erreichbar",
+    "generic": "tasca kann keine Verbindung zur Datenbank herstellen.",
+    "hint": "Prüfe DATABASE_URL und ob der Datenbankserver läuft. Details stehen im Server-Log.",
+    "code": "Fehlercode {code}",
+    "codes": {
+      "P1000": "Die Anmeldung an der Datenbank ist fehlgeschlagen. Benutzername oder Passwort in DATABASE_URL stimmen nicht.",
+      "P1001": "Der Datenbankserver antwortet nicht.",
+      "P1003": "Die Datenbank aus DATABASE_URL existiert nicht."
+    }
+  },
+  "foreign": {
+    "title": "Datenbank wird schon verwendet",
+    "problem": "Die Datenbank enthält Tabellen, aber keine davon gehört zu tasca.",
+    "hint": "tasca richtet nur leere Datenbanken ein, damit keine fremden Daten verändert werden. Gib in DATABASE_URL eine leere Datenbank an."
+  },
+  "incomplete": {
+    "title": "Datenbank einer älteren Version",
+    "problem": "Die Datenbank enthält tasca-Tabellen ohne Migrationshistorie, und einige davon fehlen.",
+    "hint": "Sie stammt vermutlich von einer sehr alten tasca-Version. Siehe „Bestehende Installation aktualisieren“ in der README. Es wurde nichts verändert. Es fehlen:"
+  },
+  "database": {
+    "title": "Datenbank nicht bereit",
+    "problem": "Die Datenbank-Migrationen wurden beim Start nicht angewendet.",
+    "hint": "Der Grund steht im Server-Log. „Erneut versuchen“ wendet sie jetzt an.",
+    "failedProblem": "Eine Migration ist fehlgeschlagen.",
+    "failedHint": "Sie muss erst von Hand repariert und als zurückgerollt markiert werden (siehe README). Danach den Server neu starten."
+  },
+  "admin": {
+    "title": "Administrator anlegen",
+    "description": "Dieses lokale Konto hat alle Rechte. Weitere Benutzer und Anmeldemethoden (AD/LDAP) legst du danach in der Verwaltung an.",
+    "emailHint": "E-Mail-Adresse des Administrators. Du kannst sie später ändern.",
+    "passwordConfirm": "Passwort wiederholen",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "submit": "Konto anlegen und anmelden"
+  },
+  "demo": {
+    "title": "Demodaten laden",
+    "description": "Die Datenbank ist bereit, aber die Demodaten wurden beim Start nicht geladen.",
+    "submit": "Demodaten laden"
+  },
+  "errors": {
+    "closed": "Die Einrichtung ist bereits abgeschlossen. Lade die Seite neu.",
+    "busy": "Die Einrichtung läuft bereits. Warte einen Moment und lade die Seite neu.",
+    "failed": "Die Migrationen konnten nicht angewendet werden.",
+    "invalid": "Die Eingaben sind ungültig.",
+    "unknown": "Etwas ist schiefgelaufen. Details stehen im Server-Log."
+  }
+}

@@ -24,7 +24,7 @@ export const betterAuthServer = betterAuth({
   /**
    * tasca's `User` table carries all of Better Auth's user columns; its `name`
    * is the user name. Better Auth reads users but never creates them: admins,
-   * the seed and LDAP/AD provisioning do. Passwords stay on `User` (local or
+   * the setup page and LDAP/AD provisioning do. Passwords stay on `User` (local or
    * directory sign-in, see `signInWithCredentials`), so there are no account
    * or verification tables, and `authMethodId` has no default. Both would
    * fail Better Auth's schema check, hence `validateSchema: false` below.
