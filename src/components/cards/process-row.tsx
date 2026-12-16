@@ -6,14 +6,20 @@ import { useTranslations } from "next-intl";
 import type { ProcessListItem } from "~/types/api";
 import { TickStrip } from "~/components/ui/tick-strip";
 import { StatusBadge } from "~/components/ui/status-badge";
+import { processProgress } from "~/lib/process-fields";
+import {
+  DueBadge,
+  PersonAvatar,
+  personName,
+} from "~/components/instance/process-people";
 
 /** The first field identifies a process best (e.g. the hostname). */
 export function processTitle(process: ProcessListItem) {
   const first = [...process.InstanceField].sort(
-    (a, b) => a.field.order - b.field.order,
+    (a, b) => a.order - b.order || a.id - b.id,
   )[0];
   const value = first?.value.trim();
-  return value ? { label: first!.field.label, value } : null;
+  return value ? { label: first!.label, value } : null;
 }
 
 export function processCreator(process: ProcessListItem) {
@@ -27,10 +33,8 @@ export function ProcessRow({ process }: { process: ProcessListItem }) {
   const t = useTranslations();
   const identity = processTitle(process);
   const creator = processCreator(process) ?? t("common.unknown");
-  const total = process.InstanceTask.length;
-  const done = process.InstanceTask.filter(
-    (task) => task.status === "COMPLETED",
-  ).length;
+  const { done, total } = processProgress(process);
+  const assignee = process.assignee ? personName(process.assignee) : null;
 
   return (
     <li>
@@ -55,13 +59,33 @@ export function ProcessRow({ process }: { process: ProcessListItem }) {
               <StatusBadge status={process.status} />
             )}
           </div>
-          <p className="text-muted-foreground truncate text-sm">
-            {identity ? process.template.name : t("team.processes.noDetails")}
+          <p className="text-muted-foreground flex min-w-0 items-center gap-3 text-sm">
+            <span className="truncate">
+              {identity ? process.template.name : t("team.processes.noDetails")}
+            </span>
+            <DueBadge
+              dueDate={process.dueDate}
+              open={process.status === "OPEN"}
+            />
           </p>
         </div>
 
-        <p className="text-muted-foreground hidden truncate text-sm sm:block">
-          {creator}
+        <p
+          className="text-muted-foreground hidden min-w-0 items-center gap-2 text-sm sm:flex"
+          title={
+            assignee
+              ? `${t("team.process.assignee")}: ${assignee}`
+              : `${t("common.creator")}: ${creator}`
+          }
+        >
+          {assignee ? (
+            <>
+              <PersonAvatar name={assignee} />
+              <span className="text-foreground truncate">{assignee}</span>
+            </>
+          ) : (
+            <span className="truncate">{creator}</span>
+          )}
         </p>
 
         <div className="flex items-center gap-3">

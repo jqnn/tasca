@@ -130,7 +130,13 @@
       "SETTINGS_UPDATED": "<b>{actor}</b> hat die Einstellungen geändert",
       "DIRECTORY_SYNCED": "Verzeichnis-Synchronisation abgeschlossen",
       "AUDIT_LOG_PRUNED": "Alte Audit-Log-Einträge wurden gelöscht",
-      "SETUP_COMPLETED": "<b>{actor}</b> hat tasca eingerichtet"
+      "SETUP_COMPLETED": "<b>{actor}</b> hat tasca eingerichtet",
+      "TEMPLATE_UPDATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> geändert",
+      "PROCESS_UPDATED_TO_TEMPLATE": "<b>{actor}</b> hat einen Prozess <b>{target}</b> auf die aktuelle Vorlage aktualisiert",
+      "TEMPLATE_COPIED": "Vorlage kopiert",
+      "TEMPLATE_IMPORTED": "Vorlage importiert",
+      "TEMPLATE_DEACTIVATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> deaktiviert",
+      "TEMPLATE_ACTIVATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> aktiviert"
     }
   },
   "settings": {
@@ -207,6 +213,19 @@
       "apiHint": "Anfragen pro Minute für jeden API-Schlüssel. Anfragen über dem Limit schlagen mit 429 Too Many Requests fehl. 0 schaltet die Begrenzung ab.",
       "perMinute": "pro Minute",
       "perInstance": "Anfragen werden auf jeder Serverinstanz im Speicher gezählt; nach einem Neustart beginnt die Zählung von vorn."
+    },
+    "notifications": {
+      "title": "Benachrichtigungen",
+      "description": "E-Mails an Benutzer und Webhooks von Teams.",
+      "email": "E-Mail-Benachrichtigungen",
+      "emailHint": "Schickt Benutzern eine E-Mail, wenn ihnen ein Prozess oder eine Aufgabe zugewiesen wird, und einmal am Tag zu ihrer fälligen und überfälligen Arbeit. Benutzer können sie für sich ausschalten.",
+      "webhooks": "Webhooks",
+      "webhooksHint": "Teamadministratoren können die Ereignisse ihres Teams an frei wählbare URLs schicken. Der Server stellt dann Anfragen an diese URLs, auch innerhalb deines Netzwerks.",
+      "smtpConfigured": "Ein SMTP-Server ist eingerichtet.",
+      "smtpMissing": "Es ist kein SMTP-Server eingerichtet, daher werden keine E-Mails verschickt. Setze SMTP_HOST und SMTP_FROM (siehe README).",
+      "test": "Test-E-Mail senden",
+      "testSent": "Test-E-Mail an {to} gesendet",
+      "testFailed": "Die Test-E-Mail konnte nicht gesendet werden"
     }
   }
 }

@@ -6,56 +6,83 @@ import { api } from "~/trpc/react";
 import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
 import { TextField } from "~/components/forms/text-field";
 import { SelectField } from "~/components/forms/select-field";
-import { createTemplateFieldFormSchema } from "~/components/forms/schemas";
+import { TextareaField } from "~/components/forms/textarea-field";
+import {
+  createTemplateFieldFormSchema,
+  type TemplateFieldFormInput,
+} from "~/components/forms/schemas";
+import { stringList } from "~/lib/process-fields";
+import { LABEL_MAX, PLACEHOLDER_MAX } from "~/lib/validators/limits";
 
+/**
+ * Creates a template field, or edits `field` when given. Choice lists get
+ * their choices one per line.
+ */
 export default function CreateTemplateFieldDialog({
   templateId,
   order,
+  field,
   open,
   setOpen,
   onCreate,
 }: {
   templateId: number;
   order: number;
+  field?: TemplateField | null;
   open: boolean;
   setOpen: (open: boolean) => void;
-  onCreate?: (template: TemplateField) => void | null;
+  onCreate?: (field: TemplateField) => void | null;
 }) {
   const t = useTranslations();
   const createMutation = api.templateField.create.useMutation();
+  const updateMutation = api.templateField.update.useMutation();
+  const editing = !!field;
+
+  const defaultValues: TemplateFieldFormInput = field
+    ? {
+        label: field.label,
+        placeHolder: field.placeHolder ?? "",
+        fieldType: field.fieldType,
+        options: stringList(field.options).join("\n"),
+      }
+    : { label: "", placeHolder: "", fieldType: FieldType.TEXT, options: "" };
 
   return (
     <FormDialog
       open={open}
       setOpen={setOpen}
-      title={t("forms.templateField.title")}
-      description={t("forms.templateField.description")}
-      submitLabel={t("common.add")}
+      title={
+        editing
+          ? t("forms.templateField.editTitle")
+          : t("forms.templateField.title")
+      }
+      description={
+        editing
+          ? t("forms.templateField.editDescription")
+          : t("forms.templateField.description")
+      }
+      submitLabel={editing ? t("common.save") : t("common.add")}
       schema={createTemplateFieldFormSchema}
-      defaultValues={{ label: "", placeHolder: "", fieldType: FieldType.TEXT }}
+      defaultValues={defaultValues}
       onSubmit={async (values) => {
-        const field = await createMutation.mutateAsync({
-          ...values,
-          templateId: templateId,
-          order: order,
-        });
-        completeCreate(field, setOpen, onCreate);
+        const saved = field
+          ? await updateMutation.mutateAsync({ ...values, id: field.id })
+          : await createMutation.mutateAsync({
+              ...values,
+              templateId,
+              order,
+            });
+        completeCreate(saved, setOpen, onCreate);
       }}
     >
-      {({ control }) => (
+      {({ control, watch }) => (
         <>
           <TextField
             control={control}
             name="label"
             label={t("team.field.label")}
             required
-            maxLength={200}
-          />
-          <TextField
-            control={control}
-            name="placeHolder"
-            label={t("team.field.placeHolder")}
-            maxLength={200}
+            maxLength={LABEL_MAX}
           />
           <SelectField
             control={control}
@@ -68,6 +95,25 @@ export default function CreateTemplateFieldDialog({
               label: beautifyFieldType(t, type),
             }))}
           />
+          {watch("fieldType") === FieldType.SELECT && (
+            <TextareaField
+              control={control}
+              name="options"
+              label={t("forms.templateField.options")}
+              description={t("forms.templateField.optionsHint")}
+              placeholder={t("forms.templateField.optionsPlaceholder")}
+              required
+              className="min-h-24"
+            />
+          )}
+          {watch("fieldType") !== FieldType.DATE && (
+            <TextField
+              control={control}
+              name="placeHolder"
+              label={t("team.field.placeHolder")}
+              maxLength={PLACEHOLDER_MAX}
+            />
+          )}
         </>
       )}
     </FormDialog>

@@ -14,6 +14,7 @@ type SettingsDb = Pick<typeof appDb, "setting">;
 const STATE_KEYS = {
   directorySync: "state.directorySync",
   auditPrune: "state.auditPrune",
+  dueDigest: "state.dueDigest",
 } as const;
 
 /**
@@ -97,4 +98,13 @@ export function setLastAuditPrune(
   state: AuditPruneState,
 ) {
   return writeState(database, STATE_KEYS.auditPrune, state);
+}
+
+/** Day (`YYYY-MM-DD`) the due digest e-mails were last sent. */
+export function getLastDueDigest(database: SettingsDb) {
+  return readState<string>(database, STATE_KEYS.dueDigest);
+}
+
+export function setLastDueDigest(database: SettingsDb, day: string) {
+  return writeState(database, STATE_KEYS.dueDigest, day);
 }

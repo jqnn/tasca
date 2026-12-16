@@ -18,7 +18,8 @@
     "invalidFormat": "The format is invalid.",
     "invalidOption": "Please select a valid option.",
     "invalid": "The value is invalid.",
-    "invalidEmail": "Enter a valid email address."
+    "invalidEmail": "Enter a valid email address.",
+    "pickAtLeastOne": "Choose at least one."
   },
   "team": {
     "title": "Create team",
@@ -64,7 +65,10 @@
   },
   "project": {
     "title": "Create project",
-    "description": "Create a new project."
+    "description": "Create a new project.",
+    "template": "Tasks from template",
+    "templateHint": "The steps of a process template become the project's first tasks.",
+    "noTemplate": "No template"
   },
   "projectTask": {
     "title": "Create task",
@@ -78,24 +82,43 @@
     "title": "Create process",
     "description": "Create a process from a template.",
     "template": "Template",
-    "templatePlaceholder": "Select a template"
+    "templatePlaceholder": "Select a template",
+    "assignee": "Assignee",
+    "dueDate": "Due date"
   },
   "template": {
     "title": "Create template",
     "description": "Create a new template.",
     "signature": "Signature",
-    "signaturePlaceholder": "Is a signature required?"
+    "signaturePlaceholder": "Is a signature required?",
+    "editTitle": "Edit template",
+    "editDescription": "Changes to the signature apply to new processes, and to running ones once they are updated to the current template."
   },
   "templateField": {
     "title": "Add field",
     "description": "Add a new field.",
     "fieldType": "Type",
-    "fieldTypePlaceholder": "Select a field type"
+    "fieldTypePlaceholder": "Select a field type",
+    "editTitle": "Edit field",
+    "editDescription": "Running processes keep the old field until they are updated to the current template.",
+    "options": "Choices",
+    "optionsHint": "One choice per line.",
+    "optionsPlaceholder": "Desktop\nLaptop",
+    "duplicateOptions": "Every choice may appear only once."
   },
   "templateTask": {
     "title": "Add task",
     "description": "Add a new task.",
-    "task": "Task"
+    "task": "Task",
+    "editTitle": "Edit step",
+    "editDescription": "Running processes keep the old step until they are updated to the current template.",
+    "condition": "Applies",
+    "conditionAlways": "Always",
+    "conditionField": "Only if “{field}” is …",
+    "conditionValues": "Values",
+    "conditionHint": "The step is hidden in a process until the field holds one of the ticked values.",
+    "noChoiceFields": "Add a choice-list field to make this step depend on it.",
+    "pickValue": "Tick at least one value."
   },
   "schedule": {
     "createTitle": "Add schedule",
@@ -121,7 +144,10 @@
     "month": "Month",
     "startDate": "Starting",
     "startDateHint": "First possible day. Intervals count from here.",
-    "preview": "Next processes"
+    "preview": "Next processes",
+    "assignee": "Assignee",
+    "dueAfterDays": "Due after (days)",
+    "dueAfterDaysHint": "Optional. 0 = due on the day it starts."
   },
   "invite": {
     "title": "Invitation",
@@ -136,5 +162,36 @@
     "description": "Email address of {user}. Leave it empty to remove it.",
     "email": "Email",
     "submit": "Save"
+  },
+  "copyTemplate": {
+    "title": "Copy template",
+    "description": "Copies \"{name}\" with its fields and steps. Processes and recurring processes are not copied.",
+    "submit": "Copy",
+    "defaultName": "{name} (copy)",
+    "team": "Team",
+    "teamHint": "Teams in which you maintain templates.",
+    "personal": "Your personal space",
+    "done": "Template copied",
+    "doneInTeam": "The copy is in the team {team}."
+  },
+  "importTemplate": {
+    "title": "Import template",
+    "description": "Creates a template from a file exported from tasca.",
+    "submit": "Import",
+    "file": "File",
+    "fileHint": "A .template.json file.",
+    "pickFile": "Choose a valid template file first.",
+    "tooLarge": "The file is too large for a template.",
+    "noJson": "The file is not a JSON file.",
+    "invalid": "The file is not a template exported from tasca, or it is damaged.",
+    "summary": "{fields, plural, one {# field} other {# fields}} and {steps, plural, one {# step} other {# steps}}."
+  },
+  "webhook": {
+    "title": "Add webhook",
+    "editTitle": "Edit webhook",
+    "description": "tasca sends the chosen events of this team to the URL.",
+    "url": "URL",
+    "urlHint": "An http or https address that accepts POST requests.",
+    "events": "Events"
   }
 }

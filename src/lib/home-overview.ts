@@ -22,7 +22,7 @@ export type HomeTeamSummary = {
   role: TeamRole;
   openProcesses: number;
   openProjects: number;
-  myTasks: number;
+  myWork: number;
 };
 
 /**
@@ -34,7 +34,7 @@ export function summarizeTeams(
   counts: {
     openProcesses: Map<number, number>;
     openProjects: Map<number, number>;
-    myTasks: Map<number, number>;
+    myWork: Map<number, number>;
   },
 ): HomeTeamSummary[] {
   return memberships
@@ -48,11 +48,11 @@ export function summarizeTeams(
       role,
       openProcesses: counts.openProcesses.get(team.id) ?? 0,
       openProjects: counts.openProjects.get(team.id) ?? 0,
-      myTasks: counts.myTasks.get(team.id) ?? 0,
+      myWork: counts.myWork.get(team.id) ?? 0,
     }))
     .sort(
       (a, b) =>
-        Number(b.myTasks > 0) - Number(a.myTasks > 0) ||
+        Number(b.myWork > 0) - Number(a.myWork > 0) ||
         Number(b.personal) - Number(a.personal) ||
         a.name.localeCompare(b.name),
     );
@@ -66,4 +66,34 @@ export function countBy<T>(rows: T[], key: (row: T) => number) {
     counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return counts;
+}
+
+/** Rows of the caller's work (assigned processes and tasks) on the overview. */
+export const MY_WORK_LIMIT = 8;
+
+/**
+ * Merges assigned processes and tasks into one list: the soonest due date
+ * first, undated work last, then the oldest first. Keeps at most `limit`.
+ */
+export function mergeMyWork<
+  P extends { dueDate: Date | null; createdAt: Date },
+  T extends { dueDate: Date | null; createdAt: Date },
+>(processes: P[], tasks: T[], limit = MY_WORK_LIMIT) {
+  const items = [
+    ...processes.map((process) => ({ kind: "process" as const, process })),
+    ...tasks.map((task) => ({ kind: "task" as const, task })),
+  ];
+  const dates = (item: (typeof items)[number]) =>
+    item.kind === "process" ? item.process : item.task;
+  return items
+    .sort((a, b) => {
+      const left = dates(a);
+      const right = dates(b);
+      return (
+        (left.dueDate?.getTime() ?? Infinity) -
+          (right.dueDate?.getTime() ?? Infinity) ||
+        left.createdAt.getTime() - right.createdAt.getTime()
+      );
+    })
+    .slice(0, limit);
 }

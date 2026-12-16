@@ -9,11 +9,14 @@ import { TextField } from "~/components/forms/text-field";
 import { SelectField } from "~/components/forms/select-field";
 import { createTemplateFormSchema } from "~/components/forms/schemas";
 
+/** Creates a template, or edits `template` when given. */
 export default function CreateTemplateDialog({
+  template,
   open,
   setOpen,
   onCreate,
 }: {
+  template?: Template | null;
   open: boolean;
   setOpen: (open: boolean) => void;
   onCreate?: (template: Template) => void | null;
@@ -21,6 +24,7 @@ export default function CreateTemplateDialog({
   const t = useTranslations();
   const team = useTeam();
   const createMutation = api.template.create.useMutation();
+  const updateMutation = api.template.update.useMutation();
 
   if (!team) {
     return notFound();
@@ -30,17 +34,33 @@ export default function CreateTemplateDialog({
     <FormDialog
       open={open}
       setOpen={setOpen}
-      title={t("forms.template.title")}
-      description={t("forms.template.description")}
-      submitLabel={t("common.create")}
+      title={
+        template ? t("forms.template.editTitle") : t("forms.template.title")
+      }
+      description={
+        template
+          ? t("forms.template.editDescription")
+          : t("forms.template.description")
+      }
+      submitLabel={template ? t("common.save") : t("common.create")}
       schema={createTemplateFormSchema}
-      defaultValues={{ name: "", description: "" }}
+      defaultValues={
+        template
+          ? {
+              name: template.name,
+              description: template.description ?? "",
+              signature: template.needsSignature ? "true" : "false",
+            }
+          : { name: "", description: "" }
+      }
       onSubmit={async (values) => {
-        const template = await createMutation.mutateAsync({
-          ...values,
-          teamId: team.team.id,
-        });
-        completeCreate(template, setOpen, onCreate);
+        const saved = template
+          ? await updateMutation.mutateAsync({ ...values, id: template.id })
+          : await createMutation.mutateAsync({
+              ...values,
+              teamId: team.team.id,
+            });
+        completeCreate(saved, setOpen, onCreate);
       }}
     >
       {({ control }) => (

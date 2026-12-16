@@ -53,6 +53,8 @@ export const REORDER_MAX = 500;
 export const ORDER_MAX = 10_000;
 
 export const SEARCH_QUERY_MAX = 64;
+/** Shortest query of the global search. */
+export const SEARCH_QUERY_MIN = 2;
 export const SEARCH_TAKE_MAX = 20;
 
 export const API_KEY_NAME_MAX = 100;
@@ -62,3 +64,20 @@ export const API_KEY_EXPIRY_MAX_DAYS = 3650;
 
 /** Schedules (recurring processes) a template may have. */
 export const SCHEDULES_PER_TEMPLATE_MAX = 20;
+
+/** Choices of a SELECT field. */
+export const FIELD_OPTIONS_MAX = 50;
+export const FIELD_OPTION_MAX = 100;
+/** Note on a process step (`@db.Text`). */
+export const STEP_NOTE_MAX = 2_000;
+/** Due date of scheduled processes, in days after their start. */
+export const DUE_AFTER_DAYS_MAX = 365;
+/** Comment on a project task (`@db.Text`). */
+export const COMMENT_MAX = 5_000;
+/** Longest period of a time report, in days. */
+export const TIME_REPORT_MAX_DAYS = 366;
+/** Time entries a time report returns at most. */
+export const TIME_REPORT_ENTRIES_MAX = 10_000;
+
+/** Fields, and steps, of an imported template. */
+export const TEMPLATE_ITEMS_MAX = 200;

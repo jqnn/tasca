@@ -66,9 +66,12 @@ export function useScheduleText() {
 export default function TemplateSchedules({
   templateId,
   teamId,
+  active,
 }: {
   templateId: number;
   teamId: number;
+  /** Deactivated templates get no new schedules; existing ones wait. */
+  active: boolean;
 }) {
   const t = useTranslations();
   const format = useFormatter();
@@ -209,6 +212,7 @@ export default function TemplateSchedules({
     <>
       {dialog && (
         <ScheduleDialog
+          teamId={teamId}
           // a fresh form per schedule
           key={dialog.schedule?.id ?? "new"}
           templateId={templateId}
@@ -245,8 +249,13 @@ export default function TemplateSchedules({
           <p className="text-muted-foreground text-sm">
             {t("team.schedules.description")}
           </p>
+          {!active && (
+            <p className="text-muted-foreground mt-1 text-sm font-medium">
+              {t("team.schedules.templateInactive")}
+            </p>
+          )}
         </div>
-        {schedules.length > 0 && (
+        {active && schedules.length > 0 && (
           <Button onClick={() => setDialog({ schedule: null })}>
             <IconRepeat aria-hidden="true" />
             {t("team.schedules.new")}
@@ -260,9 +269,11 @@ export default function TemplateSchedules({
           title={t("team.schedules.emptyTitle")}
           description={t("team.schedules.empty")}
           action={
-            <Button onClick={() => setDialog({ schedule: null })}>
-              {t("team.schedules.new")}
-            </Button>
+            active ? (
+              <Button onClick={() => setDialog({ schedule: null })}>
+                {t("team.schedules.new")}
+              </Button>
+            ) : undefined
           }
         />
       ) : (

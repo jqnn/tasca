@@ -7,8 +7,21 @@ import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Button } from "~/components/ui/button";
 import { PageHeader } from "~/components/ui/site-header";
-import { IconTrash } from "@tabler/icons-react";
-import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
+import {
+  IconCopy,
+  IconDownload,
+  IconEdit,
+  IconPlayerPause,
+  IconPlayerPlay,
+} from "@tabler/icons-react";
+import CreateTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/create-template";
+import CopyTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/copy-template";
+import { useExportTemplate } from "~/app/dashboard/teams/[id]/(owner)/templates/use-export-template";
+import {
+  DeactivateTemplateDialog,
+  TemplateStatusBadge,
+  useActivateTemplate,
+} from "~/app/dashboard/teams/[id]/(owner)/templates/template-active";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
 import TemplateSchedules from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/schedules";
@@ -27,12 +40,15 @@ export default function TemplateDetail({
   );
   const template = data ?? initialTemplate;
   const t = useTranslations();
-  const [deleteId, setDeleteId] = React.useState<number | null>(null);
+  const [deactivateOpen, setDeactivateOpen] = React.useState(false);
+  const activate = useActivateTemplate();
   const [tab, setTab] = React.useState<string>("fields");
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [copyOpen, setCopyOpen] = React.useState(false);
+  const exportTemplate = useExportTemplate();
+  const utils = api.useUtils();
 
   const router = useRouter();
-
-  const deleteMutation = api.template.delete.useMutation();
 
   return (
     <>
@@ -48,17 +64,40 @@ export default function TemplateDetail({
             {template.needsSignature && (
               <p>{t("team.templates.needsSignature")}</p>
             )}
+            {!template.active && (
+              <p className="mt-2 flex flex-wrap items-center gap-2">
+                <TemplateStatusBadge active={false} />
+                {t("team.templates.inactiveNotice")}
+              </p>
+            )}
           </>
         }
         actions={
-          <Button
-            variant="outline"
-            className="text-destructive hover:text-destructive"
-            onClick={() => setDeleteId(template.id)}
-          >
-            <IconTrash aria-hidden="true" />
-            {t("team.templates.delete")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <IconEdit aria-hidden="true" />
+              {t("team.templates.edit")}
+            </Button>
+            <Button variant="outline" onClick={() => setCopyOpen(true)}>
+              <IconCopy aria-hidden="true" />
+              {t("team.templates.copy")}
+            </Button>
+            <Button variant="outline" onClick={() => exportTemplate(template)}>
+              <IconDownload aria-hidden="true" />
+              {t("team.templates.export")}
+            </Button>
+            {template.active ? (
+              <Button variant="outline" onClick={() => setDeactivateOpen(true)}>
+                <IconPlayerPause aria-hidden="true" />
+                {t("team.templates.deactivate.action")}
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => activate(template.id)}>
+                <IconPlayerPlay aria-hidden="true" />
+                {t("team.templates.activate.action")}
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -84,28 +123,49 @@ export default function TemplateDetail({
           <TemplateTaskTable
             templateId={template.id}
             tasks={template.TemplateTask ?? []}
+            fields={template.TemplateField ?? []}
           />
         </TabsContent>
         <TabsContent value="schedules">
           <TemplateSchedules
             templateId={template.id}
             teamId={template.teamId}
+            active={template.active}
           />
         </TabsContent>
       </Tabs>
 
-      {deleteId !== null && (
-        <ConfirmDeleteDialog
-          open={true}
-          setOpen={(value) => {
-            if (value) return;
-            setDeleteId(null);
+      {editOpen && (
+        <CreateTemplateDialog
+          template={template}
+          open={editOpen}
+          setOpen={setEditOpen}
+          onCreate={() => {
+            void utils.template.find.invalidate({ id: template.id });
           }}
-          data={{ id: deleteId ?? 0 }}
-          onDelete={() =>
-            router.push(`/dashboard/teams/${template.teamId}/templates`)
-          }
-          mutation={deleteMutation}
+        />
+      )}
+
+      {copyOpen && (
+        <CopyTemplateDialog
+          template={template}
+          open={copyOpen}
+          setOpen={setCopyOpen}
+          onCopied={(copy) => {
+            void utils.template.findAll.invalidate({ teamId: copy.teamId });
+            if (copy.teamId === template.teamId) {
+              router.push(
+                `/dashboard/teams/${copy.teamId}/templates/${copy.id}`,
+              );
+            }
+          }}
+        />
+      )}
+
+      {deactivateOpen && (
+        <DeactivateTemplateDialog
+          templateId={template.id}
+          onClose={() => setDeactivateOpen(false)}
         />
       )}
     </>

@@ -264,6 +264,23 @@ export async function getMemberRole(
 }
 
 /**
+ * Throws BAD_REQUEST unless `userId` is a member of `teamId`. Used for
+ * assignees, who have to belong to the team of what they are assigned to.
+ * `null`/`undefined` (nobody) always passes.
+ */
+export async function assertTeamMemberUser(
+  database: typeof db,
+  userId: number | null | undefined,
+  teamId: number,
+  message = "Invalid assignee.",
+) {
+  if (userId == null) return;
+  if (!(await getMemberRole(database, userId, teamId))) {
+    throw new TRPCError({ code: "BAD_REQUEST", message });
+  }
+}
+
+/**
  * Returns the caller's role in the given team, or null if the caller is not a member.
  */
 export async function getTeamRole(ctx: AuthzCtx, teamId: number) {
@@ -299,7 +316,9 @@ export type TeamResource =
   | "projectStatus"
   | "timeEntry"
   | "processSchedule"
-  | "teamInvite";
+  | "teamInvite"
+  | "webhook"
+  | "taskComment";
 
 /**
  * Maps a resource id to the id of the team it belongs to. Throws NOT_FOUND if the resource does
@@ -418,6 +437,24 @@ export async function resolveTeamId(
           select: { teamId: true },
         })
       )?.teamId;
+      break;
+    case "webhook":
+      teamId = (
+        await database.webhook.findUnique({
+          where: { id },
+          select: { teamId: true },
+        })
+      )?.teamId;
+      break;
+    case "taskComment":
+      teamId = (
+        await database.taskComment.findUnique({
+          where: { id },
+          select: {
+            task: { select: { project: { select: { teamId: true } } } },
+          },
+        })
+      )?.task.project.teamId;
       break;
   }
 

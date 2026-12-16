@@ -2,6 +2,7 @@
 
 import {
   IconDeviceDesktop,
+  IconBell,
   IconKey,
   IconLogout,
   IconMoon,
@@ -41,6 +42,7 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { ProfileImageDialog } from "~/components/dialogs/profile-image-dialog";
+import { NotificationsDialog } from "~/components/dialogs/notifications-dialog";
 import { UserAvatar } from "~/components/user-avatar";
 
 export function SidebarUser({
@@ -55,6 +57,7 @@ export function SidebarUser({
   const { theme, setTheme } = useTheme();
   const t = useTranslations();
   const [imageOpen, setImageOpen] = React.useState(false);
+  const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   if (!session) return;
 
   const userName = session.user.userName;
@@ -155,6 +158,15 @@ export function SidebarUser({
                     {t("api.keys.title")}
                   </Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (isMobile) setOpenMobile(false);
+                    setNotificationsOpen(true);
+                  }}
+                >
+                  <IconBell aria-hidden="true" />
+                  {t("user.notifications.menu")}
+                </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSeparator />
@@ -166,6 +178,12 @@ export function SidebarUser({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {notificationsOpen && (
+          <NotificationsDialog
+            open={notificationsOpen}
+            setOpen={setNotificationsOpen}
+          />
+        )}
         {!demo && (
           <ProfileImageDialog
             open={imageOpen}

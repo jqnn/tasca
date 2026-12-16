@@ -3,6 +3,8 @@ import "server-only";
 import type { db as appDb } from "~/server/db";
 import { audit } from "~/server/audit";
 import { createProcessFromTemplate } from "~/server/processes";
+import { notifyProcessAssigned } from "~/server/notifications";
+import { emitWebhookEvent, processEventData } from "~/server/webhooks";
 import {
   localToday,
   nextDay,
@@ -11,6 +13,8 @@ import {
 } from "~/lib/process-schedule";
 
 type Db = typeof appDb;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Schedules handled per run; the rest follow on the next tick. */
 const SCHEDULES_PER_RUN = 100;
@@ -39,7 +43,12 @@ export function firstRunOn(
 export async function runProcessSchedules(db: Db, now = new Date()) {
   const today = localToday(now);
   const due = await db.processSchedule.findMany({
-    where: { active: true, nextRunOn: { lte: today } },
+    // schedules of deactivated templates wait until it is activated again
+    where: {
+      active: true,
+      nextRunOn: { lte: today },
+      template: { active: true },
+    },
     orderBy: [{ nextRunOn: "asc" }, { id: "asc" }],
     take: SCHEDULES_PER_RUN,
     include: { template: { select: { teamId: true } } },
@@ -60,11 +69,31 @@ export async function runProcessSchedules(db: Db, now = new Date()) {
         });
         if (claimed.count === 0) return null;
 
+        // the assignee may have left the team since the schedule was set up
+        const assigneeId =
+          schedule.assigneeId !== null &&
+          (await tx.teamMember.findUnique({
+            where: {
+              userId_teamId: {
+                userId: schedule.assigneeId,
+                teamId: schedule.template.teamId,
+              },
+            },
+            select: { role: true },
+          }))
+            ? schedule.assigneeId
+            : null;
+
         return createProcessFromTemplate(tx, {
           templateId: schedule.templateId,
           teamId: schedule.template.teamId,
           createdById: schedule.createdById,
           scheduleId: schedule.id,
+          assigneeId,
+          dueDate:
+            schedule.dueAfterDays !== null
+              ? new Date(today.getTime() + schedule.dueAfterDays * DAY_MS)
+              : null,
         });
       });
       if (!result) continue;
@@ -75,6 +104,20 @@ export async function runProcessSchedules(db: Db, now = new Date()) {
         target: { id: result.instance.id, name: result.templateName },
         team: { id: result.instance.teamId },
         details: { scheduleId: schedule.id },
+      });
+      if (result.instance.assigneeId !== null) {
+        await notifyProcessAssigned(db, {
+          instanceId: result.instance.id,
+          actorId: null,
+        });
+      }
+      emitWebhookEvent(db, "process.created", {
+        teamId: result.instance.teamId,
+        actorId: null,
+        data: processEventData({
+          ...result.instance,
+          template: { name: result.templateName },
+        }),
       });
     } catch (error) {
       console.error(

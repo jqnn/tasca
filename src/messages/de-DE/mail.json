@@ -1,0 +1,32 @@
+{
+  "greeting": "Hallo {name},",
+  "footer": "Du bekommst diese E-Mail, weil E-Mail-Benachrichtigungen in tasca eingeschaltet sind. Du kannst sie im Benutzermenü unter „Benachrichtigungen“ ausschalten.",
+  "open": "Öffnen: {url}",
+  "due": "Fällig: {date}",
+  "processAssigned": {
+    "subject": "Prozess an dich zugewiesen: {process}",
+    "text": "{actor} hat dir den Prozess „{process}“ im Team {team} zugewiesen.",
+    "textScheduled": "Der wiederkehrende Prozess „{process}“ im Team {team} wurde gestartet und dir zugewiesen."
+  },
+  "taskAssigned": {
+    "subject": "Aufgabe an dich zugewiesen: {task}",
+    "text": "{actor} hat dir die Aufgabe „{task}“ im Projekt „{project}“ (Team {team}) zugewiesen."
+  },
+  "digest": {
+    "subject": "{count, plural, one {# Eintrag ist fällig} other {# Einträge sind fällig}}",
+    "intro": "Diese dir zugewiesene Arbeit ist fällig:",
+    "overdue": "Überfällig",
+    "today": "Heute fällig",
+    "process": "Prozess „{process}“ ({team}), fällig am {date}",
+    "task": "Aufgabe „{task}“ im Projekt „{project}“ ({team}), fällig am {date}"
+  },
+  "test": {
+    "subject": "Test-E-Mail von tasca",
+    "text": "Das ist eine Test-E-Mail. Wenn du sie lesen kannst, kann tasca E-Mails verschicken."
+  },
+  "someone": "Jemand",
+  "taskComment": {
+    "subject": "Neuer Kommentar zu {task}",
+    "text": "{author} hat deine Aufgabe „{task}“ im Projekt „{project}“ kommentiert:"
+  }
+}

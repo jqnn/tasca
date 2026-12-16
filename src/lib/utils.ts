@@ -10,10 +10,7 @@ import type {
 } from "@prisma/client";
 import type { MessageKey, Translator as TranslationFunction } from "~/lib/i18n";
 import { wasRecentlyRateLimited } from "~/lib/rate-limit";
-import {
-  isInstanceComplete,
-  isProjectComplete,
-} from "~/lib/validators/completion";
+import { isProjectComplete } from "~/lib/validators/completion";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -74,12 +71,4 @@ export function beautifyTeamRole(t: TranslationFunction, role: TeamRole) {
 
 export function isProjectDone(projectTasks: Pick<ProjectTask, "status">[]) {
   return isProjectComplete({ ProjectTask: projectTasks });
-}
-
-/** Client mirror of the server-side completion rule (see `isInstanceComplete`). */
-export function isTaskDone(instance: {
-  InstanceField: { value: string }[];
-  InstanceTask: { status: InstanceStatus }[];
-}) {
-  return isInstanceComplete(instance);
 }

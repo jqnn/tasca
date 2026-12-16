@@ -3,7 +3,7 @@
   "description": "What matters across all your teams at a glance – and everything you need to know to work with tasca.",
   "figures": "Key figures",
   "stats": {
-    "myTasks": "My tasks",
+    "myWork": "My work",
     "myTasksHint": "{count, plural, =0 {Nothing to do right now} one {in # team} other {in # teams}}",
     "openProcesses": "Open processes",
     "completed": "Completed",
@@ -14,18 +14,13 @@
     "description": "Join a team to see its processes and projects: {teams}",
     "action": "View invitations"
   },
-  "myTasks": {
-    "title": "My tasks",
-    "description": "Project tasks assigned to you across all teams",
-    "empty": "No open tasks are assigned to you right now."
-  },
   "teams": {
     "title": "My teams",
     "description": "Your role and the open work per team",
     "empty": "You are not in a team yet. Once you accept an invitation, the team shows up here.",
     "processes": "{count, plural, =0 {no open processes} one {# open process} other {# open processes}}",
     "projects": "{count, plural, =0 {no open projects} one {# open project} other {# open projects}}",
-    "myTasks": "{count, plural, one {# task for you} other {# tasks for you}}"
+    "myWork": "{count, plural, one {# for you} other {# for you}}"
   },
   "myProcesses": {
     "title": "Started by you",
@@ -72,5 +67,12 @@
     "autosave": "Details in processes are saved automatically.",
     "stale": "Processes open for more than {days} days are flagged as stuck.",
     "theme": "Light and dark mode, your profile picture and API keys are under Settings in the user menu at the bottom left. You can also log out there."
+  },
+  "myWork": {
+    "title": "My work",
+    "description": "Processes and project tasks assigned to you across all teams, the most urgent first",
+    "empty": "Nothing is assigned to you right now.",
+    "process": "Process",
+    "task": "Project task"
   }
 }

@@ -53,9 +53,11 @@ Typical use cases:
 
 | Area | Capabilities |
 |------|--------------|
-| **Templates & processes** | Templates with ordered tasks and input fields (text, number). Processes are started from templates, completed task by task and can be closed with a handover signature. |
+| **Templates & processes** | Templates with ordered tasks, conditional steps and input fields (text, number, date, choice list). Templates can be copied, exported and imported, and are deactivated instead of deleted. Processes keep the template state they were started with, have an assignee and a due date, take notes per step, are completed task by task, can be closed with a handover signature and exported as PDF. |
 | **Recurring processes** | Daily, weekly, monthly or yearly schedules per template. Missed runs (for example during downtime) are caught up with a single process. |
-| **Projects** | Team projects with tasks, custom statuses, due dates and time tracking per task. |
+| **Projects** | Team projects with tasks, custom statuses, due dates, comments and time tracking per task, a time report with CSV export, and projects created from a template. |
+| **Notifications** | E-mails about assigned work, task comments and a daily digest of due work; signed team webhooks for process and project events. |
+| **Home & search** | Work assigned to you across all teams on the home page, and a global search (Ctrl+K / ⌘K). |
 | **Teams** | Multi-team workspaces with owner, administrator and member roles, plus in-app invitations that users accept from their *Invites* page. |
 | **Authentication** | Local accounts and Active Directory / LDAP (with TLS/SSL), including scheduled directory synchronisation of users. |
 | **Administration** | User management with global roles (administrator, operator, user), configurable rate limits, and an audit log of security-relevant and administrative events. |
@@ -122,6 +124,11 @@ tasca is configured through environment variables. When running from source, put
 | `AUTH_URL` | No | from request | Public base URL of tasca. Recommended in production. `NEXTAUTH_URL` is accepted as a legacy alias. |
 | `AUTH_TRUST_HOST` | No | `true` | Trust `X-Forwarded-*` headers from a reverse proxy. Set to `false` if tasca is reachable without a proxy that overwrites them. |
 | `TZ` | No | `UTC` | Server time zone. Recurring processes start shortly after midnight in this zone, e.g. `Europe/Berlin`. |
+| `SMTP_HOST` | No | – | SMTP server for e-mail notifications. E-mails are only sent when `SMTP_HOST` and `SMTP_FROM` are set; links in them need `AUTH_URL`. |
+| `SMTP_PORT` | No | `465` / `587` | Port of the SMTP server: 465 with `SMTP_SECURE=true`, otherwise 587. |
+| `SMTP_SECURE` | No | `false` | `true` for implicit TLS (usually port 465); otherwise STARTTLS is used when the server offers it. |
+| `SMTP_USER` / `SMTP_PASSWORD` | No | – | Login at the SMTP server, if it needs one. |
+| `SMTP_FROM` | No | – | Sender of the e-mails, e.g. `tasca <tasca@example.com>`. |
 | `SKIP_MIGRATIONS` | No | `false` | Skip applying pending migrations on start, e.g. when migrating out of band. |
 | `DB_WAIT_RETRIES` | No | `30` | Number of attempts (2 seconds apart) to reach the database on start. |
 | `DEMO` | No | `false` | Enables [demo mode](#demo-mode). **Replaces all data with sample data on every start and reset.** Public demo instances only. |

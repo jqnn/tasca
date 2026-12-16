@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
+import { assertTemplateActive } from "~/server/processes";
 import {
   assertResourceRole,
+  assertTeamMemberUser,
   createTRPCRouter,
   protectedProcedure,
   publicUserSelect,
@@ -20,6 +22,7 @@ import { firstRunOn } from "~/server/process-schedules";
 
 const scheduleInclude = {
   createdBy: { select: publicUserSelect },
+  assignee: { select: publicUserSelect },
   // the process the schedule started last
   InstanceTemplate: {
     select: { id: true, status: true, createdAt: true },
@@ -87,9 +90,11 @@ export const processScheduleRouter = createTRPCRouter({
         input.templateId,
         "ADMINISTRATOR",
       );
+      await assertTemplateActive(ctx.db, input.templateId);
       const count = await ctx.db.processSchedule.count({
         where: { templateId: input.templateId },
       });
+      await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
       if (count >= SCHEDULES_PER_TEMPLATE_MAX) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
@@ -101,6 +106,8 @@ export const processScheduleRouter = createTRPCRouter({
         data: {
           templateId: input.templateId,
           createdById: ctx.user.id,
+          assigneeId: input.assigneeId ?? null,
+          dueAfterDays: input.dueAfterDays ?? null,
           ...ruleData(input),
         },
         include: { ...scheduleInclude, template: { select: { name: true } } },
@@ -124,10 +131,30 @@ export const processScheduleRouter = createTRPCRouter({
         input.id,
         "ADMINISTRATOR",
       );
-      // the next run follows the new rule, counted from today
+      await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
+      const current = await ctx.db.processSchedule.findUnique({
+        where: { id: input.id },
+      });
+      if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+      const rule = ruleData(input);
+      const ruleChanged =
+        (
+          ["frequency", "interval", "weekday", "dayOfMonth", "month"] as const
+        ).some((key) => rule[key] !== current[key]) ||
+        rule.startDate.getTime() !== current.startDate.getTime();
       const schedule = await ctx.db.processSchedule.update({
         where: { id: input.id },
-        data: ruleData(input),
+        data: {
+          // a changed rule runs next on its next day counted from today; an
+          // unchanged one keeps its next run (it may already have run today)
+          ...(ruleChanged ? rule : {}),
+          ...(input.assigneeId !== undefined && {
+            assigneeId: input.assigneeId,
+          }),
+          ...(input.dueAfterDays !== undefined && {
+            dueAfterDays: input.dueAfterDays,
+          }),
+        },
         include: { ...scheduleInclude, template: { select: { name: true } } },
       });
       await audit(ctx.db, {

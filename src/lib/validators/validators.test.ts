@@ -232,24 +232,30 @@ describe("reorderItems", () => {
   });
 });
 
+const step = (status: "OPEN" | "COMPLETED" | "SKIPPED") => ({
+  status,
+  conditionFieldId: null,
+  conditionValues: null,
+});
+
 describe("completion rules", () => {
   it("requires all tasks completed and all fields filled", () => {
     expect(
       isInstanceComplete({
-        InstanceTask: [{ status: "COMPLETED" }],
-        InstanceField: [{ value: "x" }],
+        InstanceTask: [step("COMPLETED")],
+        InstanceField: [{ id: 1, value: "x" }],
       }),
     ).toBe(true);
     expect(
       isInstanceComplete({
-        InstanceTask: [{ status: "OPEN" }],
-        InstanceField: [{ value: "x" }],
+        InstanceTask: [step("OPEN")],
+        InstanceField: [{ id: 1, value: "x" }],
       }),
     ).toBe(false);
     expect(
       isInstanceComplete({
-        InstanceTask: [{ status: "COMPLETED" }],
-        InstanceField: [{ value: "  " }],
+        InstanceTask: [step("COMPLETED")],
+        InstanceField: [{ id: 1, value: "  " }],
       }),
     ).toBe(false);
   });

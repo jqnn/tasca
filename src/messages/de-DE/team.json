@@ -23,7 +23,9 @@
     "leaved": {
       "title": "Verlassen",
       "message": "Du hast das Team verlassen."
-    }
+    },
+    "webhooks": "Webhooks",
+    "time": "Zeiten"
   },
   "common": {
     "task": "Aufgabe",
@@ -117,7 +119,40 @@
     "remainingTasks": "{count, plural, one {# Aufgabe offen} other {# Aufgaben offen}}",
     "emptyFields": "{count, plural, one {# Feld leer} other {# Felder leer}}",
     "ready": "Alles erledigt. Der Prozess kann abgeschlossen werden.",
-    "complete": "Prozess abschließen"
+    "complete": "Prozess abschließen",
+    "assignee": "Zuständig",
+    "unassigned": "Niemand",
+    "changeAssignee": "Zuständige Person ändern",
+    "dueDate": "Fällig am",
+    "noDueDate": "Kein Fälligkeitsdatum",
+    "dueOn": "Fällig {date}",
+    "dueToday": "Heute fällig",
+    "overdue": "Überfällig seit {date}",
+    "downloadPdf": "PDF",
+    "downloadPdfLabel": "Prozess als PDF herunterladen",
+    "saved": "Gespeichert",
+    "templateChanged": {
+      "title": "Die Vorlage wurde geändert, seit dieser Prozess gestartet wurde.",
+      "message": "Der Prozess behält seine Felder und Schritte, bis du ihn aktualisierst. Beim Aktualisieren bleiben Werte, Haken und Notizen von allem erhalten, was noch in der Vorlage ist; was dort gelöscht wurde, entfällt.",
+      "action": "Auf aktuelle Vorlage aktualisieren",
+      "confirmTitle": "Prozess auf die aktuelle Vorlage aktualisieren?",
+      "done": "Der Prozess entspricht jetzt der aktuellen Vorlage."
+    },
+    "step": {
+      "actions": "Mehr zu „{step}“",
+      "skip": "Nicht zutreffend",
+      "unskip": "Trifft wieder zu",
+      "skipped": "Nicht zutreffend",
+      "addNote": "Notiz hinzufügen",
+      "editNote": "Notiz bearbeiten",
+      "note": "Notiz zu „{step}“",
+      "notePlaceholder": "Was sollten andere zu diesem Schritt wissen?",
+      "saveNote": "Notiz speichern",
+      "by": "{name}, {date}",
+      "hidden": "{count, plural, one {# Schritt entfällt} other {# Schritte entfallen}} aufgrund der Angaben oben.",
+      "condition": "Nur wenn {field}: {values}"
+    },
+    "or": " oder "
   },
   "project": {
     "addTask": "Aufgabe hinzufügen",
@@ -216,6 +251,16 @@
         "title": "Wird gelöscht",
         "message": "Die Zeitbuchung wird gelöscht …"
       }
+    },
+    "comments": {
+      "title": "Kommentare",
+      "empty": "Noch keine Kommentare.",
+      "placeholder": "Kommentar schreiben…",
+      "new": "Neuer Kommentar",
+      "send": "Kommentieren",
+      "edit": "Kommentar bearbeiten",
+      "delete": "Kommentar löschen",
+      "edited": "(bearbeitet)"
     }
   },
   "templates": {
@@ -223,8 +268,42 @@
     "description": "Vorlagen legen fest, welche Angaben und Aufgaben ein Prozess hat.",
     "empty": "Noch keine Vorlagen. Lege die erste an, damit dein Team Prozesse starten kann.",
     "needsSignature": "Prozesse aus dieser Vorlage werden unterschrieben.",
-    "delete": "Vorlage löschen",
-    "addField": "Feld hinzufügen"
+    "addField": "Feld hinzufügen",
+    "edit": "Vorlage bearbeiten",
+    "condition": "Bedingung",
+    "always": "Immer",
+    "choices": "Auswahl",
+    "actions": "Aktionen für {name}",
+    "copy": "Kopieren",
+    "export": "Exportieren",
+    "import": "Importieren",
+    "status": {
+      "active": "Aktiv",
+      "inactive": "Deaktiviert"
+    },
+    "inactiveNotice": "Aus dieser Vorlage lassen sich keine neuen Prozesse, Wiederholungen oder Projekte starten. Ihre Prozesse bleiben erhalten.",
+    "deactivate": {
+      "action": "Deaktivieren",
+      "dialog": {
+        "title": "Diese Vorlage deaktivieren?",
+        "description": "Aus ihr lassen sich keine neuen Prozesse oder Projekte mehr starten, und ihre Wiederholungen pausieren. Alle Prozesse aus dieser Vorlage bleiben erhalten, und du kannst die Vorlage jederzeit wieder aktivieren."
+      },
+      "loading": {
+        "title": "Wird deaktiviert",
+        "message": "Die Vorlage wird deaktiviert..."
+      },
+      "success": {
+        "title": "Deaktiviert",
+        "message": "Die Vorlage wurde deaktiviert."
+      }
+    },
+    "activate": {
+      "action": "Aktivieren",
+      "success": {
+        "title": "Aktiviert",
+        "message": "Aus der Vorlage lassen sich wieder Prozesse starten."
+      }
+    }
   },
   "members": {
     "description": "Lege fest, wer im Team ist und wer Vorlagen pflegen darf."
@@ -292,6 +371,110 @@
       "MONTHLY": "{interval, plural, one {Monatlich} other {Alle # Monate}} am {day}.",
       "MONTHLY_LAST": "{interval, plural, one {Monatlich} other {Alle # Monate}} am letzten Tag",
       "YEARLY": "{interval, plural, one {Jährlich} other {Alle # Jahre}} am {date}"
+    },
+    "templateInactive": "Pausiert, solange die Vorlage deaktiviert ist."
+  },
+  "pdf": {
+    "template": "Vorlage",
+    "status": "Status",
+    "startedBy": "Gestartet von",
+    "startedAt": "Gestartet am",
+    "completedAt": "Abgeschlossen am",
+    "assignee": "Zuständig",
+    "dueDate": "Fällig am",
+    "recurring": "Von einer Wiederholung gestartet",
+    "origin": "Herkunft",
+    "details": "Angaben",
+    "steps": "Schritte",
+    "signature": "Unterschrift",
+    "notSigned": "Noch nicht unterschrieben.",
+    "done": "Erledigt von {name} am {date}",
+    "doneUnknown": "Erledigt am {date}",
+    "skipped": "Nicht zutreffend, markiert von {name} am {date}",
+    "skippedUnknown": "Nicht zutreffend, markiert am {date}",
+    "note": "Notiz: {note}",
+    "hidden": "{count, plural, one {# Schritt entfiel} other {# Schritte entfielen}} aufgrund der Angaben oben.",
+    "footer": "Erstellt mit tasca am {date} · Seite {page} von {pages}",
+    "unknown": "Unbekannt"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "tasca schickt die Ereignisse dieses Teams an andere Systeme, z. B. einen Chat, ein Ticketsystem oder ein Automatisierungswerkzeug.",
+    "add": "Webhook hinzufügen",
+    "limit": "Ein Team kann höchstens {max} Webhooks haben.",
+    "disabled": "Ein Administrator hat Webhooks für diese tasca-Instanz ausgeschaltet. Sie bleiben erhalten, es wird aber nichts gesendet.",
+    "emptyTitle": "Noch keine Webhooks",
+    "empty": "Füge einen Webhook hinzu, um Ereignisse wie abgeschlossene Prozesse an ein anderes System zu schicken.",
+    "active": "Aktiv",
+    "paused": "Pausiert",
+    "actions": "Webhook-Aktionen",
+    "test": "Test senden",
+    "testOk": "Test zugestellt",
+    "testFailed": "Test fehlgeschlagen",
+    "testStatus": "Der Empfänger hat mit HTTP {status} geantwortet.",
+    "rotate": "Neues Secret",
+    "rotateTitle": "Neues Secret erzeugen?",
+    "rotateMessage": "Das aktuelle Secret funktioniert sofort nicht mehr. Trage das neue im empfangenden System ein.",
+    "rotated": "Neues Secret erzeugt",
+    "deleteTitle": "Webhook löschen?",
+    "deleteMessage": "An {url} wird nichts mehr gesendet.",
+    "secret": "Secret",
+    "showSecret": "Secret anzeigen",
+    "hideSecret": "Secret verbergen",
+    "copySecret": "Secret kopieren",
+    "secretCopied": "Secret kopiert",
+    "lastDelivery": "Letzte Zustellung",
+    "neverSent": "Noch nichts gesendet",
+    "lastOk": "{time}, HTTP {status}",
+    "lastFailed": "{time}, fehlgeschlagen: {error}",
+    "howTitle": "Was tasca sendet",
+    "how": "Für jedes Ereignis eine POST-Anfrage mit JSON-Body. Prüfe die Signatur, um sicherzugehen, dass eine Anfrage von tasca kommt: Sie ist der HMAC-SHA256 des unveränderten Bodys mit dem Secret des Webhooks. Empfänger haben 10 Sekunden Zeit zu antworten; fehlgeschlagene Zustellungen werden nicht wiederholt.",
+    "events": {
+      "processCreated": "Prozess gestartet",
+      "processCompleted": "Prozess abgeschlossen",
+      "processReopened": "Prozess wieder geöffnet",
+      "projectCreated": "Projekt angelegt",
+      "projectCompleted": "Projekt abgeschlossen",
+      "projectReopened": "Projekt wieder geöffnet"
+    }
+  },
+  "time": {
+    "title": "Zeiten",
+    "description": "Auf die Aufgaben der Projekte dieses Teams gebuchte Zeit.",
+    "export": "Als CSV exportieren",
+    "period": "Zeitraum",
+    "periods": {
+      "thisWeek": "Diese Woche",
+      "lastWeek": "Letzte Woche",
+      "thisMonth": "Dieser Monat",
+      "lastMonth": "Letzter Monat",
+      "thisYear": "Dieses Jahr",
+      "custom": "Benutzerdefiniert"
+    },
+    "from": "Von",
+    "to": "Bis",
+    "project": "Projekt",
+    "allProjects": "Alle Projekte",
+    "person": "Person",
+    "everyone": "Alle",
+    "invalidRange": "Gib einen gültigen Start- und Endtag ein.",
+    "fromAfterTo": "Der Starttag liegt nach dem Endtag.",
+    "tooLong": "Ein Bericht kann höchstens {days} Tage umfassen.",
+    "emptyTitle": "Keine Zeit gebucht",
+    "empty": "In diesem Zeitraum hat niemand Zeit gebucht. Zeit buchst du in den Details einer Projektaufgabe.",
+    "entryCount": "{count, plural, one {# Buchung} other {# Buchungen}}",
+    "truncated": "Nur die ersten {max} Buchungen werden angezeigt. Wähle einen kürzeren Zeitraum.",
+    "byPerson": "Nach Person",
+    "byProject": "Nach Projekt",
+    "duration": "Dauer",
+    "csv": {
+      "date": "Datum",
+      "person": "Person",
+      "project": "Projekt",
+      "task": "Aufgabe",
+      "minutes": "Minuten",
+      "hours": "Stunden",
+      "note": "Notiz"
     }
   }
 }

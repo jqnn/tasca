@@ -14,8 +14,13 @@ import {
 } from "~/server/directory-sync";
 import { pruneAuditLog } from "~/server/maintenance";
 import { isDemoMode } from "~/server/demo/config";
-import { demoRestrictedError } from "~/server/demo/guard";
+import {
+  assertOutboundAllowedInDemo,
+  demoRestrictedError,
+} from "~/server/demo/guard";
 import { invalidateRateLimits } from "~/server/rate-limit";
+import { isMailConfigured } from "~/server/mail";
+import { sendTestMail } from "~/server/notifications";
 
 export const settingsRouter = createTRPCRouter({
   get: adminProcedure.query(({ ctx }) => getSettings(ctx.db)),
@@ -62,7 +67,38 @@ export const settingsRouter = createTRPCRouter({
       lastSync,
       lastPrune,
       oldestAuditEntry: oldestAudit?.createdAt ?? null,
+      mailConfigured: isMailConfigured(),
     };
+  }),
+
+  /** Sends a test e-mail to the administrator's own address. */
+  sendTestMail: adminProcedure.mutation(async ({ ctx }) => {
+    assertOutboundAllowedInDemo();
+    if (!isMailConfigured()) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "No SMTP server is configured.",
+      });
+    }
+    const user = await ctx.db.user.findUnique({
+      where: { id: ctx.user.id },
+      select: { email: true, locale: true },
+    });
+    if (!user?.email) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "Your account has no e-mail address.",
+      });
+    }
+    try {
+      await sendTestMail(user.email, user.locale);
+    } catch (error) {
+      throw new TRPCError({
+        code: "BAD_GATEWAY",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return { to: user.email };
   }),
 
   syncDirectories: adminProcedure.mutation(async ({ ctx }) => {

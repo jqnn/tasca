@@ -18,6 +18,8 @@ export function ChecklistItem({
   disabled = false,
   meta,
   aside,
+  footer,
+  skipped = false,
 }: {
   number?: number;
   title: string;
@@ -29,6 +31,10 @@ export function ChecklistItem({
   meta?: ReactNode;
   /** Trailing control that is not part of the label, e.g. an assignee picker. */
   aside?: ReactNode;
+  /** Full-width content below the step, e.g. its note. */
+  footer?: ReactNode;
+  /** Marked as not applicable: shown struck through. */
+  skipped?: boolean;
 }) {
   const id = React.useId();
   const descriptionId = React.useId();
@@ -38,7 +44,7 @@ export function ChecklistItem({
     <li
       className={cn(
         "flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3.5 transition-colors sm:flex-nowrap",
-        checked ? "bg-muted/40" : "has-[label:hover]:bg-muted/30",
+        checked || skipped ? "bg-muted/40" : "has-[label:hover]:bg-muted/30",
       )}
     >
       {number !== undefined && (
@@ -67,7 +73,8 @@ export function ChecklistItem({
         <span
           className={cn(
             "block font-medium transition-colors",
-            checked && "text-muted-foreground",
+            (checked || skipped) && "text-muted-foreground",
+            skipped && "line-through decoration-1",
           )}
         >
           {title}
@@ -87,6 +94,16 @@ export function ChecklistItem({
         </span>
       )}
       {aside && <div className="ml-auto shrink-0 sm:ml-0">{aside}</div>}
+      {footer && (
+        <div
+          className={cn(
+            "min-w-0 basis-full",
+            number !== undefined ? "pl-16" : "pl-8",
+          )}
+        >
+          {footer}
+        </div>
+      )}
     </li>
   );
 }

@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { assertTemplateActive } from "~/server/processes";
 import {
   assertResourceRole,
   assertTeamRole,
@@ -36,6 +37,8 @@ import {
 } from "~/lib/project-status";
 import { resolveLocale } from "../../../../i18n/locale";
 import { actorOf, audit } from "~/server/audit";
+import { notifyTaskAssigned } from "~/server/notifications";
+import { emitWebhookEvent, projectEventData } from "~/server/webhooks";
 import type { db as Db } from "~/server/db";
 
 type Database = typeof Db | Prisma.TransactionClient;
@@ -89,7 +92,7 @@ async function loadOpenProject(database: Database, projectId: number) {
 async function loadTask(database: Database, taskId: number) {
   const task = await database.projectTask.findUnique({
     where: { id: taskId },
-    select: { id: true, projectId: true },
+    select: { id: true, projectId: true, editorId: true },
   });
   if (!task) {
     throw new TRPCError({ code: "NOT_FOUND" });
@@ -334,21 +337,67 @@ export const teamProjectsRouter = createTRPCRouter({
     .input(createProjectInput)
     .mutation(async ({ ctx, input }) => {
       await assertTeamRole(ctx, input.teamId);
+      if (
+        input.templateId &&
+        (await resolveTeamId(ctx.db, "template", input.templateId)) !==
+          input.teamId
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "The template belongs to another team.",
+        });
+      }
+      if (input.templateId) {
+        await assertTemplateActive(ctx.db, input.templateId);
+      }
       const locale = resolveLocale(ctx.headers.get("accept-language"));
-      const project = await ctx.db.project.create({
-        data: {
-          name: input.name,
-          description: input.description,
-          createdById: ctx.user.id,
-          teamId: input.teamId,
-          ProjectStatus: { create: defaultProjectStatuses(locale) },
-        },
+      const project = await ctx.db.$transaction(async (tx) => {
+        const { ProjectStatus: statuses, ...created } = await tx.project.create(
+          {
+            data: {
+              name: input.name,
+              description: input.description,
+              createdById: ctx.user.id,
+              teamId: input.teamId,
+              ProjectStatus: { create: defaultProjectStatuses(locale) },
+            },
+            include: {
+              ProjectStatus: { select: { id: true, done: true, order: true } },
+            },
+          },
+        );
+        if (input.templateId) {
+          // the template's steps become open tasks, in the template's order
+          const steps = await tx.templateTask.findMany({
+            where: { templateId: input.templateId },
+            orderBy: [{ order: "asc" }, { id: "asc" }],
+            select: { task: true, description: true },
+          });
+          const open = firstStatus(statuses, false);
+          if (steps.length > 0) {
+            await tx.projectTask.createMany({
+              data: steps.map((step) => ({
+                projectId: created.id,
+                task: step.task,
+                description: normalizeDescription(step.description) ?? null,
+                statusId: open?.id ?? null,
+                status: InstanceStatus.OPEN,
+              })),
+            });
+          }
+        }
+        return created;
       });
       await audit(ctx.db, {
         action: "PROJECT_CREATED",
         actor: actorOf(ctx),
         target: { id: project.id, name: project.name },
         team: { id: project.teamId },
+      });
+      emitWebhookEvent(ctx.db, "project.created", {
+        teamId: project.teamId,
+        actorId: ctx.user.id,
+        data: projectEventData(project),
       });
       return project;
     }),
@@ -366,7 +415,7 @@ export const teamProjectsRouter = createTRPCRouter({
           : (firstStatus(project.ProjectStatus, false) ??
             sortStatuses(project.ProjectStatus)[0]);
 
-      return ctx.db.projectTask.create({
+      const created = await ctx.db.projectTask.create({
         data: {
           task: input.task,
           description: normalizeDescription(input.description) ?? null,
@@ -377,6 +426,13 @@ export const teamProjectsRouter = createTRPCRouter({
           dueDate: input.dueDate ? isoDateToDate(input.dueDate) : null,
         },
       });
+      if (created.editorId !== null) {
+        void notifyTaskAssigned(ctx.db, {
+          taskId: created.id,
+          actorId: ctx.user.id,
+        });
+      }
+      return created;
     }),
 
   updateTask: protectedProcedure
@@ -402,7 +458,17 @@ export const teamProjectsRouter = createTRPCRouter({
         data.status = completionOf(status);
       }
 
-      return ctx.db.projectTask.update({ where: { id: input.id }, data });
+      const updated = await ctx.db.projectTask.update({
+        where: { id: input.id },
+        data,
+      });
+      if (updated.editorId !== null && updated.editorId !== task.editorId) {
+        void notifyTaskAssigned(ctx.db, {
+          taskId: updated.id,
+          actorId: ctx.user.id,
+        });
+      }
+      return updated;
     }),
 
   deleteTask: protectedProcedure
@@ -451,15 +517,22 @@ export const teamProjectsRouter = createTRPCRouter({
         });
       });
       if (previous.status !== null && previous.status !== updated.status) {
+        const completed = updated.status === InstanceStatus.COMPLETED;
         await audit(ctx.db, {
-          action:
-            updated.status === InstanceStatus.COMPLETED
-              ? "PROJECT_COMPLETED"
-              : "PROJECT_REOPENED",
+          action: completed ? "PROJECT_COMPLETED" : "PROJECT_REOPENED",
           actor: actorOf(ctx),
           target: { id: updated.id, name: updated.name },
           team: { id: updated.teamId },
         });
+        emitWebhookEvent(
+          ctx.db,
+          completed ? "project.completed" : "project.reopened",
+          {
+            teamId: updated.teamId,
+            actorId: ctx.user.id,
+            data: projectEventData(updated),
+          },
+        );
       }
       return updated;
     }),

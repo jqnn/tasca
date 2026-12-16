@@ -50,6 +50,23 @@
     "saving": "Saving…",
     "saved": "Saved",
     "error": "Not saved",
-    "required": "Still empty"
+    "required": "Still empty",
+    "choose": "Choose…",
+    "clear": "Clear {label}"
+  },
+  "globalSearch": {
+    "open": "Search",
+    "title": "Search",
+    "description": "Searches processes, project tasks, projects, templates and teams in all your teams.",
+    "placeholder": "Search processes, tasks, projects …",
+    "hint": "Type at least {min} characters. Processes are also found by the values of their details.",
+    "empty": "Nothing found.",
+    "results": "Search results",
+    "processes": "Processes",
+    "tasks": "Project tasks",
+    "projects": "Projects",
+    "templates": "Templates",
+    "teams": "Teams",
+    "team": "Team"
   }
 }

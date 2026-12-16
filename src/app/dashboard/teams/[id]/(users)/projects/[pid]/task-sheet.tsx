@@ -29,6 +29,7 @@ import { isDemoRestrictedError } from "~/lib/demo";
 import { showToast } from "~/lib/utils";
 import { ProjectTaskFields } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-fields";
 import { TaskTimeEntries } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-time-entries";
+import { TaskComments } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-comments";
 import type {
   Members,
   ProjectStatusRow,
@@ -187,6 +188,8 @@ function TaskSheetForm({
           </p>
         </form>
       </Form>
+
+      <TaskComments task={task} editable={editable} className="border-t p-4" />
 
       <TaskTimeEntries
         task={task}

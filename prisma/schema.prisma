@@ -8,38 +8,48 @@ datasource db {
 }
 
 model User {
-  id               Int                @id @default(autoincrement())
-  userName         String             @unique
-  displayName      String?
-  password         String?
-  authMethodId     Int
-  authMethod       AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
-  role             Role               @default(USER)
+  id                 Int                @id @default(autoincrement())
+  userName           String             @unique
+  displayName        String?
+  password           String?
+  authMethodId       Int
+  authMethod         AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
+  role               Role               @default(USER)
   /// Deactivated users cannot sign in and their API keys stop working. Users
   /// are never deleted, so their history (processes, tasks, audit log) stays.
-  active           Boolean            @default(true)
+  active             Boolean            @default(true)
   /// Better Auth's standard user columns. Users sign in with their user name,
   /// so `email` is optional: admins set it for local users, LDAP/AD users get
   /// the directory's `mail` (see src/server/directory-sync.ts). Only admins and
   /// the directory set it, so it counts as verified.
-  email            String?            @unique
-  emailVerified    Boolean            @default(true)
+  email              String?            @unique
+  emailVerified      Boolean            @default(true)
   /// Profile picture the user uploaded: a small data URL (see src/lib/avatar.ts).
-  image            String?            @db.MediumText
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @default(now()) @updatedAt
-  Template         Template[]
-  TemplateInstance InstanceTemplate[]
-  Team             Team[]
-  TeamMember       TeamMember[]
-  TeamInvites      TeamInvite[]
-  Project          Project[]
-  ProjectTask      ProjectTask[]
-  AuditLog         AuditLog[]
-  ApiKey           ApiKey[]
-  Session          Session[]
-  TimeEntry        TimeEntry[]
-  ProcessSchedule  ProcessSchedule[]
+  image              String?            @db.MediumText
+  /// Whether the user gets e-mails about assignments and due work (needs an
+  /// `email` and SMTP, see src/server/mail.ts).
+  emailNotifications Boolean            @default(true)
+  /// Language the user last used tasca in (e.g. "de-DE"); e-mails use it.
+  locale             String?            @db.VarChar(10)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @default(now()) @updatedAt
+  Template           Template[]
+  TemplateInstance   InstanceTemplate[] @relation("ProcessCreatedBy")
+  AssignedProcess    InstanceTemplate[] @relation("ProcessAssignee")
+  CompletedStep      InstanceTask[]
+  Team               Team[]
+  TeamMember         TeamMember[]
+  TeamInvites        TeamInvite[]
+  Project            Project[]
+  ProjectTask        ProjectTask[]
+  AuditLog           AuditLog[]
+  ApiKey             ApiKey[]
+  Session            Session[]
+  TimeEntry          TimeEntry[]
+  ProcessSchedule    ProcessSchedule[]  @relation("ScheduleCreatedBy")
+  AssignedSchedule   ProcessSchedule[]  @relation("ScheduleAssignee")
+  Webhook            Webhook[]
+  TaskComment        TaskComment[]
 }
 
 /// Sign-in session, managed by Better Auth (see src/server/auth). The session
@@ -85,6 +95,13 @@ model Template {
   teamId           Int
   team             Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
   needsSignature   Boolean            @default(false)
+  /// Raised on every change of the template's fields, steps or signature.
+  /// A process remembers the version it was started from (or last updated
+  /// to), so it can tell that its template has changed since.
+  version          Int                @default(1)
+  /// Templates are deactivated instead of deleted, so their processes stay.
+  /// A deactivated template starts no new processes, schedules or projects.
+  active           Boolean            @default(true)
   TemplateTask     TemplateTask[]
   TemplateField    TemplateField[]
   TemplateInstance InstanceTemplate[]
@@ -92,46 +109,65 @@ model Template {
 }
 
 model TemplateField {
-  id            Int             @id @default(autoincrement())
-  label         String
-  placeHolder   String?
-  fieldType     FieldType       @default(TEXT)
-  order         Int
-  templateId    Int
-  template      Template        @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  FieldInstance InstanceField[]
+  id             Int             @id @default(autoincrement())
+  label          String
+  placeHolder    String?
+  fieldType      FieldType       @default(TEXT)
+  /// SELECT only: the choices, a JSON array of strings (see src/lib/process-fields.ts).
+  options        Json?
+  order          Int
+  templateId     Int
+  template       Template        @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  FieldInstance  InstanceField[]
+  ConditionTasks TemplateTask[]
 }
 
 model TemplateTask {
-  id           Int            @id @default(autoincrement())
-  task         String
-  description  String         @db.Text
-  order        Int
-  templateId   Int
-  template     Template       @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  InstanceTask InstanceTask[]
+  id               Int            @id @default(autoincrement())
+  task             String
+  description      String         @db.Text
+  order            Int
+  templateId       Int
+  template         Template       @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  /// Optional condition: the step only applies if the SELECT field
+  /// `conditionFieldId` holds one of `conditionValues` (a JSON array of
+  /// strings). Deleting the field removes the condition.
+  conditionFieldId Int?
+  conditionField   TemplateField? @relation(fields: [conditionFieldId], references: [id], onDelete: SetNull)
+  conditionValues  Json?
+  InstanceTask     InstanceTask[]
+
+  @@index([conditionFieldId])
 }
 
 model InstanceTemplate {
-  id            Int              @id @default(autoincrement())
-  templateId    Int
-  template      Template         @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  createdAt     DateTime         @default(now())
-  closedAt      DateTime?
-  createdById   Int?
-  createdBy     User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  status        InstanceStatus   @default(OPEN)
-  teamId        Int
-  team          Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  InstanceField InstanceField[]
-  InstanceTask  InstanceTask[]
-  Signature     Signature?
+  id              Int              @id @default(autoincrement())
+  templateId      Int
+  template        Template         @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  createdAt       DateTime         @default(now())
+  closedAt        DateTime?
+  createdById     Int?
+  createdBy       User?            @relation("ProcessCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  status          InstanceStatus   @default(OPEN)
+  teamId          Int
+  team            Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  /// `Template.version` the process' fields and steps were copied from.
+  templateVersion Int              @default(1)
+  /// Team member responsible for the process.
+  assigneeId      Int?
+  assignee        User?            @relation("ProcessAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// Day the process should be completed by.
+  dueDate         DateTime?        @db.Date
+  InstanceField   InstanceField[]
+  InstanceTask    InstanceTask[]
+  Signature       Signature?
   /// Set when the process was started by a recurring schedule.
-  scheduleId    Int?
-  schedule      ProcessSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  scheduleId      Int?
+  schedule        ProcessSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
   @@index([teamId, status, id])
   @@index([scheduleId, id])
+  @@index([assigneeId, status])
 }
 
 /// Starts a process from its template on a recurring schedule, e.g. "every
@@ -159,7 +195,12 @@ model ProcessSchedule {
   lastRunAt        DateTime?
   active           Boolean            @default(true)
   createdById      Int?
-  createdBy        User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy        User?              @relation("ScheduleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Assignee of the processes the schedule starts.
+  assigneeId       Int?
+  assignee         User?              @relation("ScheduleAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// Due date of the processes the schedule starts, in days after the start.
+  dueAfterDays     Int?
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   InstanceTemplate InstanceTemplate[]
@@ -168,28 +209,57 @@ model ProcessSchedule {
   @@index([templateId])
 }
 
+/// A field of a process. Label, type and choices are copied from the
+/// template field when the process starts, so later template changes do not
+/// rewrite the process. `fieldId` links the template field the copy came
+/// from (`null` once it was deleted).
 model InstanceField {
-  id         Int              @id @default(autoincrement())
-  value      String           @db.Text
-  updatedAt  DateTime         @updatedAt
-  fieldId    Int
-  field      TemplateField    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
-  instanceId Int
-  instance   InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  id             Int              @id @default(autoincrement())
+  value          String           @db.Text
+  updatedAt      DateTime         @updatedAt
+  fieldId        Int?
+  field          TemplateField?   @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+  label          String
+  placeHolder    String?
+  fieldType      FieldType        @default(TEXT)
+  /// SELECT only: the choices, a JSON array of strings.
+  options        Json?
+  order          Int
+  instanceId     Int
+  instance       InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  ConditionTasks InstanceTask[]
 
   @@unique([instanceId, fieldId])
 }
 
+/// A step of a process, copied from the template step when the process
+/// starts (see InstanceField). `taskId` links the template step the copy came
+/// from (`null` once it was deleted).
 model InstanceTask {
-  id         Int              @id @default(autoincrement())
-  updatedAt  DateTime         @updatedAt
-  status     InstanceStatus   @default(OPEN)
-  taskId     Int
-  task       TemplateTask     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  instanceId Int
-  instance   InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  id               Int              @id @default(autoincrement())
+  updatedAt        DateTime         @updatedAt
+  status           StepStatus       @default(OPEN)
+  taskId           Int?
+  task             TemplateTask?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  title            String
+  description      String           @db.Text
+  order            Int
+  /// Copy of the template step's condition, pointing to the process' field.
+  conditionFieldId Int?
+  conditionField   InstanceField?   @relation(fields: [conditionFieldId], references: [id], onDelete: SetNull)
+  conditionValues  Json?
+  /// Free-text note of whoever worked on the step.
+  note             String?          @db.Text
+  /// When and by whom the step was completed or marked as not applicable.
+  completedAt      DateTime?
+  completedById    Int?
+  completedBy      User?            @relation(fields: [completedById], references: [id], onDelete: SetNull)
+  instanceId       Int
+  instance         InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@unique([instanceId, taskId])
+  @@index([conditionFieldId])
+  @@index([completedById])
 }
 
 model Signature {
@@ -212,6 +282,30 @@ model Team {
   Template         Template[]
   InstanceTemplate InstanceTemplate[]
   Project          Project[]
+  Webhook          Webhook[]
+}
+
+/// Team webhook: tasca POSTs the team's events (`events`, a list of event
+/// names) as JSON to `url`, signed with `secret` (see src/server/webhooks.ts).
+model Webhook {
+  id          Int       @id @default(autoincrement())
+  teamId      Int
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  url         String    @db.VarChar(2000)
+  secret      String    @db.VarChar(64)
+  events      Json
+  active      Boolean   @default(true)
+  createdById Int?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  /// Outcome of the last delivery: the HTTP status, or an error message when
+  /// no response arrived.
+  lastSentAt  DateTime?
+  lastStatus  Int?
+  lastError   String?
+
+  @@index([teamId])
 }
 
 model TeamMember {
@@ -286,6 +380,23 @@ model ProjectTask {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   TimeEntry     TimeEntry[]
+  TaskComment   TaskComment[]
+}
+
+/// Comment on a project task. Only its author can change it; the author or a
+/// team administrator can delete it.
+model TaskComment {
+  id        Int         @id @default(autoincrement())
+  taskId    Int
+  task      ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    Int?
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  body      String      @db.Text
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([taskId, createdAt])
+  @@index([userId])
 }
 
 /// Time a user spent on a project task. A task can have any number of
@@ -392,6 +503,17 @@ enum SecurityType {
 enum FieldType {
   TEXT
   NUMBER
+  /// A calendar day, stored as YYYY-MM-DD.
+  DATE
+  /// One of the field's `options`.
+  SELECT
+}
+
+/// State of a process step. SKIPPED = marked as not applicable.
+enum StepStatus {
+  OPEN
+  COMPLETED
+  SKIPPED
 }
 
 enum ScheduleFrequency {

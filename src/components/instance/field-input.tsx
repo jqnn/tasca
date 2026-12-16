@@ -3,7 +3,15 @@
 import { Label } from "~/components/ui/label";
 import { Input } from "~/components/ui/input";
 import * as React from "react";
-import type { InstanceField, TemplateField } from "@prisma/client";
+import type { InstanceField } from "@prisma/client";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import { stringList } from "~/lib/process-fields";
 import { api } from "~/trpc/react";
 import { cn, showErrorToast } from "~/lib/utils";
 import { useTranslations } from "next-intl";
@@ -40,17 +48,30 @@ function SaveIndicator({ state }: { state: SaveState }) {
   );
 }
 
+/** A field of a process, as copied from its template. */
+export type ProcessField = Pick<
+  InstanceField,
+  | "id"
+  | "instanceId"
+  | "value"
+  | "label"
+  | "placeHolder"
+  | "fieldType"
+  | "options"
+>;
+
+/** Choice list of a SELECT field; `none` clears the value. */
+const NONE = "__none__";
+
 export default function FieldInput({
-  instance,
   field,
   disabled,
 }: {
-  instance: InstanceField;
-  field: TemplateField;
+  field: ProcessField;
   disabled: boolean;
 }) {
   const t = useTranslations();
-  const [value, setValue] = React.useState<string>(instance.value);
+  const [value, setValue] = React.useState<string>(field.value);
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
 
   const utils = api.useUtils();
@@ -62,24 +83,24 @@ export default function FieldInput({
     },
     onSuccess: () => {
       setSaveState("saved");
-      void utils.instance.find.invalidate({ id: instance.instanceId });
+      void utils.instance.find.invalidate({ id: field.instanceId });
     },
   });
 
   const updateMutationRef = React.useRef(updateMutation);
-  const instanceIdRef = React.useRef(instance.id);
+  const fieldIdRef = React.useRef(field.id);
 
   React.useEffect(() => {
     updateMutationRef.current = updateMutation;
-    instanceIdRef.current = instance.id;
-  }, [updateMutation, instance.id]);
+    fieldIdRef.current = field.id;
+  }, [updateMutation, field.id]);
 
   const debouncedUpdate = React.useMemo<
     ReturnType<typeof debounce<(value: string) => void>>
   >(() => {
     return debounce((newValue: string) => {
       updateMutationRef.current.mutate({
-        id: instanceIdRef.current,
+        id: fieldIdRef.current,
         value: newValue,
       });
     }, 350);
@@ -98,15 +119,88 @@ export default function FieldInput({
     return () => clearTimeout(timeout);
   }, [saveState]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value;
+  const change = (newValue: string, immediately = false) => {
     setValue(newValue);
     setSaveState("pending");
     debouncedUpdate(newValue);
+    // choices and dates are picked, not typed: save right away
+    if (immediately) debouncedUpdate.flush();
   };
 
-  const id = `field-${instance.id}`;
+  const id = `field-${field.id}`;
   const missing = !disabled && value.trim() === "";
+  const options = stringList(field.options);
+  // a value chosen before the choices changed stays visible
+  if (
+    value !== "" &&
+    field.fieldType === "SELECT" &&
+    !options.includes(value)
+  ) {
+    options.unshift(value);
+  }
+
+  let control: React.ReactNode;
+  if (field.fieldType === "SELECT") {
+    control = disabled ? (
+      <Input
+        id={id}
+        value={value}
+        readOnly
+        className="read-only:bg-muted/50 h-10 read-only:shadow-none"
+      />
+    ) : (
+      <Select
+        value={value === "" ? undefined : value}
+        onValueChange={(next) => change(next === NONE ? "" : next, true)}
+      >
+        <SelectTrigger
+          id={id}
+          className="h-10 w-full data-[size=default]:h-10"
+          aria-invalid={saveState === "error" ? true : undefined}
+        >
+          <SelectValue
+            placeholder={field.placeHolder ?? t("components.field.choose")}
+          />
+        </SelectTrigger>
+        <SelectContent>
+          {value !== "" && (
+            <SelectItem value={NONE}>
+              <span className="text-muted-foreground">
+                {t("components.field.clear", { label: field.label })}
+              </span>
+            </SelectItem>
+          )}
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  } else {
+    control = (
+      <Input
+        id={id}
+        value={value}
+        placeholder={field.placeHolder ?? undefined}
+        type={
+          field.fieldType === "DATE"
+            ? "date"
+            : field.fieldType === "NUMBER"
+              ? "number"
+              : "text"
+        }
+        // completed processes stay readable (and copyable), just not editable
+        readOnly={disabled}
+        onChange={(event) =>
+          change(event.target.value, field.fieldType === "DATE")
+        }
+        aria-invalid={saveState === "error" ? true : undefined}
+        className="read-only:bg-muted/50 h-10 read-only:shadow-none"
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -127,17 +221,7 @@ export default function FieldInput({
           <SaveIndicator state={saveState} />
         </span>
       </div>
-      <Input
-        id={id}
-        value={value}
-        placeholder={field.placeHolder ?? undefined}
-        type={field.fieldType.toLowerCase()}
-        // completed processes stay readable (and copyable), just not editable
-        readOnly={disabled}
-        onChange={handleChange}
-        aria-invalid={saveState === "error" ? true : undefined}
-        className="read-only:bg-muted/50 h-10 read-only:shadow-none"
-      />
+      {control}
     </div>
   );
 }

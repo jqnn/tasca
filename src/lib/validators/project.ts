@@ -3,10 +3,12 @@ import { InstanceStatus } from "@prisma/client";
 import { PROJECT_STATUS_COLORS } from "~/lib/project-status";
 import { description, id, name, reorderItems, task } from "./common";
 import {
+  COMMENT_MAX,
   STATUS_NAME_MAX,
   TASK_DESCRIPTION_MAX,
   TIME_ENTRY_MINUTES_MAX,
   TIME_ENTRY_NOTE_MAX,
+  TIME_REPORT_MAX_DAYS,
 } from "./limits";
 
 /** Calendar day `YYYY-MM-DD` (no time, no time zone). */
@@ -45,6 +47,8 @@ export const createProjectInput = z.object({
   name,
   description: description.optional(),
   teamId: id,
+  /** Template of the same team whose steps become the project's tasks. */
+  templateId: id.nullish(),
 });
 export type CreateProjectInput = z.infer<typeof createProjectInput>;
 
@@ -128,3 +132,45 @@ export const updateTimeEntryInput = z.object({
   note: timeEntryNote.nullable().optional(),
 });
 export type UpdateTimeEntryInput = z.infer<typeof updateTimeEntryInput>;
+
+/** Comment text; surrounding whitespace is dropped, line breaks stay. */
+export const commentBody = z.string().trim().min(1).max(COMMENT_MAX);
+
+export const createTaskCommentInput = z.object({
+  taskId: id,
+  body: commentBody,
+});
+
+export const updateTaskCommentInput = z.object({
+  id,
+  body: commentBody,
+});
+
+/**
+ * Time booked in a team between two days (both included), optionally only
+ * on one project or by one person.
+ */
+export const timeReportInput = z
+  .object({
+    teamId: id,
+    from: isoDate,
+    to: isoDate,
+    projectId: id.nullish(),
+    userId: id.nullish(),
+  })
+  .refine((value) => value.from <= value.to, {
+    message: "`from` must not be after `to`",
+    path: ["to"],
+  })
+  .refine(
+    (value) =>
+      (isoDateToDate(value.to).getTime() -
+        isoDateToDate(value.from).getTime()) /
+        86_400_000 <
+      TIME_REPORT_MAX_DAYS,
+    {
+      message: `At most ${TIME_REPORT_MAX_DAYS} days`,
+      path: ["to"],
+    },
+  );
+export type TimeReportInput = z.infer<typeof timeReportInput>;

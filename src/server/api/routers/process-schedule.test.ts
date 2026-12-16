@@ -34,6 +34,24 @@ afterEach(() => {
 });
 
 describe("processSchedule.create", () => {
+  it("rejects schedules for a deactivated template", async () => {
+    mock.db.template!.findUnique!.mockResolvedValue({
+      teamId: 7,
+      active: false,
+    });
+
+    await expect(
+      createTestCaller(mock).processSchedule.create({
+        templateId: 11,
+        frequency: "MONTHLY",
+        interval: 1,
+        dayOfMonth: 1,
+        startDate: "2026-12-13",
+      }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.db.processSchedule!.create).not.toHaveBeenCalled();
+  });
+
   it("stores the rule and the first run day", async () => {
     await createTestCaller(mock).processSchedule.create({
       templateId: 11,
@@ -57,9 +75,48 @@ describe("processSchedule.create", () => {
           month: null,
           startDate: day("2026-12-13"),
           nextRunOn: day("2027-01-01"),
+          assigneeId: null,
+          dueAfterDays: null,
         },
       }),
     );
+  });
+
+  it("stores the assignee and the due date offset", async () => {
+    await createTestCaller(mock).processSchedule.create({
+      templateId: 11,
+      frequency: "DAILY",
+      interval: 1,
+      startDate: "2026-12-13",
+      assigneeId: 5,
+      dueAfterDays: 3,
+    });
+
+    expect(mock.db.processSchedule!.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          assigneeId: 5,
+          dueAfterDays: 3,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("rejects an assignee outside the team", async () => {
+    mock.db
+      .teamMember!.findUnique!.mockResolvedValueOnce({ role: "OWNER" })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      createTestCaller(mock).processSchedule.create({
+        templateId: 11,
+        frequency: "DAILY",
+        interval: 1,
+        startDate: "2026-12-13",
+        assigneeId: 5,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mock.db.processSchedule!.create).not.toHaveBeenCalled();
   });
 
   it("runs today when today is an occurrence", async () => {
@@ -112,6 +169,65 @@ describe("processSchedule.create", () => {
       }),
     ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     expect(mock.db.processSchedule!.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("processSchedule.update", () => {
+  const current = {
+    id: 4,
+    active: true,
+    frequency: "MONTHLY",
+    interval: 1,
+    weekday: null,
+    dayOfMonth: 1,
+    month: null,
+    startDate: day("2026-12-13"),
+    nextRunOn: day("2027-01-01"),
+  };
+
+  beforeEach(() => {
+    mock.db
+      .processSchedule!.findUnique!.mockResolvedValueOnce({
+        template: { teamId: 7 },
+      })
+      .mockResolvedValueOnce(current);
+  });
+
+  it("keeps the next run when only the assignee changes", async () => {
+    await createTestCaller(mock).processSchedule.update({
+      id: 4,
+      frequency: "MONTHLY",
+      interval: 1,
+      dayOfMonth: 1,
+      startDate: "2026-12-13",
+      assigneeId: 5,
+      dueAfterDays: null,
+    });
+
+    expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { assigneeId: 5, dueAfterDays: null },
+      }),
+    );
+  });
+
+  it("moves the next run when the rule changes", async () => {
+    await createTestCaller(mock).processSchedule.update({
+      id: 4,
+      frequency: "MONTHLY",
+      interval: 1,
+      dayOfMonth: 15,
+      startDate: "2026-12-13",
+    });
+
+    expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          dayOfMonth: 15,
+          nextRunOn: day("2026-12-15"),
+        }) as unknown,
+      }),
+    );
   });
 });
 

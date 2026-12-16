@@ -20,6 +20,8 @@ import {
   upcomingOccurrences,
 } from "~/lib/process-schedule";
 import { dateToIsoDate, isoDate, isoDateToDate } from "~/lib/validators";
+import { DUE_AFTER_DAYS_MAX } from "~/lib/validators/limits";
+import { personName } from "~/components/instance/process-people";
 
 export type ProcessSchedule =
   RouterOutputs["processSchedule"]["findByTemplate"][number];
@@ -60,6 +62,8 @@ function defaultValues(
       dayOfMonth: 1,
       month: "1",
       startDate: dateToIsoDate(today),
+      assigneeId: "none",
+      dueAfterDays: undefined,
     };
   }
   return {
@@ -69,18 +73,23 @@ function defaultValues(
     dayOfMonth: schedule.dayOfMonth ?? 1,
     month: String(schedule.month ?? 1),
     startDate: dateToIsoDate(schedule.startDate),
+    assigneeId:
+      schedule.assigneeId !== null ? String(schedule.assigneeId) : "none",
+    dueAfterDays: schedule.dueAfterDays ?? undefined,
   };
 }
 
 /** Creates a schedule for `templateId`, or edits `schedule`. */
 export default function ScheduleDialog({
   templateId,
+  teamId,
   schedule,
   open,
   setOpen,
   onSaved,
 }: {
   templateId: number;
+  teamId: number;
   schedule: ProcessSchedule | null;
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -90,6 +99,26 @@ export default function ScheduleDialog({
   const names = useCalendarNames();
   const createMutation = api.processSchedule.create.useMutation();
   const updateMutation = api.processSchedule.update.useMutation();
+  const { data: members } = api.teamMember.findAll.useQuery({ id: teamId });
+  const memberOptions = [
+    { value: "none", label: t("team.process.unassigned") },
+    ...(members ?? []).map((member) => ({
+      value: String(member.userId),
+      label: personName(member.user),
+    })),
+  ];
+  // the assignee may have left the team since
+  if (
+    schedule?.assignee &&
+    !memberOptions.some(
+      (option) => option.value === String(schedule.assigneeId),
+    )
+  ) {
+    memberOptions.push({
+      value: String(schedule.assignee.id),
+      label: personName(schedule.assignee),
+    });
+  }
 
   const frequencyOptions = SCHEDULE_FREQUENCIES.map((frequency) => ({
     value: frequency,
@@ -131,6 +160,8 @@ export default function ScheduleDialog({
           frequencyOptions={frequencyOptions}
           weekdayOptions={weekdayOptions}
           monthOptions={monthOptions}
+          memberOptions={memberOptions}
+          membersLoading={!members}
         />
       )}
     </FormDialog>
@@ -150,11 +181,15 @@ function ScheduleFields({
   frequencyOptions,
   weekdayOptions,
   monthOptions,
+  memberOptions,
+  membersLoading,
 }: {
   control: ScheduleControl;
   frequencyOptions: Option[];
   weekdayOptions: Option[];
   monthOptions: Option[];
+  memberOptions: Option[];
+  membersLoading: boolean;
 }) {
   const t = useTranslations();
   const values = useWatch({ control });
@@ -221,6 +256,24 @@ function ScheduleFields({
         description={t("forms.schedule.startDateHint")}
         required
       />
+
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <SelectField
+          control={control}
+          name="assigneeId"
+          label={t("forms.schedule.assignee")}
+          options={memberOptions}
+          loading={membersLoading}
+        />
+        <NumberField
+          control={control}
+          name="dueAfterDays"
+          label={t("forms.schedule.dueAfterDays")}
+          description={t("forms.schedule.dueAfterDaysHint")}
+          min={0}
+          max={DUE_AFTER_DAYS_MAX}
+        />
+      </div>
 
       <SchedulePreview values={values} />
     </>

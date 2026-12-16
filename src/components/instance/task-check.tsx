@@ -3,14 +3,14 @@
 import * as React from "react";
 import { api } from "~/trpc/react";
 import { showErrorToast } from "~/lib/utils";
-import type { InstanceStatus } from "@prisma/client";
+import type { InstanceStatus, StepStatus } from "@prisma/client";
 import { useTranslations } from "next-intl";
 
 /**
  * Local copy of a status prop that is reset whenever the prop itself changes
  * (e.g. after the parent query was refetched).
  */
-function useSyncedStatus(status: InstanceStatus) {
+function useSyncedStatus<S extends string>(status: S) {
   const [current, setCurrent] = React.useState(status);
   const [previous, setPrevious] = React.useState(status);
   if (status !== previous) {
@@ -21,19 +21,19 @@ function useSyncedStatus(status: InstanceStatus) {
 }
 
 /**
- * Checked state of a process task. Ticking updates the UI right away and
- * rolls back if the server rejects the change.
+ * State of a process step (open, completed or not applicable). Changes show
+ * right away and roll back if the server rejects them.
  */
-export function useInstanceTaskCheck(task: {
+export function useInstanceStepStatus(task: {
   id: number;
   instanceId: number;
-  status: InstanceStatus;
+  status: StepStatus;
 }) {
   const t = useTranslations();
   const utils = api.useUtils();
-  const [status, setStatus] = useSyncedStatus(task.status);
+  const [status, setStatus] = useSyncedStatus<StepStatus>(task.status);
 
-  const { mutate } = api.instance.updateState.useMutation({
+  const { mutate } = api.instance.updateStepStatus.useMutation({
     onError: () => {
       setStatus(task.status);
       showErrorToast(t);
@@ -46,12 +46,12 @@ export function useInstanceTaskCheck(task: {
     },
   });
 
-  const setChecked = (checked: boolean) => {
-    setStatus(checked ? "COMPLETED" : "OPEN");
-    mutate({ id: task.id, value: checked });
+  const change = (next: StepStatus) => {
+    setStatus(next);
+    mutate({ id: task.id, status: next });
   };
 
-  return [status === "COMPLETED", setChecked] as const;
+  return [status, change] as const;
 }
 
 /** Checked state of a project task, with the same optimistic behaviour. */
@@ -62,7 +62,7 @@ export function useProjectTaskCheck(task: {
 }) {
   const t = useTranslations();
   const utils = api.useUtils();
-  const [status, setStatus] = useSyncedStatus(task.status);
+  const [status, setStatus] = useSyncedStatus<InstanceStatus>(task.status);
 
   const { mutate } = api.teamProjects.updateState.useMutation({
     onError: () => {

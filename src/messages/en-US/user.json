@@ -97,5 +97,14 @@
       "title": "Reactivated",
       "message": "The user can sign in again."
     }
+  },
+  "notifications": {
+    "menu": "Notifications",
+    "title": "Notifications",
+    "description": "tasca can e-mail you when work is assigned to you and when it is due.",
+    "email": "E-mail notifications",
+    "emailHint": "E-mails go to {email}.",
+    "noEmail": "Your account has no e-mail address. Ask an administrator to add one.",
+    "unavailable": "This tasca instance does not send e-mails."
   }
 }

@@ -528,6 +528,9 @@ describe("REST API", () => {
       active: true,
       createdById: 4,
       createdBy: { id: 4, userName: "j.doe", displayName: null },
+      assigneeId: null,
+      assignee: null,
+      dueAfterDays: null,
       createdAt: new Date("2026-12-13T10:00:00Z"),
       updatedAt: new Date("2026-12-13T10:00:00Z"),
       InstanceTemplate: [],
@@ -538,7 +541,10 @@ describe("REST API", () => {
       db.teamMember.findUnique.mockResolvedValue({
         role: "ADMINISTRATOR",
       } as never);
-      db.template.findUnique.mockResolvedValue({ teamId: 3 } as never);
+      db.template.findUnique.mockResolvedValue({
+        teamId: 3,
+        active: true,
+      } as never);
       db.processSchedule.findUnique.mockResolvedValue(scheduleRow as never);
       db.processSchedule.count.mockResolvedValue(0);
       db.processSchedule.create.mockResolvedValue(scheduleRow as never);
@@ -576,6 +582,8 @@ describe("REST API", () => {
         lastRunAt: null,
         lastProcess: null,
         createdBy: { id: 4, userName: "j.doe", displayName: null },
+        assignee: null,
+        dueAfterDays: null,
         createdAt: "2026-12-13T10:00:00.000Z",
         updatedAt: "2026-12-13T10:00:00.000Z",
       });

@@ -12,6 +12,7 @@ import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { beautifyFieldType, showErrorToast, showToast } from "~/lib/utils";
 import CreateTemplateFieldDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-field";
 import { useTranslations } from "next-intl";
+import { stringList } from "~/lib/process-fields";
 
 export default function TemplateFieldsTable({
   templateId,
@@ -23,6 +24,7 @@ export default function TemplateFieldsTable({
   const t = useTranslations();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
+  const [editId, setEditId] = React.useState<number | null>(null);
   const utils = api.useUtils();
   const tableData = React.useMemo(
     () => [...fields].sort((a, b) => a.order - b.order),
@@ -55,7 +57,14 @@ export default function TemplateFieldsTable({
       textColumn("fieldType", t("common.type"), (type) =>
         beautifyFieldType(t, type),
       ),
-      TableActions(t("common.table.actions"), null, (id) => setDeleteId(id)),
+      textColumn("options", t("team.templates.choices"), (options) =>
+        stringList(options).join(", "),
+      ),
+      TableActions(
+        t("common.table.actions"),
+        (id) => setEditId(id),
+        (id) => setDeleteId(id),
+      ),
     ],
     [t],
   );
@@ -80,6 +89,21 @@ export default function TemplateFieldsTable({
             order={tableData.length + 1}
             open={createOpen}
             setOpen={setCreateOpen}
+            onCreate={() => {
+              void utils.template.find.invalidate({ id: templateId });
+            }}
+          />
+        )}
+
+        {editId !== null && (
+          <CreateTemplateFieldDialog
+            templateId={templateId}
+            order={0}
+            field={fields.find((field) => field.id === editId)}
+            open={true}
+            setOpen={(value) => {
+              if (!value) setEditId(null);
+            }}
             onCreate={() => {
               void utils.template.find.invalidate({ id: templateId });
             }}

@@ -22,9 +22,23 @@ export type DemoTemplate = {
   name: DemoText;
   description: DemoText;
   needsSignature?: boolean;
-  fields: { label: DemoText; placeHolder?: DemoText; type?: FieldType }[];
-  tasks: { task: DemoText; description: DemoText }[];
+  fields: {
+    label: DemoText;
+    placeHolder?: DemoText;
+    type?: FieldType;
+    /** SELECT fields only. */
+    options?: DemoText[];
+  }[];
+  tasks: {
+    task: DemoText;
+    description: DemoText;
+    /** Only applies if field number `field` (0-based) holds one of `values`. */
+    condition?: { field: number; values: DemoText[] };
+  }[];
 };
+
+/** A field value: text, or for DATE fields a day relative to the seed run. */
+export type DemoValue = DemoText | string | { inDays: number };
 
 export type DemoProcess = {
   template: string;
@@ -32,11 +46,14 @@ export type DemoProcess = {
   /** Days before the seed run the process was started. */
   startedDaysAgo: number;
   /** One value per template field; an empty string leaves the field open. */
-  values: (DemoText | string)[];
+  values: DemoValue[];
   /** Number of leading tasks that are ticked off. */
   done: number;
   /** Set for completed processes: days before the seed run it was closed. */
   closedDaysAgo?: number;
+  assignee?: DemoUserKey;
+  /** Due date relative to the seed run (negative: overdue). */
+  dueInDays?: number;
 };
 
 export type DemoProject = {
@@ -159,6 +176,14 @@ const workstation: DemoTemplate = {
       placeHolder: ["First and last name", "Vor- und Nachname"],
     },
     { label: ["Ticket number", "Ticketnummer"], type: "NUMBER" },
+    {
+      label: ["Device type", "Gerätetyp"],
+      type: "SELECT",
+      options: [
+        ["Desktop", "Desktop"],
+        ["Laptop", "Laptop"],
+      ],
+    },
   ],
   tasks: [
     {
@@ -181,6 +206,14 @@ const workstation: DemoTemplate = {
         "Join the device and move it to the correct OU.",
         "Gerät aufnehmen und in die richtige OU verschieben.",
       ],
+    },
+    {
+      task: ["Enable disk encryption", "Festplattenverschlüsselung aktivieren"],
+      description: [
+        "Enable BitLocker and store the recovery key in the directory.",
+        "BitLocker aktivieren und den Wiederherstellungsschlüssel im Verzeichnis ablegen.",
+      ],
+      condition: { field: 3, values: [["Laptop", "Laptop"]] },
     },
     {
       task: ["Install standard software", "Standardsoftware installieren"],
@@ -216,10 +249,7 @@ const onboarding: DemoTemplate = {
   fields: [
     { label: ["Name", "Name"] },
     { label: ["Department", "Abteilung"] },
-    {
-      label: ["First working day", "Erster Arbeitstag"],
-      placeHolder: ["YYYY-MM-DD", "TT.MM.JJJJ"],
-    },
+    { label: ["First working day", "Erster Arbeitstag"], type: "DATE" },
   ],
   tasks: [
     {
@@ -418,22 +448,36 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
         template: "workstation",
         createdBy: "demo",
         startedDaysAgo: 1,
-        values: ["PC-0142", ["Lena Fischer", "Lena Fischer"], "4711"],
+        values: [
+          "PC-0142",
+          ["Lena Fischer", "Lena Fischer"],
+          "4711",
+          ["Laptop", "Laptop"],
+        ],
         done: 3,
+        assignee: "demo",
+        dueInDays: 2,
       },
       {
         template: "workstation",
         createdBy: "james",
         startedDaysAgo: 0,
-        values: ["PC-0143", "", ""],
+        values: ["PC-0143", "", "", ""],
         done: 0,
+        assignee: "james",
+        dueInDays: -1,
       },
       {
         template: "workstation",
         createdBy: "james",
         startedDaysAgo: 9,
-        values: ["PC-0137", ["Tom Wagner", "Tom Wagner"], "4689"],
-        done: 6,
+        values: [
+          "PC-0137",
+          ["Tom Wagner", "Tom Wagner"],
+          "4689",
+          ["Desktop", "Desktop"],
+        ],
+        done: 7,
         closedDaysAgo: 8,
       },
       {
@@ -443,7 +487,7 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
         values: [
           ["Lena Fischer", "Lena Fischer"],
           ["Marketing", "Marketing"],
-          ["next Monday", "nächster Montag"],
+          { inDays: 5 },
         ],
         done: 2,
       },

@@ -3,8 +3,19 @@
  * line with the schemas in `openapi.ts`: they are the public contract, while
  * the tRPC procedures behind them may change with the UI.
  */
-import type { FieldType, InstanceStatus, Role, TeamRole } from "@prisma/client";
+import type {
+  FieldType,
+  InstanceStatus,
+  Role,
+  StepStatus,
+  TeamRole,
+} from "@prisma/client";
 import { dateToIsoDate } from "~/lib/validators";
+import {
+  isStepVisible,
+  processProgress,
+  stringList,
+} from "~/lib/process-fields";
 
 type UserRow = { id: number; userName: string; displayName: string | null };
 
@@ -178,6 +189,7 @@ export function serializeTemplate(template: {
   name: string;
   description: string | null;
   needsSignature: boolean;
+  active: boolean;
   createdAt: Date;
   createdBy: UserRow | null;
 }) {
@@ -187,6 +199,7 @@ export function serializeTemplate(template: {
     name: template.name,
     description: template.description,
     needsSignature: template.needsSignature,
+    active: template.active,
     createdAt: template.createdAt.toISOString(),
     createdBy: serializeUser(template.createdBy),
   };
@@ -207,6 +220,8 @@ export function serializeSchedule(schedule: {
   createdAt: Date;
   updatedAt: Date;
   createdBy: UserRow | null;
+  assignee: UserRow | null;
+  dueAfterDays: number | null;
   InstanceTemplate: { id: number; status: InstanceStatus; createdAt: Date }[];
 }) {
   const last = schedule.InstanceTemplate[0];
@@ -229,11 +244,19 @@ export function serializeSchedule(schedule: {
           createdAt: last.createdAt.toISOString(),
         }
       : null,
+    assignee: serializeUser(schedule.assignee),
+    dueAfterDays: schedule.dueAfterDays,
     createdBy: serializeUser(schedule.createdBy),
     createdAt: schedule.createdAt.toISOString(),
     updatedAt: schedule.updatedAt.toISOString(),
   };
 }
+
+type StepRow = {
+  status: StepStatus;
+  conditionFieldId: number | null;
+  conditionValues: unknown;
+};
 
 type ProcessRow = {
   id: number;
@@ -243,11 +266,15 @@ type ProcessRow = {
   closedAt: Date | null;
   template: { id: number; name: string };
   createdBy: UserRow | null;
+  assignee: UserRow | null;
+  dueDate: Date | null;
   scheduleId: number | null;
-  InstanceTask: { status: InstanceStatus }[];
+  InstanceTask: StepRow[];
+  InstanceField: { id: number; value: string }[];
 };
 
 export function serializeProcess(process: ProcessRow) {
+  const progress = processProgress(process);
   return {
     id: process.id,
     teamId: process.teamId,
@@ -256,34 +283,48 @@ export function serializeProcess(process: ProcessRow) {
     createdAt: process.createdAt.toISOString(),
     closedAt: process.closedAt?.toISOString() ?? null,
     createdBy: serializeUser(process.createdBy),
+    assignee: serializeUser(process.assignee),
+    dueDate: process.dueDate ? dateToIsoDate(process.dueDate) : null,
     scheduleId: process.scheduleId,
-    progress: progressOf(process.InstanceTask),
+    progress: { total: progress.total, completed: progress.done },
   };
 }
 
 export function serializeProcessDetail(
   process: ProcessRow & {
-    template: { id: number; name: string; description: string | null };
-    InstanceTask: {
+    template: {
       id: number;
-      status: InstanceStatus;
+      name: string;
+      description: string | null;
+      version: number;
+    };
+    templateVersion: number;
+    InstanceTask: (StepRow & {
+      id: number;
       updatedAt: Date;
-      task: { task: string; description: string; order: number };
-    }[];
+      title: string;
+      description: string;
+      order: number;
+      note: string | null;
+      completedAt: Date | null;
+      completedBy: UserRow | null;
+    })[];
     InstanceField: {
       id: number;
       value: string;
       updatedAt: Date;
-      field: {
-        label: string;
-        placeHolder: string | null;
-        fieldType: FieldType;
-        order: number;
-      };
+      label: string;
+      placeHolder: string | null;
+      fieldType: FieldType;
+      options: unknown;
+      order: number;
     }[];
     Signature: { signature: string | null } | null;
   },
 ) {
+  const values = new Map(
+    process.InstanceField.map((field) => [field.id, field.value]),
+  );
   return {
     ...serializeProcess(process),
     template: {
@@ -291,24 +332,32 @@ export function serializeProcessDetail(
       name: process.template.name,
       description: process.template.description,
     },
+    templateChanged: process.templateVersion < process.template.version,
     tasks: [...process.InstanceTask]
-      .sort((a, b) => a.task.order - b.task.order || a.id - b.id)
+      .sort((a, b) => a.order - b.order || a.id - b.id)
       .map((task) => ({
         id: task.id,
-        title: task.task.task,
-        description: task.task.description,
-        order: task.task.order,
+        title: task.title,
+        description: task.description,
+        order: task.order,
         completed: task.status === "COMPLETED",
+        status: task.status,
+        applicable: isStepVisible(task, values),
+        note: task.note,
+        completedAt: task.completedAt?.toISOString() ?? null,
+        completedBy: serializeUser(task.completedBy),
         updatedAt: task.updatedAt.toISOString(),
       })),
     fields: [...process.InstanceField]
-      .sort((a, b) => a.field.order - b.field.order || a.id - b.id)
+      .sort((a, b) => a.order - b.order || a.id - b.id)
       .map((field) => ({
         id: field.id,
-        label: field.field.label,
-        placeholder: field.field.placeHolder,
-        type: field.field.fieldType,
-        order: field.field.order,
+        label: field.label,
+        placeholder: field.placeHolder,
+        type: field.fieldType,
+        options:
+          field.fieldType === "SELECT" ? stringList(field.options) : null,
+        order: field.order,
         value: field.value,
         updatedAt: field.updatedAt.toISOString(),
       })),

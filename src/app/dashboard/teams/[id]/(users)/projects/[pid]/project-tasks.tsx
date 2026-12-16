@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useSession } from "~/context/SessionProvider";
 import { useTranslations } from "next-intl";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   IconAdjustmentsHorizontal,
   IconFilterOff,
@@ -33,6 +34,7 @@ import { SegmentedControl } from "~/components/ui/segmented-control";
 import { localIsoDate } from "~/lib/project-status";
 import type { ProjectView } from "~/lib/project-view";
 import { cn } from "~/lib/utils";
+import { parseTaskParam, TASK_PARAM } from "~/lib/links";
 import CreateProjectTaskDialog from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/(dialogs)/create-project-task";
 import { TaskSheet } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-sheet";
 import { StatusSettingsDialog } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/status-settings";
@@ -162,7 +164,19 @@ export default function ProjectTasksTable({
   // status preselected in the create dialog (board column "+")
   const [createStatusId, setCreateStatusId] = React.useState<number>();
   const [showStatuses, setShowStatuses] = React.useState(false);
-  const [openTaskId, setOpenTaskId] = React.useState<number | null>(null);
+  // `?task=<id>` (links from search, the home page and e-mails) opens a task
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const linkedTaskId = parseTaskParam(searchParams.get(TASK_PARAM));
+  const [openTaskId, setOpenTaskId] = React.useState<number | null>(
+    linkedTaskId,
+  );
+  const [seenLinkedTaskId, setSeenLinkedTaskId] = React.useState(linkedTaskId);
+  if (linkedTaskId !== seenLinkedTaskId) {
+    setSeenLinkedTaskId(linkedTaskId);
+    if (linkedTaskId !== null) setOpenTaskId(linkedTaskId);
+  }
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState(ALL);
   const [editorFilter, setEditorFilter] = React.useState(ALL);
@@ -442,7 +456,11 @@ export default function ProjectTasksTable({
         members={members}
         editable={editable}
         onOpenChange={(open) => {
-          if (!open) setOpenTaskId(null);
+          if (open) return;
+          setOpenTaskId(null);
+          if (linkedTaskId !== null) {
+            router.replace(pathname, { scroll: false });
+          }
         }}
       />
     </DetailSection>

@@ -71,6 +71,8 @@ export function TeamProcessesTable() {
       processTitle(process)?.value,
       process.template.name,
       processCreator(process),
+      process.assignee?.displayName,
+      process.assignee?.userName,
     ),
   );
 

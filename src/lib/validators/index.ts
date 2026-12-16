@@ -19,3 +19,5 @@ export * from "./user";
 export * from "./admin";
 export * from "./api-key";
 export * from "./process-schedule";
+export * from "./template-transfer";
+export * from "./search";

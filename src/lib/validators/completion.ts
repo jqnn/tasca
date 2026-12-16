@@ -1,19 +1,14 @@
 /**
- * Completion rules shared by server and client. Pure functions, no imports.
+ * Completion rules shared by server and client. Pure functions.
  */
 
 type Status = "OPEN" | "COMPLETED";
 
-/** A process may be completed once every task is done and every field filled. */
-export function isInstanceComplete(instance: {
-  InstanceTask: { status: Status }[];
-  InstanceField: { value: string }[];
-}): boolean {
-  return (
-    instance.InstanceTask.every((task) => task.status === "COMPLETED") &&
-    instance.InstanceField.every((field) => field.value.trim() !== "")
-  );
-}
+/**
+ * A process may be completed once every step that applies is completed or
+ * not applicable and every field is filled (see `~/lib/process-fields`).
+ */
+export { isProcessComplete as isInstanceComplete } from "~/lib/process-fields";
 
 /** A project may be completed once every project task is done. */
 export function isProjectComplete(project: {

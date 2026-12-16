@@ -40,11 +40,18 @@ export const AUDIT_CATEGORIES = {
   ],
   content: [
     "TEMPLATE_CREATED",
+    "TEMPLATE_UPDATED",
+    "TEMPLATE_DEACTIVATED",
+    "TEMPLATE_ACTIVATED",
+    // only in entries from before templates were deactivated instead
     "TEMPLATE_DELETED",
+    "TEMPLATE_COPIED",
+    "TEMPLATE_IMPORTED",
     "PROCESS_CREATED",
     "PROCESS_COMPLETED",
     "PROCESS_REOPENED",
     "PROCESS_SCHEDULED",
+    "PROCESS_UPDATED_TO_TEMPLATE",
     "SCHEDULE_CREATED",
     "SCHEDULE_UPDATED",
     "SCHEDULE_DELETED",

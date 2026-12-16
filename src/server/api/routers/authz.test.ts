@@ -71,7 +71,10 @@ function createMockDb(state: MockState) {
     (model: string) =>
     async ({ where }: FindArgs) => {
       const teamId = state.resourceTeams[model]?.[where.id as number];
-      return teamId === undefined ? null : { id: where.id, teamId };
+      // templates are active, so processes can be started from them
+      return teamId === undefined
+        ? null
+        : { id: where.id, teamId, active: true };
     };
 
   // child resources resolve their team through the parent relation
@@ -221,6 +224,20 @@ function createMockDb(state: MockState) {
       count: vi.fn(async () => 0),
       create: vi.fn(async () => ({ id: 141, template: { name: "t" } })),
       delete: vi.fn(async () => ({ id: 140, template: { name: "t" } })),
+    },
+    webhook: {
+      // webhook 150 belongs to team A, webhook 250 to team B
+      findUnique: vi.fn(async ({ where }: FindArgs) => {
+        const teamId = ({ 150: TEAM_A, 250: TEAM_B } as Record<number, number>)[
+          where.id as number
+        ];
+        return teamId === undefined ? null : { id: where.id, teamId };
+      }),
+      findMany: vi.fn(async () => []),
+      count: vi.fn(async () => 0),
+      create: vi.fn(async () => ({ id: 151 })),
+      update: vi.fn(async () => ({ id: 150 })),
+      delete: vi.fn(async () => ({ id: 150 })),
     },
     projectStatus: {
       // status 130 → project 12 (team A), status 230 → project 22 (team B)
@@ -616,6 +633,35 @@ describe("templates (team ADMINISTRATOR+)", () => {
     });
   });
 
+  it("only exports, copies and imports with administrator rights", async () => {
+    await expectCode(
+      callerFor(MEMBER_A).template.export({ id: 11 }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(MEMBER_A).template.import({
+        teamId: TEAM_A,
+        data: {
+          format: "tasca.template",
+          version: 1,
+          template: { name: "t" },
+        },
+      }),
+      "FORBIDDEN",
+    );
+    // the template's team administrator, but no member of the target team
+    await expectCode(
+      callerFor(OWNER_A).template.copy({ id: 11, teamId: TEAM_B, name: "t" }),
+      "FORBIDDEN",
+    );
+    // the target team's owner, but no member of the template's team
+    await expectCode(
+      callerFor(OUTSIDER).template.copy({ id: 11, teamId: TEAM_B, name: "t" }),
+      "FORBIDDEN",
+    );
+    expect(db.template.create).not.toHaveBeenCalled();
+  });
+
   it("rejects reordering fields of another template", async () => {
     db.templateField.count.mockResolvedValueOnce(1);
     await expectCode(
@@ -629,6 +675,62 @@ describe("templates (team ADMINISTRATOR+)", () => {
       "BAD_REQUEST",
     );
     expect(db.templateField.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("webhooks (team ADMINISTRATOR+)", () => {
+  const input = {
+    url: "https://hooks.test/x",
+    events: ["process.completed" as const],
+  };
+
+  it("forbids plain members and outsiders", async () => {
+    await expectCode(
+      callerFor(MEMBER_A).webhook.findAll({ id: TEAM_A }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(MEMBER_A).webhook.create({ teamId: TEAM_A, ...input }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(OUTSIDER).webhook.update({ id: 150, active: true, ...input }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(OUTSIDER).webhook.delete({ id: 150 }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      callerFor(MEMBER_A).webhook.test({ id: 150 }),
+      "FORBIDDEN",
+    );
+    expect(db.webhook.create).not.toHaveBeenCalled();
+    expect(db.webhook.update).not.toHaveBeenCalled();
+    expect(db.webhook.delete).not.toHaveBeenCalled();
+  });
+
+  it("allows team administrators", async () => {
+    await callerFor(TEAM_ADMIN_A).webhook.create({ teamId: TEAM_A, ...input });
+    expect(db.webhook.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          teamId: TEAM_A,
+          createdById: TEAM_ADMIN_A,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("only accepts http(s) URLs", async () => {
+    await expectCode(
+      callerFor(TEAM_ADMIN_A).webhook.create({
+        teamId: TEAM_A,
+        url: "file:///etc/passwd",
+        events: ["process.created"],
+      }),
+      "BAD_REQUEST",
+    );
   });
 });
 

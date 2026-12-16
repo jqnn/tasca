@@ -14,6 +14,10 @@ import { adminRouter } from "~/server/api/routers/admin";
 import { settingsRouter } from "~/server/api/routers/settings";
 import { homeRouter } from "~/server/api/routers/home";
 import { apiKeysRouter } from "~/server/api/routers/api-keys";
+import { webhookRouter } from "~/server/api/routers/webhook";
+import { taskCommentRouter } from "~/server/api/routers/task-comment";
+import { timeReportRouter } from "~/server/api/routers/time-report";
+import { searchRouter } from "~/server/api/routers/search";
 
 /**
  * This is the primary router for your server.
@@ -36,6 +40,10 @@ export const appRouter = createTRPCRouter({
   settings: settingsRouter,
   home: homeRouter,
   apiKeys: apiKeysRouter,
+  webhook: webhookRouter,
+  taskComment: taskCommentRouter,
+  timeReport: timeReportRouter,
+  search: searchRouter,
 });
 
 // export type definition of API
