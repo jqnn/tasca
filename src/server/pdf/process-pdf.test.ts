@@ -57,13 +57,19 @@ describe("blackenSignature", () => {
   it("turns the ink black and keeps the transparency", () => {
     const png = blackenSignature(demoPng());
     const { width, raw } = pixelsOf(png);
+    // counted instead of asserted per byte: one `expect` per pixel is slow
     let inked = 0;
+    let coloured = 0;
     for (let i = 0; i < raw.length; i++) {
       if (i % (width * 4 + 1) === 0) continue; // filter byte
       const channel = (i - Math.floor(i / (width * 4 + 1)) - 1) % 4;
-      if (channel === 3 && raw[i]! > 0) inked++;
-      if (channel < 3) expect(raw[i]).toBe(0);
+      if (channel === 3) {
+        if (raw[i]! > 0) inked++;
+      } else if (raw[i] !== 0) {
+        coloured++;
+      }
     }
+    expect(coloured).toBe(0);
     expect(inked).toBeGreaterThan(100);
   });
 
