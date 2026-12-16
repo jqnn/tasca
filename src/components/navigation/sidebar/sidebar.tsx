@@ -28,6 +28,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BrandLogo } from "~/components/brand/brand-mark";
 import { SidebarDemoNotice } from "~/components/navigation/sidebar/sidebar-demo-notice";
+import { GlobalSearch } from "~/components/navigation/global-search";
 
 const data = {
   navMain: [
@@ -104,6 +105,9 @@ export function SidebarComponent({
                 <BrandLogo markClassName="size-7" />
               </Link>
             </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <GlobalSearch />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>

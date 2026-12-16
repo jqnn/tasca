@@ -8,6 +8,7 @@ import { defaultLocale, locales, type Locale } from "../../i18n/locale";
 import { env } from "~/env";
 import { getSettings } from "~/server/settings";
 import { isMailConfigured, sendMail } from "~/server/mail";
+import { processPath, projectTaskPath } from "~/lib/links";
 
 type Db = typeof appDb;
 
@@ -159,9 +160,7 @@ export async function notifyProcessAssigned(
     const locale = localeOf(user.locale);
     const t = mailTranslator(locale);
     const title = processTitle(process);
-    const url = link(
-      `/dashboard/teams/${process.teamId}/processes/${process.id}`,
-    );
+    const url = link(processPath(process.teamId, process.id));
 
     await deliver(
       user,
@@ -222,7 +221,7 @@ export async function notifyTaskAssigned(
     const locale = localeOf(user.locale);
     const t = mailTranslator(locale);
     const url = link(
-      `/dashboard/teams/${task.project.teamId}/projects/${task.project.id}`,
+      projectTaskPath(task.project.teamId, task.project.id, task.id),
     );
 
     await deliver(
@@ -263,6 +262,7 @@ export async function notifyTaskComment(
         user: { select: { userName: true, displayName: true } },
         task: {
           select: {
+            id: true,
             task: true,
             editor: { select: recipientSelect },
             project: { select: { id: true, name: true, teamId: true } },
@@ -279,7 +279,11 @@ export async function notifyTaskComment(
       ? (comment.user.displayName ?? comment.user.userName)
       : t("someone");
     const url = link(
-      `/dashboard/teams/${comment.task.project.teamId}/projects/${comment.task.project.id}`,
+      projectTaskPath(
+        comment.task.project.teamId,
+        comment.task.project.id,
+        comment.task.id,
+      ),
     );
 
     await deliver(
@@ -385,7 +389,7 @@ export async function sendDueDigests(db: Db, today: Date) {
       dueDate: process.dueDate!,
       line: (t, date) =>
         t("digest.process", { process: title, team: process.team.name, date }),
-      url: link(`/dashboard/teams/${process.teamId}/processes/${process.id}`),
+      url: link(processPath(process.teamId, process.id)),
     });
   }
   for (const task of tasks) {
@@ -398,9 +402,7 @@ export async function sendDueDigests(db: Db, today: Date) {
           team: task.project.team.name,
           date,
         }),
-      url: link(
-        `/dashboard/teams/${task.project.teamId}/projects/${task.project.id}`,
-      ),
+      url: link(projectTaskPath(task.project.teamId, task.project.id, task.id)),
     });
   }
   if (byUser.size === 0) return 0;

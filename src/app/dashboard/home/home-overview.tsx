@@ -21,7 +21,10 @@ import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { PageHeader } from "~/components/ui/site-header";
-import { ProcessRow } from "~/components/cards/process-row";
+import { ProcessRow, processTitle } from "~/components/cards/process-row";
+import { DueBadge } from "~/components/instance/process-people";
+import { processPath, projectTaskPath } from "~/lib/links";
+import type { RouterOutputs } from "~/trpc/react";
 import {
   Panel,
   PanelEmpty,
@@ -96,12 +99,12 @@ export function HomeOverview({ name }: { name: string }) {
             className="grid grid-cols-2 gap-3 lg:grid-cols-4"
           >
             <StatTile
-              href="#my-tasks"
+              href="#my-work"
               icon={<IconUser />}
-              label={t("home.stats.myTasks")}
-              value={data.counts.myTasks}
+              label={t("home.stats.myWork")}
+              value={data.counts.myWork}
               hint={t("home.stats.myTasksHint", {
-                count: data.teams.filter((team) => team.myTasks > 0).length,
+                count: data.teams.filter((team) => team.myWork > 0).length,
               })}
             />
             <StatTile
@@ -145,45 +148,27 @@ export function HomeOverview({ name }: { name: string }) {
 
           <div className="grid gap-6 lg:grid-cols-5">
             <Panel
-              id="my-tasks"
-              title={t("home.myTasks.title")}
-              description={t("home.myTasks.description")}
+              id="my-work"
+              title={t("home.myWork.title")}
+              description={t("home.myWork.description")}
               className="scroll-mt-20 lg:col-span-3"
             >
-              {data.myTasks.length > 0 ? (
+              {data.myWork.length > 0 ? (
                 <ul className="divide-y overflow-hidden rounded-lg border">
-                  {data.myTasks.map((task) => (
-                    <li key={task.id}>
-                      <Link
-                        href={`/dashboard/teams/${task.project.teamId}/projects/${task.project.id}`}
-                        className="hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 px-4 py-3 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="bg-signal size-1.5 shrink-0 rounded-full"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
-                            {task.task}
-                          </span>
-                          <span className="text-muted-foreground block truncate text-xs">
-                            {task.project.name} ·{" "}
-                            {task.project.team.personal
-                              ? t("team.list.personal")
-                              : task.project.team.name}
-                          </span>
-                        </span>
-                      </Link>
-                    </li>
+                  {data.myWork.map((item) => (
+                    <MyWorkRow
+                      key={`${item.kind}-${item.kind === "process" ? item.process.id : item.task.id}`}
+                      item={item}
+                    />
                   ))}
                 </ul>
               ) : (
-                <PanelEmpty>{t("home.myTasks.empty")}</PanelEmpty>
+                <PanelEmpty>{t("home.myWork.empty")}</PanelEmpty>
               )}
-              {data.counts.myTasks > data.myTasks.length && (
+              {data.counts.myWork > data.myWork.length && (
                 <p className="text-muted-foreground mt-2 text-xs">
                   {t("team.overview.more", {
-                    count: data.counts.myTasks - data.myTasks.length,
+                    count: data.counts.myWork - data.myWork.length,
                   })}
                 </p>
               )}
@@ -232,9 +217,9 @@ export function HomeOverview({ name }: { name: string }) {
                               })}
                             </span>
                           </span>
-                          {team.myTasks > 0 && (
+                          {team.myWork > 0 && (
                             <span className="bg-signal-soft text-signal-foreground shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
-                              {t("home.teams.myTasks", { count: team.myTasks })}
+                              {t("home.teams.myWork", { count: team.myWork })}
                             </span>
                           )}
                         </span>
@@ -278,6 +263,66 @@ export function HomeOverview({ name }: { name: string }) {
         </>
       )}
     </div>
+  );
+}
+
+type MyWorkItem = RouterOutputs["home"]["overview"]["myWork"][number];
+
+/** An assigned process or project task with its team and due date. */
+function MyWorkRow({ item }: { item: MyWorkItem }) {
+  const t = useTranslations();
+  const teamName = (team: { name: string; personal: boolean }) =>
+    team.personal ? t("team.list.personal") : team.name;
+
+  const row =
+    item.kind === "process"
+      ? {
+          href: processPath(item.process.teamId, item.process.id),
+          icon: <IconChecklist />,
+          kind: t("home.myWork.process"),
+          title:
+            processTitle(item.process)?.value ?? item.process.template.name,
+          context: `${item.process.template.name} · ${teamName(item.process.team)}`,
+          dueDate: item.process.dueDate,
+        }
+      : {
+          href: projectTaskPath(
+            item.task.project.teamId,
+            item.task.project.id,
+            item.task.id,
+          ),
+          icon: <IconListCheck />,
+          kind: t("home.myWork.task"),
+          title: item.task.task,
+          context: `${item.task.project.name} · ${teamName(item.task.project.team)}`,
+          dueDate: item.task.dueDate,
+        };
+
+  return (
+    <li>
+      <Link
+        href={row.href}
+        className="hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 px-4 py-3 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+      >
+        <span
+          role="img"
+          aria-label={row.kind}
+          title={row.kind}
+          className="bg-muted text-muted-foreground grid size-7 shrink-0 place-items-center rounded-md [&_svg]:size-4"
+        >
+          {row.icon}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">
+            {row.title}
+          </span>
+          <span className="text-muted-foreground block truncate text-xs">
+            {row.context}
+          </span>
+        </span>
+        <DueBadge dueDate={row.dueDate} open />
+      </Link>
+    </li>
   );
 }
 

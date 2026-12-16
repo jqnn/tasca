@@ -8,7 +8,13 @@ import {
   OVERVIEW_COMPLETED_DAYS,
   OVERVIEW_STALE_DAYS,
 } from "~/lib/team-overview";
-import { countBy, HOME_LIST_LIMIT, summarizeTeams } from "~/lib/home-overview";
+import {
+  countBy,
+  HOME_LIST_LIMIT,
+  mergeMyWork,
+  MY_WORK_LIMIT,
+  summarizeTeams,
+} from "~/lib/home-overview";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -47,15 +53,23 @@ export const homeRouter = createTRPCRouter({
     const openProjectTask = { status: "OPEN" as const, project: openProject };
     const myOpenTask = { ...openProjectTask, editorId: userId };
     const myOpenProcess = { ...openProcess, createdById: userId };
+    const assignedProcess = { ...openProcess, assigneeId: userId };
+    // the soonest due date first, undated work last, then the oldest
+    const byDue = [
+      { dueDate: { sort: "asc", nulls: "last" } },
+      { createdAt: "asc" },
+    ] as const;
 
     const [
       openProcessesByTeam,
       openProjectsByTeam,
       myTaskTeams,
+      assignedProcessTeams,
       staleProcesses,
       completedProcesses,
       unassignedTasks,
       myTasks,
+      assignedProcesses,
       myProcessCount,
       myProcesses,
       inviteCount,
@@ -75,6 +89,10 @@ export const homeRouter = createTRPCRouter({
         where: myOpenTask,
         select: { project: { select: { teamId: true } } },
       }),
+      ctx.db.instanceTemplate.findMany({
+        where: assignedProcess,
+        select: { teamId: true },
+      }),
       ctx.db.instanceTemplate.count({
         where: { ...openProcess, createdAt: { lt: staleBefore } },
       }),
@@ -90,11 +108,13 @@ export const homeRouter = createTRPCRouter({
       }),
       ctx.db.projectTask.findMany({
         where: myOpenTask,
-        orderBy: { updatedAt: "desc" },
-        take: HOME_LIST_LIMIT,
+        orderBy: [...byDue],
+        take: MY_WORK_LIMIT,
         select: {
           id: true,
           task: true,
+          dueDate: true,
+          createdAt: true,
           project: {
             select: {
               id: true,
@@ -103,6 +123,15 @@ export const homeRouter = createTRPCRouter({
               team: { select: { name: true, personal: true } },
             },
           },
+        },
+      }),
+      ctx.db.instanceTemplate.findMany({
+        where: assignedProcess,
+        orderBy: [...byDue],
+        take: MY_WORK_LIMIT,
+        include: {
+          ...processListInclude,
+          team: { select: { name: true, personal: true } },
         },
       }),
       ctx.db.instanceTemplate.count({ where: myOpenProcess }),
@@ -131,7 +160,13 @@ export const homeRouter = createTRPCRouter({
     const teams = summarizeTeams(memberships, {
       openProcesses: toMap(openProcessesByTeam),
       openProjects: toMap(openProjectsByTeam),
-      myTasks: countBy(myTaskTeams, (task) => task.project.teamId),
+      myWork: countBy(
+        [
+          ...myTaskTeams.map((task) => task.project.teamId),
+          ...assignedProcessTeams.map((process) => process.teamId),
+        ],
+        (teamId) => teamId,
+      ),
     });
 
     const sum = (key: "openProcesses" | "openProjects") =>
@@ -140,7 +175,7 @@ export const homeRouter = createTRPCRouter({
     return {
       role: ctx.user.role,
       counts: {
-        myTasks: myTaskTeams.length,
+        myWork: myTaskTeams.length + assignedProcessTeams.length,
         openProcesses: sum("openProcesses"),
         staleProcesses,
         completedProcesses,
@@ -150,7 +185,7 @@ export const homeRouter = createTRPCRouter({
         invites: inviteCount,
       },
       teams,
-      myTasks,
+      myWork: mergeMyWork(assignedProcesses, myTasks),
       myProcesses,
       invites,
     };

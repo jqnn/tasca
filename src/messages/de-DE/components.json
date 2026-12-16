@@ -53,5 +53,20 @@
     "required": "Noch leer",
     "choose": "Auswählen…",
     "clear": "{label} leeren"
+  },
+  "globalSearch": {
+    "open": "Suchen",
+    "title": "Suche",
+    "description": "Durchsucht Prozesse, Projektaufgaben, Projekte, Vorlagen und Teams in all deinen Teams.",
+    "placeholder": "Prozesse, Aufgaben, Projekte durchsuchen …",
+    "hint": "Gib mindestens {min} Zeichen ein. Prozesse werden auch über die Werte ihrer Angaben gefunden.",
+    "empty": "Nichts gefunden.",
+    "results": "Suchergebnisse",
+    "processes": "Prozesse",
+    "tasks": "Projektaufgaben",
+    "projects": "Projekte",
+    "templates": "Vorlagen",
+    "teams": "Teams",
+    "team": "Team"
   }
 }

@@ -53,6 +53,8 @@ export const REORDER_MAX = 500;
 export const ORDER_MAX = 10_000;
 
 export const SEARCH_QUERY_MAX = 64;
+/** Shortest query of the global search. */
+export const SEARCH_QUERY_MIN = 2;
 export const SEARCH_TAKE_MAX = 20;
 
 export const API_KEY_NAME_MAX = 100;

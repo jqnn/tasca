@@ -3,7 +3,7 @@
   "description": "Das Wichtigste aus all deinen Teams auf einen Blick – und alles, was du für die Arbeit mit tasca wissen musst.",
   "figures": "Kennzahlen",
   "stats": {
-    "myTasks": "Meine Aufgaben",
+    "myWork": "Meine Arbeit",
     "myTasksHint": "{count, plural, =0 {Gerade nichts zu tun} one {in # Team} other {in # Teams}}",
     "openProcesses": "Offene Prozesse",
     "completed": "Abgeschlossen",
@@ -14,18 +14,13 @@
     "description": "Tritt einem Team bei, um seine Prozesse und Projekte zu sehen: {teams}",
     "action": "Einladungen ansehen"
   },
-  "myTasks": {
-    "title": "Meine Aufgaben",
-    "description": "Dir zugewiesene Projektaufgaben aus allen Teams",
-    "empty": "Dir sind gerade keine offenen Aufgaben zugewiesen."
-  },
   "teams": {
     "title": "Meine Teams",
     "description": "Deine Rolle und die offene Arbeit je Team",
     "empty": "Du bist noch in keinem Team. Sobald du eine Einladung annimmst, erscheint das Team hier.",
     "processes": "{count, plural, =0 {keine offenen Prozesse} one {# offener Prozess} other {# offene Prozesse}}",
     "projects": "{count, plural, =0 {keine offenen Projekte} one {# offenes Projekt} other {# offene Projekte}}",
-    "myTasks": "{count, plural, one {# Aufgabe für dich} other {# Aufgaben für dich}}"
+    "myWork": "{count, plural, one {# für dich} other {# für dich}}"
   },
   "myProcesses": {
     "title": "Von dir gestartet",
@@ -72,5 +67,12 @@
     "autosave": "Angaben in Prozessen werden automatisch gespeichert.",
     "stale": "Prozesse, die länger als {days} Tage offen sind, werden als festhängend markiert.",
     "theme": "Hell- und Dunkelmodus, Profilbild und API-Schlüssel findest du im Benutzermenü unten links unter Einstellungen. Dort meldest du dich auch ab."
+  },
+  "myWork": {
+    "title": "Meine Arbeit",
+    "description": "Dir zugewiesene Prozesse und Projektaufgaben aus allen Teams, das Dringendste zuerst",
+    "empty": "Dir ist gerade nichts zugewiesen.",
+    "process": "Prozess",
+    "task": "Projektaufgabe"
   }
 }
