@@ -49,6 +49,7 @@ model User {
   ProcessSchedule    ProcessSchedule[]  @relation("ScheduleCreatedBy")
   AssignedSchedule   ProcessSchedule[]  @relation("ScheduleAssignee")
   Webhook            Webhook[]
+  TaskComment        TaskComment[]
 }
 
 /// Sign-in session, managed by Better Auth (see src/server/auth). The session
@@ -376,6 +377,23 @@ model ProjectTask {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   TimeEntry     TimeEntry[]
+  TaskComment   TaskComment[]
+}
+
+/// Comment on a project task. Only its author can change it; the author or a
+/// team administrator can delete it.
+model TaskComment {
+  id        Int         @id @default(autoincrement())
+  taskId    Int
+  task      ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    Int?
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  body      String      @db.Text
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([taskId, createdAt])
+  @@index([userId])
 }
 
 /// Time a user spent on a project task. A task can have any number of

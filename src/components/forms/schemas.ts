@@ -119,6 +119,12 @@ export const createTeamFormSchema = z.object({
 export const createProjectFormSchema = z.object({
   name: nameSchema,
   description: descriptionSchema.transform(emptyToUndefined),
+  /** `"none"` (or empty): start without tasks. */
+  templateId: z
+    .string()
+    .transform((value) =>
+      value === "" || value === "none" ? null : Number(value),
+    ),
 });
 
 /** Create and edit form of a project task. */

@@ -630,6 +630,11 @@ const schemas: Record<string, JsonSchema> = {
     properties: {
       name: { type: "string", minLength: 1, maxLength: NAME_MAX },
       description: nullable({ type: "string", maxLength: DESCRIPTION_MAX }),
+      templateId: {
+        ...nullable(idSchema),
+        description:
+          "A process template of the same team. Its steps become open tasks of the project.",
+      },
     },
   },
   UpdateState: {
@@ -1120,7 +1125,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     operationId: "createProject",
     summary: "Create a project",
     description:
-      'The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German).',
+      'The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German). With a `templateId`, the steps of that process template become the project\'s first tasks.',
     parameters: [teamId],
     requestBody: {
       schema: "CreateProject",

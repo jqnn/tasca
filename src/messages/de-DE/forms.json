@@ -65,7 +65,10 @@
   },
   "project": {
     "title": "Projekt erstellen",
-    "description": "Erstelle ein neues Projekt."
+    "description": "Erstelle ein neues Projekt.",
+    "template": "Aufgaben aus Vorlage",
+    "templateHint": "Die Schritte einer Prozessvorlage werden zu den ersten Aufgaben des Projekts.",
+    "noTemplate": "Keine Vorlage"
   },
   "projectTask": {
     "title": "Aufgabe erstellen",

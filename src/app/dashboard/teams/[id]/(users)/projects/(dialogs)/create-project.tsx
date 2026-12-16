@@ -6,6 +6,7 @@ import { api } from "~/trpc/react";
 import { useTeam } from "~/context/TeamProvider";
 import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
 import { TextField } from "~/components/forms/text-field";
+import { SelectField } from "~/components/forms/select-field";
 import { createProjectFormSchema } from "~/components/forms/schemas";
 
 export default function CreateProjectDialog({
@@ -20,6 +21,10 @@ export default function CreateProjectDialog({
   const t = useTranslations();
   const team = useTeam();
   const createMutation = api.teamProjects.create.useMutation();
+  const templates = api.template.findAll.useQuery(
+    { teamId: team.team.id },
+    { enabled: open },
+  );
 
   if (!team) {
     return notFound();
@@ -33,7 +38,7 @@ export default function CreateProjectDialog({
       description={t("forms.project.description")}
       submitLabel={t("common.create")}
       schema={createProjectFormSchema}
-      defaultValues={{ name: "", description: "" }}
+      defaultValues={{ name: "", description: "", templateId: "none" }}
       onSubmit={async (values) => {
         const project = await createMutation.mutateAsync({
           ...values,
@@ -57,6 +62,20 @@ export default function CreateProjectDialog({
             name="description"
             label={t("common.description")}
             maxLength={1000}
+          />
+          <SelectField
+            control={control}
+            name="templateId"
+            label={t("forms.project.template")}
+            description={t("forms.project.templateHint")}
+            loading={templates.status === "pending"}
+            options={[
+              { value: "none", label: t("forms.project.noTemplate") },
+              ...(templates.data ?? []).map((template) => ({
+                value: String(template.id),
+                label: template.name,
+              })),
+            ]}
           />
         </>
       )}

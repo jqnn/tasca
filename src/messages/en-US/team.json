@@ -24,7 +24,8 @@
       "title": "Left",
       "message": "You have left the team."
     },
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "time": "Time"
   },
   "common": {
     "task": "Task",
@@ -250,6 +251,16 @@
         "title": "Deleting",
         "message": "The time entry is being deleted…"
       }
+    },
+    "comments": {
+      "title": "Comments",
+      "empty": "No comments yet.",
+      "placeholder": "Write a comment…",
+      "new": "New comment",
+      "send": "Comment",
+      "edit": "Edit comment",
+      "delete": "Delete comment",
+      "edited": "(edited)"
     }
   },
   "templates": {
@@ -398,6 +409,45 @@
       "projectCreated": "Project created",
       "projectCompleted": "Project completed",
       "projectReopened": "Project reopened"
+    }
+  },
+  "time": {
+    "title": "Time",
+    "description": "Time booked on the tasks of this team's projects.",
+    "export": "Export CSV",
+    "period": "Period",
+    "periods": {
+      "thisWeek": "This week",
+      "lastWeek": "Last week",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "thisYear": "This year",
+      "custom": "Custom"
+    },
+    "from": "From",
+    "to": "To",
+    "project": "Project",
+    "allProjects": "All projects",
+    "person": "Person",
+    "everyone": "Everyone",
+    "invalidRange": "Enter a valid start and end day.",
+    "fromAfterTo": "The start day is after the end day.",
+    "tooLong": "A report can cover at most {days} days.",
+    "emptyTitle": "No time booked",
+    "empty": "Nobody booked time in this period. Book time in the details of a project task.",
+    "entryCount": "{count, plural, one {# entry} other {# entries}}",
+    "truncated": "Only the first {max} entries are shown. Choose a shorter period.",
+    "byPerson": "By person",
+    "byProject": "By project",
+    "duration": "Duration",
+    "csv": {
+      "date": "Date",
+      "person": "Person",
+      "project": "Project",
+      "task": "Task",
+      "minutes": "Minutes",
+      "hours": "Hours",
+      "note": "Note"
     }
   }
 }

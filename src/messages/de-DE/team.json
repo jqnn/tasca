@@ -24,7 +24,8 @@
       "title": "Verlassen",
       "message": "Du hast das Team verlassen."
     },
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "time": "Zeiten"
   },
   "common": {
     "task": "Aufgabe",
@@ -250,6 +251,16 @@
         "title": "Wird gelöscht",
         "message": "Die Zeitbuchung wird gelöscht …"
       }
+    },
+    "comments": {
+      "title": "Kommentare",
+      "empty": "Noch keine Kommentare.",
+      "placeholder": "Kommentar schreiben…",
+      "new": "Neuer Kommentar",
+      "send": "Kommentieren",
+      "edit": "Kommentar bearbeiten",
+      "delete": "Kommentar löschen",
+      "edited": "(bearbeitet)"
     }
   },
   "templates": {
@@ -398,6 +409,45 @@
       "projectCreated": "Projekt angelegt",
       "projectCompleted": "Projekt abgeschlossen",
       "projectReopened": "Projekt wieder geöffnet"
+    }
+  },
+  "time": {
+    "title": "Zeiten",
+    "description": "Auf die Aufgaben der Projekte dieses Teams gebuchte Zeit.",
+    "export": "Als CSV exportieren",
+    "period": "Zeitraum",
+    "periods": {
+      "thisWeek": "Diese Woche",
+      "lastWeek": "Letzte Woche",
+      "thisMonth": "Dieser Monat",
+      "lastMonth": "Letzter Monat",
+      "thisYear": "Dieses Jahr",
+      "custom": "Benutzerdefiniert"
+    },
+    "from": "Von",
+    "to": "Bis",
+    "project": "Projekt",
+    "allProjects": "Alle Projekte",
+    "person": "Person",
+    "everyone": "Alle",
+    "invalidRange": "Gib einen gültigen Start- und Endtag ein.",
+    "fromAfterTo": "Der Starttag liegt nach dem Endtag.",
+    "tooLong": "Ein Bericht kann höchstens {days} Tage umfassen.",
+    "emptyTitle": "Keine Zeit gebucht",
+    "empty": "In diesem Zeitraum hat niemand Zeit gebucht. Zeit buchst du in den Details einer Projektaufgabe.",
+    "entryCount": "{count, plural, one {# Buchung} other {# Buchungen}}",
+    "truncated": "Nur die ersten {max} Buchungen werden angezeigt. Wähle einen kürzeren Zeitraum.",
+    "byPerson": "Nach Person",
+    "byProject": "Nach Projekt",
+    "duration": "Dauer",
+    "csv": {
+      "date": "Datum",
+      "person": "Person",
+      "project": "Projekt",
+      "task": "Aufgabe",
+      "minutes": "Minuten",
+      "hours": "Stunden",
+      "note": "Notiz"
     }
   }
 }

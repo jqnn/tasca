@@ -11,7 +11,16 @@ vi.mock("~/server/db", () => ({ db: {} }));
 
 const models = {
   project: ["findUnique", "create"],
-  projectTask: ["findUnique", "create", "update", "updateMany", "delete"],
+  projectTask: [
+    "findUnique",
+    "create",
+    "createMany",
+    "update",
+    "updateMany",
+    "delete",
+  ],
+  template: ["findUnique"],
+  templateTask: ["findMany"],
   projectStatus: ["findUnique", "create", "update", "delete"],
   timeEntry: [
     "findUnique",
@@ -161,13 +170,77 @@ describe("teamProjects tasks", () => {
 
 describe("teamProjects statuses", () => {
   it("creates new projects with the default statuses", async () => {
-    mock.db.project!.create!.mockResolvedValue({ id: 5, name: "p", teamId: 7 });
+    mock.tx.project!.create!.mockResolvedValue({
+      id: 5,
+      name: "p",
+      teamId: 7,
+      ProjectStatus: [OPEN, DOING, DONE],
+    });
 
-    await createTestCaller(mock).teamProjects.create({ teamId: 7, name: "p" });
+    const project = await createTestCaller(mock).teamProjects.create({
+      teamId: 7,
+      name: "p",
+    });
 
-    expect(mock.db.project!.create!.mock.calls[0]?.[0]).toMatchObject({
+    expect(mock.tx.project!.create!.mock.calls[0]?.[0]).toMatchObject({
       data: { ProjectStatus: { create: defaultProjectStatuses("en-US") } },
     });
+    expect(project).toEqual({ id: 5, name: "p", teamId: 7 });
+    expect(mock.tx.projectTask!.createMany).not.toHaveBeenCalled();
+  });
+
+  it("turns the steps of a template into open tasks", async () => {
+    mock.tx.project!.create!.mockResolvedValue({
+      id: 5,
+      name: "p",
+      teamId: 7,
+      ProjectStatus: [DOING, OPEN, DONE],
+    });
+    mock.tx.templateTask!.findMany!.mockResolvedValue([
+      { task: "Order boxes", description: "60 boxes\n" },
+      { task: "Book movers", description: "" },
+    ]);
+
+    await createTestCaller(mock).teamProjects.create({
+      teamId: 7,
+      name: "p",
+      templateId: 11,
+    });
+
+    expect(mock.tx.templateTask!.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { templateId: 11 } }),
+    );
+    expect(mock.tx.projectTask!.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          projectId: 5,
+          task: "Order boxes",
+          description: "60 boxes",
+          statusId: OPEN.id,
+          status: "OPEN",
+        },
+        {
+          projectId: 5,
+          task: "Book movers",
+          description: null,
+          statusId: OPEN.id,
+          status: "OPEN",
+        },
+      ],
+    });
+  });
+
+  it("rejects a template of another team", async () => {
+    mock.db.template!.findUnique!.mockResolvedValue({ teamId: 8 });
+
+    await expect(
+      createTestCaller(mock).teamProjects.create({
+        teamId: 7,
+        name: "p",
+        templateId: 11,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mock.tx.project!.create).not.toHaveBeenCalled();
   });
 
   it("appends new statuses at the end", async () => {

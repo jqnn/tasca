@@ -105,7 +105,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     createProject: {
       summary: "Projekt anlegen",
       description:
-        "Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch).",
+        "Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch). Mit einer `templateId` werden die Schritte dieser Prozessvorlage zu den ersten Aufgaben des Projekts.",
       response: "Das angelegte Projekt.",
     },
     getProject: {
@@ -424,6 +424,12 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     UpdateStatus: {
       properties: {
         done: "Eine Änderung ändert auch `completed` der Aufgaben in diesem Status.",
+      },
+    },
+    CreateProject: {
+      properties: {
+        templateId:
+          "Eine Prozessvorlage desselben Teams. Ihre Schritte werden zu offenen Aufgaben des Projekts.",
       },
     },
     CreateProcess: {

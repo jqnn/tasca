@@ -126,6 +126,7 @@ const createProjectBody = z
   .object({
     name,
     description: descriptionText.nullish(),
+    templateId: id.nullish(),
   })
   .strict();
 
@@ -388,6 +389,7 @@ export const routes: Route[] = [
         teamId: ctx.params.teamId!,
         name: body.name,
         description: body.description ?? undefined,
+        templateId: body.templateId ?? null,
       });
       return created(
         serializeProjectDetail(await loadProject(ctx, project.id)),

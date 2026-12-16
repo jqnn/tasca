@@ -70,5 +70,12 @@ export const FIELD_OPTION_MAX = 100;
 export const STEP_NOTE_MAX = 2_000;
 /** Due date of scheduled processes, in days after their start. */
 export const DUE_AFTER_DAYS_MAX = 365;
+/** Comment on a project task (`@db.Text`). */
+export const COMMENT_MAX = 5_000;
+/** Longest period of a time report, in days. */
+export const TIME_REPORT_MAX_DAYS = 366;
+/** Time entries a time report returns at most. */
+export const TIME_REPORT_ENTRIES_MAX = 10_000;
+
 /** Fields, and steps, of an imported template. */
 export const TEMPLATE_ITEMS_MAX = 200;

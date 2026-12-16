@@ -65,7 +65,10 @@
   },
   "project": {
     "title": "Create project",
-    "description": "Create a new project."
+    "description": "Create a new project.",
+    "template": "Tasks from template",
+    "templateHint": "The steps of a process template become the project's first tasks.",
+    "noTemplate": "No template"
   },
   "projectTask": {
     "title": "Create task",

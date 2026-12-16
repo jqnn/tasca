@@ -24,5 +24,9 @@
     "subject": "Test e-mail from tasca",
     "text": "This is a test e-mail. If you can read it, tasca can send e-mails."
   },
-  "someone": "Someone"
+  "someone": "Someone",
+  "taskComment": {
+    "subject": "New comment on {task}",
+    "text": "{author} commented on your task \"{task}\" in the project \"{project}\":"
+  }
 }

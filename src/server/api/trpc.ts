@@ -317,7 +317,8 @@ export type TeamResource =
   | "timeEntry"
   | "processSchedule"
   | "teamInvite"
-  | "webhook";
+  | "webhook"
+  | "taskComment";
 
 /**
  * Maps a resource id to the id of the team it belongs to. Throws NOT_FOUND if the resource does
@@ -444,6 +445,16 @@ export async function resolveTeamId(
           select: { teamId: true },
         })
       )?.teamId;
+      break;
+    case "taskComment":
+      teamId = (
+        await database.taskComment.findUnique({
+          where: { id },
+          select: {
+            task: { select: { project: { select: { teamId: true } } } },
+          },
+        })
+      )?.task.project.teamId;
       break;
   }
 

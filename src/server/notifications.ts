@@ -246,6 +246,61 @@ export async function notifyTaskAssigned(
   }
 }
 
+/**
+ * E-mails the editor of a task about a new comment by someone else. Never
+ * throws.
+ */
+export async function notifyTaskComment(
+  db: Db,
+  input: { commentId: number; actorId: number },
+) {
+  try {
+    if (!(await mailEnabled(db))) return;
+    const comment = await db.taskComment.findUnique({
+      where: { id: input.commentId },
+      select: {
+        body: true,
+        user: { select: { userName: true, displayName: true } },
+        task: {
+          select: {
+            task: true,
+            editor: { select: recipientSelect },
+            project: { select: { id: true, name: true, teamId: true } },
+          },
+        },
+      },
+    });
+    const user = comment?.task.editor ?? null;
+    if (!comment || !canReceive(user) || user.id === input.actorId) return;
+
+    const locale = localeOf(user.locale);
+    const t = mailTranslator(locale);
+    const author = comment.user
+      ? (comment.user.displayName ?? comment.user.userName)
+      : t("someone");
+    const url = link(
+      `/dashboard/teams/${comment.task.project.teamId}/projects/${comment.task.project.id}`,
+    );
+
+    await deliver(
+      user,
+      t("taskComment.subject", { task: comment.task.task }),
+      compose(t, user, [
+        t("taskComment.text", {
+          author,
+          task: comment.task.task,
+          project: comment.task.project.name,
+        }),
+        "",
+        ...comment.body.split("\n").map((line) => `> ${line}`),
+        ...(url ? ["", t("open", { url })] : []),
+      ]),
+    );
+  } catch (error) {
+    logFailure("the comment e-mail", error);
+  }
+}
+
 /** Sends a test e-mail to `to`; throws when it cannot be sent. */
 export async function sendTestMail(to: string, localeName?: string | null) {
   const t = mailTranslator(localeOf(localeName));

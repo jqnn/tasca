@@ -302,7 +302,7 @@ curl "https://tasca.example.com/api/v1/teams/3/projects" \
 
 `POST /teams/{teamId}/projects`
 
-Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch).
+Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch). Mit einer `templateId` werden die Schritte dieser Prozessvorlage zu den ersten Aufgaben des Projekts.
 
 **Parameter**
 
@@ -316,6 +316,7 @@ Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und
 | --- | --- | --- | --- |
 | `name` | `string` | ja | 1–100 Zeichen |
 | `description` | `string \| null` | nein | max. 2000 Zeichen |
+| `templateId` | `integer \| null` | nein | Eine Prozessvorlage desselben Teams. Ihre Schritte werden zu offenen Aufgaben des Projekts. |
 
 **Antwort** `201 Created` — [`ProjectDetail`](#projectdetail). Das angelegte Projekt. Mögliche Fehler: 400, 401, 403, 404, 429.
 

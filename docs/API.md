@@ -302,7 +302,7 @@ curl "https://tasca.example.com/api/v1/teams/3/projects" \
 
 `POST /teams/{teamId}/projects`
 
-The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German).
+The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German). With a `templateId`, the steps of that process template become the project's first tasks.
 
 **Parameters**
 
@@ -316,6 +316,7 @@ The project starts with the default statuses "Open", "In progress" and "Done" (n
 | --- | --- | --- | --- |
 | `name` | `string` | yes | 1–100 characters |
 | `description` | `string \| null` | no | max. 2000 characters |
+| `templateId` | `integer \| null` | no | A process template of the same team. Its steps become open tasks of the project. |
 
 **Response** `201 Created` — [`ProjectDetail`](#projectdetail). The created project. Possible errors: 400, 401, 403, 404, 429.
 

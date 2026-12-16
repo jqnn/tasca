@@ -336,15 +336,53 @@ export const teamProjectsRouter = createTRPCRouter({
     .input(createProjectInput)
     .mutation(async ({ ctx, input }) => {
       await assertTeamRole(ctx, input.teamId);
+      if (
+        input.templateId &&
+        (await resolveTeamId(ctx.db, "template", input.templateId)) !==
+          input.teamId
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "The template belongs to another team.",
+        });
+      }
       const locale = resolveLocale(ctx.headers.get("accept-language"));
-      const project = await ctx.db.project.create({
-        data: {
-          name: input.name,
-          description: input.description,
-          createdById: ctx.user.id,
-          teamId: input.teamId,
-          ProjectStatus: { create: defaultProjectStatuses(locale) },
-        },
+      const project = await ctx.db.$transaction(async (tx) => {
+        const { ProjectStatus: statuses, ...created } = await tx.project.create(
+          {
+            data: {
+              name: input.name,
+              description: input.description,
+              createdById: ctx.user.id,
+              teamId: input.teamId,
+              ProjectStatus: { create: defaultProjectStatuses(locale) },
+            },
+            include: {
+              ProjectStatus: { select: { id: true, done: true, order: true } },
+            },
+          },
+        );
+        if (input.templateId) {
+          // the template's steps become open tasks, in the template's order
+          const steps = await tx.templateTask.findMany({
+            where: { templateId: input.templateId },
+            orderBy: [{ order: "asc" }, { id: "asc" }],
+            select: { task: true, description: true },
+          });
+          const open = firstStatus(statuses, false);
+          if (steps.length > 0) {
+            await tx.projectTask.createMany({
+              data: steps.map((step) => ({
+                projectId: created.id,
+                task: step.task,
+                description: normalizeDescription(step.description) ?? null,
+                statusId: open?.id ?? null,
+                status: InstanceStatus.OPEN,
+              })),
+            });
+          }
+        }
+        return created;
       });
       await audit(ctx.db, {
         action: "PROJECT_CREATED",
