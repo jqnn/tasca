@@ -162,10 +162,7 @@ describe("emitWebhookEvent", () => {
       expect.objectContaining({ where: { teamId: 7, active: true } }),
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://a.test",
-      expect.anything(),
-    );
+    expect(fetchMock).toHaveBeenCalledWith("https://a.test", expect.anything());
   });
 
   it("sends nothing when an administrator turned webhooks off", async () => {
