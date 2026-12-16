@@ -46,3 +46,13 @@ export function assertAuthMethodAllowedInDemo(type: string) {
 export function assertProfileImageAllowedInDemo() {
   if (isDemoMode()) throw demoRestrictedError();
 }
+
+/**
+ * Webhooks and test e-mails make the server contact a host or address of the
+ * visitor's choice, which a public demo must not allow.
+ */
+export function assertOutboundAllowedInDemo() {
+  if (isDemoMode()) {
+    throw demoRestrictedError();
+  }
+}

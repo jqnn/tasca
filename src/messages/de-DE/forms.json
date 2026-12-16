@@ -182,5 +182,13 @@
     "noJson": "Die Datei ist keine JSON-Datei.",
     "invalid": "Die Datei ist keine aus tasca exportierte Vorlage oder sie ist beschädigt.",
     "summary": "{fields, plural, one {# Feld} other {# Felder}} und {steps, plural, one {# Schritt} other {# Schritte}}."
+  },
+  "webhook": {
+    "title": "Webhook hinzufügen",
+    "editTitle": "Webhook bearbeiten",
+    "description": "tasca schickt die gewählten Ereignisse dieses Teams an die URL.",
+    "url": "URL",
+    "urlHint": "Eine http- oder https-Adresse, die POST-Anfragen annimmt.",
+    "events": "Ereignisse"
   }
 }

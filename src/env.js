@@ -23,6 +23,18 @@ export const env = createEnv({
       .enum(["true", "false", "1", "0"])
       .default("true")
       .transform((value) => value === "true" || value === "1"),
+    // E-mail notifications are off unless SMTP_HOST and SMTP_FROM are set.
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+    SMTP_SECURE: z
+      .enum(["true", "false", "1", "0"])
+      .optional()
+      .transform((value) =>
+        value === undefined ? undefined : value === "true" || value === "1",
+      ),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASSWORD: z.string().optional(),
+    SMTP_FROM: z.string().optional(),
   },
 
   /**
@@ -46,6 +58,12 @@ export const env = createEnv({
     DATABASE_URL: process.env.DATABASE_URL,
     NODE_ENV: process.env.NODE_ENV,
     AUTH_TRUST_HOST: process.env.AUTH_TRUST_HOST,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_SECURE: process.env.SMTP_SECURE,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASSWORD: process.env.SMTP_PASSWORD,
+    SMTP_FROM: process.env.SMTP_FROM,
   },
   /**
    * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially

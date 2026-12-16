@@ -48,6 +48,11 @@ Create a `.env` file in the project root and add the following variables:
 | `SKIP_MIGRATIONS`  |      ❌      | `true` skips applying pending migrations on start (e.g. when migrating out of band).                          | `false`                                    |
 | `DB_WAIT_RETRIES`  |      ❌      | How often to try to reach the database on start, 2 seconds apart.                                             | `30`                                       |
 | `TZ`               |      ❌      | Time zone of the server. Recurring processes start shortly after midnight in this time zone (default: UTC).   | `Europe/Berlin`                            |
+| `SMTP_HOST`        |      ❌      | SMTP server for e-mail notifications. E-mails are only sent when `SMTP_HOST` and `SMTP_FROM` are set.          | `smtp.example.com`                         |
+| `SMTP_PORT`        |      ❌      | Port of the SMTP server (default: 465 with `SMTP_SECURE=true`, else 587).                                      | `587`                                      |
+| `SMTP_SECURE`      |      ❌      | `true` for implicit TLS (usually port 465); otherwise STARTTLS is used when offered.                          | `false`                                    |
+| `SMTP_USER` / `SMTP_PASSWORD` | ❌ | Login at the SMTP server, if it needs one.                                                                    | `tasca`                                    |
+| `SMTP_FROM`        |      ❌      | Sender of the e-mails.                                                                                        | `tasca <tasca@example.com>`                |
 | `MARIADB_PASSWORD` |  ✅ (Compose) | Only for `docker-compose.yml`: password of the MariaDB user; `DATABASE_URL` is built from it.               | output of `openssl rand -hex 24`           |
 
 #### 🗄️ Database schema & migrations
@@ -200,6 +205,11 @@ Erstelle eine `.env`-Datei im Projektverzeichnis und füge folgende Variablen hi
 | `SKIP_MIGRATIONS`  |        ❌        | `true` überspringt das Anwenden ausstehender Migrationen beim Start (z. B. wenn separat migriert wird).               | `false`                                      |
 | `DB_WAIT_RETRIES`  |        ❌        | Wie oft beim Start versucht wird, die Datenbank zu erreichen (alle 2 Sekunden).                                      | `30`                                         |
 | `TZ`               |        ❌        | Zeitzone des Servers. Wiederkehrende Prozesse starten kurz nach Mitternacht in dieser Zeitzone (Standard: UTC).     | `Europe/Berlin`                              |
+| `SMTP_HOST`        |        ❌        | SMTP-Server für E-Mail-Benachrichtigungen. E-Mails werden nur verschickt, wenn `SMTP_HOST` und `SMTP_FROM` gesetzt sind. | `smtp.example.com`                      |
+| `SMTP_PORT`        |        ❌        | Port des SMTP-Servers (Standard: 465 mit `SMTP_SECURE=true`, sonst 587).                                             | `587`                                        |
+| `SMTP_SECURE`      |        ❌        | `true` für implizites TLS (meist Port 465); sonst wird STARTTLS genutzt, wenn der Server es anbietet.                | `false`                                      |
+| `SMTP_USER` / `SMTP_PASSWORD` | ❌    | Anmeldung am SMTP-Server, falls nötig.                                                                               | `tasca`                                      |
+| `SMTP_FROM`        |        ❌        | Absender der E-Mails.                                                                                                | `tasca <tasca@example.com>`                  |
 | `MARIADB_PASSWORD` |   ✅ (Compose)   | Nur für `docker-compose.yml`: Passwort des MariaDB-Benutzers; daraus wird `DATABASE_URL` gebaut.                     | Ausgabe von `openssl rand -hex 24`           |
 
 #### 🗄️ Datenbankschema & Migrationen

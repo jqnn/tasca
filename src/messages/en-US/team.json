@@ -23,7 +23,8 @@
     "leaved": {
       "title": "Left",
       "message": "You have left the team."
-    }
+    },
+    "webhooks": "Webhooks"
   },
   "common": {
     "task": "Task",
@@ -357,5 +358,46 @@
     "hidden": "{count, plural, one {# step did not apply} other {# steps did not apply}} because of the details above.",
     "footer": "Created with tasca on {date} · Page {page} of {pages}",
     "unknown": "Unknown"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "tasca sends this team's events to other systems, e.g. a chat, a ticket system or an automation tool.",
+    "add": "Add webhook",
+    "limit": "A team can have at most {max} webhooks.",
+    "disabled": "An administrator has turned off webhooks for this tasca instance. They are kept, but nothing is sent.",
+    "emptyTitle": "No webhooks yet",
+    "empty": "Add a webhook to send events such as completed processes to another system.",
+    "active": "Active",
+    "paused": "Paused",
+    "actions": "Webhook actions",
+    "test": "Send test",
+    "testOk": "Test delivered",
+    "testFailed": "Test failed",
+    "testStatus": "The receiver answered with HTTP {status}.",
+    "rotate": "New secret",
+    "rotateTitle": "Create a new secret?",
+    "rotateMessage": "The current secret stops working right away. Update it in the receiving system.",
+    "rotated": "New secret created",
+    "deleteTitle": "Delete webhook?",
+    "deleteMessage": "Nothing will be sent to {url} any more.",
+    "secret": "Secret",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "copySecret": "Copy secret",
+    "secretCopied": "Secret copied",
+    "lastDelivery": "Last delivery",
+    "neverSent": "Nothing sent yet",
+    "lastOk": "{time}, HTTP {status}",
+    "lastFailed": "{time}, failed: {error}",
+    "howTitle": "What tasca sends",
+    "how": "A POST request with a JSON body for every event. Check the signature to make sure a request comes from tasca: it is the HMAC-SHA256 of the raw body with the webhook's secret. Receivers have 10 seconds to answer; failed deliveries are not repeated.",
+    "events": {
+      "processCreated": "Process started",
+      "processCompleted": "Process completed",
+      "processReopened": "Process reopened",
+      "projectCreated": "Project created",
+      "projectCompleted": "Project completed",
+      "projectReopened": "Project reopened"
+    }
   }
 }

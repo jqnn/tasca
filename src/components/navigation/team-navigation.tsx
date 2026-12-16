@@ -36,7 +36,10 @@ export function TeamTabs({ teamId }: { teamId: number }) {
     { href: `${base}/processes`, label: t("team.navigation.processes") },
     { href: `${base}/projects`, label: t("team.navigation.projects") },
     ...(role === "OWNER" || role === "ADMINISTRATOR"
-      ? [{ href: `${base}/templates`, label: t("team.navigation.templates") }]
+      ? [
+          { href: `${base}/templates`, label: t("team.navigation.templates") },
+          { href: `${base}/webhooks`, label: t("team.navigation.webhooks") },
+        ]
       : []),
     ...(role === "OWNER"
       ? [{ href: `${base}/members`, label: t("team.navigation.members") }]

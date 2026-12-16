@@ -7,6 +7,8 @@ import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 import { SidebarComponent } from "~/components/navigation/sidebar/sidebar";
 import { api } from "~/trpc/server";
 import { getDemoConfig } from "~/server/demo/config";
+import { getLocale } from "next-intl/server";
+import { db } from "~/server/db";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -26,6 +28,18 @@ export default async function DashboardLayout({
   if (!role) {
     redirect("/logout");
   }
+
+  // e-mails to the user are written in the language they last used
+  const locale = await getLocale();
+  await db.user
+    .updateMany({
+      where: {
+        id: Number(session.user.id),
+        OR: [{ locale: null }, { locale: { not: locale } }],
+      },
+      data: { locale },
+    })
+    .catch(() => undefined);
 
   const demo = getDemoConfig();
 

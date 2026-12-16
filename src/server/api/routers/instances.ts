@@ -25,12 +25,16 @@ import {
 } from "~/lib/validators";
 import { checkFieldValue } from "~/lib/process-fields";
 import { actorOf, audit } from "~/server/audit";
+import { notifyProcessAssigned } from "~/server/notifications";
+import { emitWebhookEvent, processEventData } from "~/server/webhooks";
 import {
   createProcessFromTemplate,
   updateProcessToTemplate,
 } from "~/server/processes";
 
-function assertOpen(instance: { status: InstanceStatus } | null | undefined) {
+function assertOpen<T extends { status: InstanceStatus }>(
+  instance: T | null | undefined,
+): asserts instance is T {
   if (!instance) {
     throw new TRPCError({ code: "NOT_FOUND" });
   }
@@ -160,6 +164,20 @@ export const instanceRouter = createTRPCRouter({
           target: { id: created.id, name: result?.templateName ?? null },
           team: { id: created.teamId },
         });
+        if (created.assigneeId !== null) {
+          void notifyProcessAssigned(ctx.db, {
+            instanceId: created.id,
+            actorId: ctx.user.id,
+          });
+        }
+        emitWebhookEvent(ctx.db, "process.created", {
+          teamId: created.teamId,
+          actorId: ctx.user.id,
+          data: processEventData({
+            ...created,
+            template: { name: result?.templateName ?? "" },
+          }),
+        });
       }
       return created;
     }),
@@ -170,24 +188,37 @@ export const instanceRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const teamId = await assertResourceRole(ctx, "instance", input.id);
       await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
-      return ctx.db.$transaction(async (tx) => {
-        const instance = await tx.instanceTemplate.findUnique({
-          where: { id: input.id },
-          select: { status: true },
+      const { updated, previousAssigneeId } = await ctx.db.$transaction(
+        async (tx) => {
+          const instance = await tx.instanceTemplate.findUnique({
+            where: { id: input.id },
+            select: { status: true, assigneeId: true },
+          });
+          assertOpen(instance);
+          const updated = await tx.instanceTemplate.update({
+            where: { id: input.id },
+            data: {
+              ...(input.assigneeId !== undefined && {
+                assigneeId: input.assigneeId,
+              }),
+              ...(input.dueDate !== undefined && {
+                dueDate: input.dueDate ? isoDateToDate(input.dueDate) : null,
+              }),
+            },
+          });
+          return { updated, previousAssigneeId: instance.assigneeId };
+        },
+      );
+      if (
+        updated.assigneeId !== null &&
+        updated.assigneeId !== previousAssigneeId
+      ) {
+        void notifyProcessAssigned(ctx.db, {
+          instanceId: updated.id,
+          actorId: ctx.user.id,
         });
-        assertOpen(instance);
-        return tx.instanceTemplate.update({
-          where: { id: input.id },
-          data: {
-            ...(input.assigneeId !== undefined && {
-              assigneeId: input.assigneeId,
-            }),
-            ...(input.dueDate !== undefined && {
-              dueDate: input.dueDate ? isoDateToDate(input.dueDate) : null,
-            }),
-          },
-        });
-      });
+      }
+      return updated;
     }),
 
   updateInstanceState: protectedProcedure
@@ -253,15 +284,25 @@ export const instanceRouter = createTRPCRouter({
       });
       const before = previous.current;
       if (before && before.status !== updated.status) {
+        const completed = updated.status === InstanceStatus.COMPLETED;
         await audit(ctx.db, {
-          action:
-            updated.status === InstanceStatus.COMPLETED
-              ? "PROCESS_COMPLETED"
-              : "PROCESS_REOPENED",
+          action: completed ? "PROCESS_COMPLETED" : "PROCESS_REOPENED",
           actor: actorOf(ctx),
           target: { id: updated.id, name: before.name || null },
           team: { id: before.teamId },
         });
+        emitWebhookEvent(
+          ctx.db,
+          completed ? "process.completed" : "process.reopened",
+          {
+            teamId: before.teamId,
+            actorId: ctx.user.id,
+            data: processEventData({
+              ...updated,
+              template: { name: before.name },
+            }),
+          },
+        );
       }
       return updated;
     }),
@@ -303,7 +344,7 @@ export const instanceRouter = createTRPCRouter({
           select: { ...instanceStatusSelect, fieldType: true, options: true },
         });
         assertOpen(field?.instance);
-        const problem = checkFieldValue(field!, input.value);
+        const problem = checkFieldValue(field, input.value);
         if (problem) {
           throw new TRPCError({ code: "BAD_REQUEST", message: problem });
         }
@@ -346,7 +387,7 @@ export const instanceRouter = createTRPCRouter({
         });
         assertOpen(task?.instance);
         // keeps who settled the step when nothing changes
-        if (task!.status === input.status) {
+        if (task.status === input.status) {
           return tx.instanceTask.findUniqueOrThrow({ where: { id: input.id } });
         }
 

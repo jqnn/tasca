@@ -4,6 +4,7 @@ import {
   SCHEDULE_INTERVAL_MAX,
 } from "~/lib/process-schedule";
 import { AuthMethodType, FieldType, Role, SecurityType } from "@prisma/client";
+import { WEBHOOK_EVENTS, webhookUrl } from "~/lib/webhooks";
 import {
   isValidController,
   port,
@@ -142,6 +143,12 @@ export const createTemplateFormSchema = z.object({
   name: nameSchema,
   description: descriptionSchema.transform(emptyToNull),
   signature: z.enum(["true", "false"]).transform((value) => value === "true"),
+});
+
+/** Create and edit form of a team webhook. */
+export const webhookFormSchema = z.object({
+  url: webhookUrl,
+  events: z.array(z.enum(WEBHOOK_EVENTS)).min(1),
 });
 
 /** Copies a template into its own or another team. */

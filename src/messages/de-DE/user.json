@@ -97,5 +97,14 @@
       "title": "Aktiviert",
       "message": "Der Benutzer kann sich wieder anmelden."
     }
+  },
+  "notifications": {
+    "menu": "Benachrichtigungen",
+    "title": "Benachrichtigungen",
+    "description": "tasca kann dir eine E-Mail schicken, wenn dir Arbeit zugewiesen wird und wenn sie fällig ist.",
+    "email": "E-Mail-Benachrichtigungen",
+    "emailHint": "E-Mails gehen an {email}.",
+    "noEmail": "Dein Konto hat keine E-Mail-Adresse. Bitte einen Administrator, eine einzutragen.",
+    "unavailable": "Diese tasca-Instanz verschickt keine E-Mails."
   }
 }

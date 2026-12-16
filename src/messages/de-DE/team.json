@@ -23,7 +23,8 @@
     "leaved": {
       "title": "Verlassen",
       "message": "Du hast das Team verlassen."
-    }
+    },
+    "webhooks": "Webhooks"
   },
   "common": {
     "task": "Aufgabe",
@@ -357,5 +358,46 @@
     "hidden": "{count, plural, one {# Schritt entfiel} other {# Schritte entfielen}} aufgrund der Angaben oben.",
     "footer": "Erstellt mit tasca am {date} · Seite {page} von {pages}",
     "unknown": "Unbekannt"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "tasca schickt die Ereignisse dieses Teams an andere Systeme, z. B. einen Chat, ein Ticketsystem oder ein Automatisierungswerkzeug.",
+    "add": "Webhook hinzufügen",
+    "limit": "Ein Team kann höchstens {max} Webhooks haben.",
+    "disabled": "Ein Administrator hat Webhooks für diese tasca-Instanz ausgeschaltet. Sie bleiben erhalten, es wird aber nichts gesendet.",
+    "emptyTitle": "Noch keine Webhooks",
+    "empty": "Füge einen Webhook hinzu, um Ereignisse wie abgeschlossene Prozesse an ein anderes System zu schicken.",
+    "active": "Aktiv",
+    "paused": "Pausiert",
+    "actions": "Webhook-Aktionen",
+    "test": "Test senden",
+    "testOk": "Test zugestellt",
+    "testFailed": "Test fehlgeschlagen",
+    "testStatus": "Der Empfänger hat mit HTTP {status} geantwortet.",
+    "rotate": "Neues Secret",
+    "rotateTitle": "Neues Secret erzeugen?",
+    "rotateMessage": "Das aktuelle Secret funktioniert sofort nicht mehr. Trage das neue im empfangenden System ein.",
+    "rotated": "Neues Secret erzeugt",
+    "deleteTitle": "Webhook löschen?",
+    "deleteMessage": "An {url} wird nichts mehr gesendet.",
+    "secret": "Secret",
+    "showSecret": "Secret anzeigen",
+    "hideSecret": "Secret verbergen",
+    "copySecret": "Secret kopieren",
+    "secretCopied": "Secret kopiert",
+    "lastDelivery": "Letzte Zustellung",
+    "neverSent": "Noch nichts gesendet",
+    "lastOk": "{time}, HTTP {status}",
+    "lastFailed": "{time}, fehlgeschlagen: {error}",
+    "howTitle": "Was tasca sendet",
+    "how": "Für jedes Ereignis eine POST-Anfrage mit JSON-Body. Prüfe die Signatur, um sicherzugehen, dass eine Anfrage von tasca kommt: Sie ist der HMAC-SHA256 des unveränderten Bodys mit dem Secret des Webhooks. Empfänger haben 10 Sekunden Zeit zu antworten; fehlgeschlagene Zustellungen werden nicht wiederholt.",
+    "events": {
+      "processCreated": "Prozess gestartet",
+      "processCompleted": "Prozess abgeschlossen",
+      "processReopened": "Prozess wieder geöffnet",
+      "projectCreated": "Projekt angelegt",
+      "projectCompleted": "Projekt abgeschlossen",
+      "projectReopened": "Projekt wieder geöffnet"
+    }
   }
 }

@@ -54,6 +54,8 @@ beforeEach(() => {
     project: { teamId: 7 },
   });
   mock.tx.projectStatus!.findUnique!.mockResolvedValue({ projectId: 5 });
+  mock.db.projectTask!.create!.mockResolvedValue({ id: 9, editorId: null });
+  mock.db.projectTask!.update!.mockResolvedValue({ id: 9, editorId: null });
   withProject();
 });
 

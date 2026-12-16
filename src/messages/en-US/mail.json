@@ -1,0 +1,28 @@
+{
+  "greeting": "Hello {name},",
+  "footer": "You get this e-mail because e-mail notifications are turned on in tasca. You can turn them off in the user menu under \"Notifications\".",
+  "open": "Open: {url}",
+  "due": "Due: {date}",
+  "processAssigned": {
+    "subject": "Process assigned to you: {process}",
+    "text": "{actor} assigned the process \"{process}\" in the team {team} to you.",
+    "textScheduled": "The recurring process \"{process}\" in the team {team} was started and assigned to you."
+  },
+  "taskAssigned": {
+    "subject": "Task assigned to you: {task}",
+    "text": "{actor} assigned the task \"{task}\" in the project \"{project}\" (team {team}) to you."
+  },
+  "digest": {
+    "subject": "{count, plural, one {# item is due} other {# items are due}}",
+    "intro": "The following work assigned to you is due:",
+    "overdue": "Overdue",
+    "today": "Due today",
+    "process": "Process \"{process}\" ({team}), due {date}",
+    "task": "Task \"{task}\" in the project \"{project}\" ({team}), due {date}"
+  },
+  "test": {
+    "subject": "Test e-mail from tasca",
+    "text": "This is a test e-mail. If you can read it, tasca can send e-mails."
+  },
+  "someone": "Someone"
+}

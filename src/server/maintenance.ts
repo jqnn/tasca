@@ -5,12 +5,16 @@ import { audit } from "~/server/audit";
 import {
   getLastAuditPrune,
   getLastDirectorySync,
+  getLastDueDigest,
   getSettings,
   setLastAuditPrune,
+  setLastDueDigest,
 } from "~/server/settings";
 import { runDirectorySync } from "~/server/directory-sync";
 import { runProcessSchedules } from "~/server/process-schedules";
 import { isSetupComplete } from "~/server/setup";
+import { sendDueDigests } from "~/server/notifications";
+import { localToday } from "~/lib/process-schedule";
 
 type Db = typeof appDb;
 
@@ -22,6 +26,8 @@ const TICK_MS = 5 * 60 * 1000;
 const FIRST_TICK_MS = 60 * 1000;
 /** Audit log retention is applied at most this often. */
 const AUDIT_PRUNE_EVERY_MS = 6 * HOUR_MS;
+/** Local hour from which the daily e-mail about due work goes out. */
+const DUE_DIGEST_HOUR = 6;
 
 const globalForMaintenance = globalThis as unknown as {
   tascaMaintenanceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -94,6 +100,28 @@ export async function runMaintenance(db: Db, now = Date.now()) {
   } catch (error) {
     console.error("[maintenance] Recurring processes failed:", error);
   }
+
+  // after the recurring processes, so today's due processes are included
+  try {
+    await runDueDigest(db, new Date(now));
+  } catch (error) {
+    console.error("[maintenance] Due e-mails failed:", error);
+  }
+}
+
+/**
+ * Sends the daily e-mail about due work once per day, from
+ * {@link DUE_DIGEST_HOUR} o'clock (server time) on. Returns whether it ran.
+ */
+export async function runDueDigest(db: Db, now = new Date()) {
+  if (now.getHours() < DUE_DIGEST_HOUR) return false;
+  const today = localToday(now);
+  const day = today.toISOString().slice(0, 10);
+  if ((await getLastDueDigest(db)) === day) return false;
+  // marked first: a failing SMTP server must not cause a mail storm
+  await setLastDueDigest(db, day);
+  await sendDueDigests(db, today);
+  return true;
 }
 
 /** Skips the jobs until the setup page has created the schema and a user. */

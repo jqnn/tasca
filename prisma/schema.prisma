@@ -8,41 +8,47 @@ datasource db {
 }
 
 model User {
-  id               Int                @id @default(autoincrement())
-  userName         String             @unique
-  displayName      String?
-  password         String?
-  authMethodId     Int
-  authMethod       AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
-  role             Role               @default(USER)
+  id                 Int                @id @default(autoincrement())
+  userName           String             @unique
+  displayName        String?
+  password           String?
+  authMethodId       Int
+  authMethod         AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
+  role               Role               @default(USER)
   /// Deactivated users cannot sign in and their API keys stop working. Users
   /// are never deleted, so their history (processes, tasks, audit log) stays.
-  active           Boolean            @default(true)
+  active             Boolean            @default(true)
   /// Better Auth's standard user columns. Users sign in with their user name,
   /// so `email` is optional: admins set it for local users, LDAP/AD users get
   /// the directory's `mail` (see src/server/directory-sync.ts). Only admins and
   /// the directory set it, so it counts as verified.
-  email            String?            @unique
-  emailVerified    Boolean            @default(true)
+  email              String?            @unique
+  emailVerified      Boolean            @default(true)
   /// Profile picture the user uploaded: a small data URL (see src/lib/avatar.ts).
-  image            String?            @db.MediumText
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @default(now()) @updatedAt
-  Template         Template[]
-  TemplateInstance InstanceTemplate[] @relation("ProcessCreatedBy")
-  AssignedProcess  InstanceTemplate[] @relation("ProcessAssignee")
-  CompletedStep    InstanceTask[]
-  Team             Team[]
-  TeamMember       TeamMember[]
-  TeamInvites      TeamInvite[]
-  Project          Project[]
-  ProjectTask      ProjectTask[]
-  AuditLog         AuditLog[]
-  ApiKey           ApiKey[]
-  Session          Session[]
-  TimeEntry        TimeEntry[]
-  ProcessSchedule  ProcessSchedule[]  @relation("ScheduleCreatedBy")
-  AssignedSchedule ProcessSchedule[]  @relation("ScheduleAssignee")
+  image              String?            @db.MediumText
+  /// Whether the user gets e-mails about assignments and due work (needs an
+  /// `email` and SMTP, see src/server/mail.ts).
+  emailNotifications Boolean            @default(true)
+  /// Language the user last used tasca in (e.g. "de-DE"); e-mails use it.
+  locale             String?            @db.VarChar(10)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @default(now()) @updatedAt
+  Template           Template[]
+  TemplateInstance   InstanceTemplate[] @relation("ProcessCreatedBy")
+  AssignedProcess    InstanceTemplate[] @relation("ProcessAssignee")
+  CompletedStep      InstanceTask[]
+  Team               Team[]
+  TeamMember         TeamMember[]
+  TeamInvites        TeamInvite[]
+  Project            Project[]
+  ProjectTask        ProjectTask[]
+  AuditLog           AuditLog[]
+  ApiKey             ApiKey[]
+  Session            Session[]
+  TimeEntry          TimeEntry[]
+  ProcessSchedule    ProcessSchedule[]  @relation("ScheduleCreatedBy")
+  AssignedSchedule   ProcessSchedule[]  @relation("ScheduleAssignee")
+  Webhook            Webhook[]
 }
 
 /// Sign-in session, managed by Better Auth (see src/server/auth). The session
@@ -272,6 +278,30 @@ model Team {
   Template         Template[]
   InstanceTemplate InstanceTemplate[]
   Project          Project[]
+  Webhook          Webhook[]
+}
+
+/// Team webhook: tasca POSTs the team's events (`events`, a list of event
+/// names) as JSON to `url`, signed with `secret` (see src/server/webhooks.ts).
+model Webhook {
+  id          Int       @id @default(autoincrement())
+  teamId      Int
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  url         String    @db.VarChar(2000)
+  secret      String    @db.VarChar(64)
+  events      Json
+  active      Boolean   @default(true)
+  createdById Int?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  /// Outcome of the last delivery: the HTTP status, or an error message when
+  /// no response arrived.
+  lastSentAt  DateTime?
+  lastStatus  Int?
+  lastError   String?
+
+  @@index([teamId])
 }
 
 model TeamMember {

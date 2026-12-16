@@ -27,6 +27,8 @@ import {
 import { actorOf, audit } from "~/server/audit";
 import { getSettings } from "~/server/settings";
 import { createUserRecord } from "~/server/users";
+import { isMailConfigured } from "~/server/mail";
+import { z } from "zod";
 
 /** Whether a unique violation concerns the email address. */
 function isEmailViolation(error: Prisma.PrismaClientKnownRequestError) {
@@ -277,5 +279,31 @@ export const userRouter = createTRPCRouter({
         data: { image: input.image },
       });
       return { image: input.image };
+    }),
+
+  /** The caller's e-mail notification preference and whether e-mails can be sent. */
+  notificationSettings: protectedProcedure.query(async ({ ctx }) => {
+    const [user, settings] = await Promise.all([
+      ctx.db.user.findUnique({
+        where: { id: ctx.user.id },
+        select: { email: true, emailNotifications: true },
+      }),
+      getSettings(ctx.db),
+    ]);
+    return {
+      email: user?.email ?? null,
+      emailNotifications: user?.emailNotifications ?? false,
+      available: isMailConfigured() && settings.emailNotifications,
+    };
+  }),
+
+  updateNotificationSettings: protectedProcedure
+    .input(z.object({ emailNotifications: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      await ctx.db.user.update({
+        where: { id: ctx.user.id },
+        data: { emailNotifications: input.emailNotifications },
+      });
+      return { emailNotifications: input.emailNotifications };
     }),
 });

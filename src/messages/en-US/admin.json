@@ -211,6 +211,19 @@
       "apiHint": "Requests per minute for each API key. Requests above the limit fail with 429 Too Many Requests. 0 turns the limit off.",
       "perMinute": "per minute",
       "perInstance": "Requests are counted in memory on each server instance and the count starts over after a restart."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "E-mails to users and webhooks of teams.",
+      "email": "E-mail notifications",
+      "emailHint": "E-mails users when a process or task is assigned to them, and once a day about their due and overdue work. Users can turn them off for themselves.",
+      "webhooks": "Webhooks",
+      "webhooksHint": "Team administrators can send their team's events to URLs of their choice. The server then makes requests to these URLs, also inside your network.",
+      "smtpConfigured": "An SMTP server is configured.",
+      "smtpMissing": "No SMTP server is configured, so no e-mails are sent. Set SMTP_HOST and SMTP_FROM (see README).",
+      "test": "Send test e-mail",
+      "testSent": "Test e-mail sent to {to}",
+      "testFailed": "The test e-mail could not be sent"
     }
   }
 }

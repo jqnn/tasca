@@ -182,5 +182,13 @@
     "noJson": "The file is not a JSON file.",
     "invalid": "The file is not a template exported from tasca, or it is damaged.",
     "summary": "{fields, plural, one {# field} other {# fields}} and {steps, plural, one {# step} other {# steps}}."
+  },
+  "webhook": {
+    "title": "Add webhook",
+    "editTitle": "Edit webhook",
+    "description": "tasca sends the chosen events of this team to the URL.",
+    "url": "URL",
+    "urlHint": "An http or https address that accepts POST requests.",
+    "events": "Events"
   }
 }

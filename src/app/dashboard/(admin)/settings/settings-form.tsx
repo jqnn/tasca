@@ -29,6 +29,7 @@ import {
 } from "~/app/dashboard/(admin)/settings/setting-fields";
 import { DirectorySyncStatus } from "~/app/dashboard/(admin)/settings/directory-sync-status";
 import { AuditRetentionStatus } from "~/app/dashboard/(admin)/settings/audit-retention-status";
+import { MailStatus } from "~/app/dashboard/(admin)/settings/mail-status";
 
 export function SettingsForm({
   demo = false,
@@ -208,6 +209,27 @@ function LoadedSettingsForm({
             retentionDays={settings.auditRetentionDays}
             dirty={isDirty}
           />
+        </Section>
+
+        <Section
+          title={t("admin.settings.notifications.title")}
+          description={t("admin.settings.notifications.description")}
+        >
+          <Panel className="divide-y">
+            <SwitchSetting
+              control={control}
+              name="emailNotifications"
+              label={t("admin.settings.notifications.email")}
+              description={t("admin.settings.notifications.emailHint")}
+            />
+            <SwitchSetting
+              control={control}
+              name="webhooksEnabled"
+              label={t("admin.settings.notifications.webhooks")}
+              description={t("admin.settings.notifications.webhooksHint")}
+            />
+          </Panel>
+          <MailStatus />
         </Section>
 
         <Section

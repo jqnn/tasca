@@ -58,6 +58,10 @@ export const settingsSchema = z.object({
   webRateLimitPerMinute: rateLimitSchema(WEB_RATE_LIMIT_MIN_PER_MINUTE),
   /** Requests per minute per API key on the REST API. */
   apiRateLimitPerMinute: rateLimitSchema(1),
+  /** E-mail users about assignments and due work (needs SMTP). */
+  emailNotifications: z.boolean(),
+  /** Let team administrators send their team's events to webhooks. */
+  webhooksEnabled: z.boolean(),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -82,6 +86,8 @@ export const DEFAULT_SETTINGS: Settings = {
   auditRetentionDays: 0,
   webRateLimitPerMinute: 300,
   apiRateLimitPerMinute: 120,
+  emailNotifications: true,
+  webhooksEnabled: true,
 };
 
 /** Settings an administrator cannot change in demo mode. */
