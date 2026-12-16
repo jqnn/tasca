@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { assertTemplateActive } from "~/server/processes";
 import {
   assertResourceRole,
   assertTeamMemberUser,
@@ -89,6 +90,7 @@ export const processScheduleRouter = createTRPCRouter({
         input.templateId,
         "ADMINISTRATOR",
       );
+      await assertTemplateActive(ctx.db, input.templateId);
       const count = await ctx.db.processSchedule.count({
         where: { templateId: input.templateId },
       });

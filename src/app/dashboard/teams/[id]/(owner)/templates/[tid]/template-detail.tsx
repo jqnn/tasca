@@ -11,12 +11,17 @@ import {
   IconCopy,
   IconDownload,
   IconEdit,
-  IconTrash,
+  IconPlayerPause,
+  IconPlayerPlay,
 } from "@tabler/icons-react";
 import CreateTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/create-template";
 import CopyTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/copy-template";
 import { useExportTemplate } from "~/app/dashboard/teams/[id]/(owner)/templates/use-export-template";
-import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
+import {
+  DeactivateTemplateDialog,
+  TemplateStatusBadge,
+  useActivateTemplate,
+} from "~/app/dashboard/teams/[id]/(owner)/templates/template-active";
 import TemplateTaskTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/tasks-table";
 import TemplateFieldsTable from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/fields-table";
 import TemplateSchedules from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/schedules";
@@ -35,7 +40,8 @@ export default function TemplateDetail({
   );
   const template = data ?? initialTemplate;
   const t = useTranslations();
-  const [deleteId, setDeleteId] = React.useState<number | null>(null);
+  const [deactivateOpen, setDeactivateOpen] = React.useState(false);
+  const activate = useActivateTemplate();
   const [tab, setTab] = React.useState<string>("fields");
   const [editOpen, setEditOpen] = React.useState(false);
   const [copyOpen, setCopyOpen] = React.useState(false);
@@ -43,8 +49,6 @@ export default function TemplateDetail({
   const utils = api.useUtils();
 
   const router = useRouter();
-
-  const deleteMutation = api.template.delete.useMutation();
 
   return (
     <>
@@ -59,6 +63,12 @@ export default function TemplateDetail({
             {template.description && <p>{template.description}</p>}
             {template.needsSignature && (
               <p>{t("team.templates.needsSignature")}</p>
+            )}
+            {!template.active && (
+              <p className="mt-2 flex flex-wrap items-center gap-2">
+                <TemplateStatusBadge active={false} />
+                {t("team.templates.inactiveNotice")}
+              </p>
             )}
           </>
         }
@@ -76,14 +86,17 @@ export default function TemplateDetail({
               <IconDownload aria-hidden="true" />
               {t("team.templates.export")}
             </Button>
-            <Button
-              variant="outline"
-              className="text-destructive hover:text-destructive"
-              onClick={() => setDeleteId(template.id)}
-            >
-              <IconTrash aria-hidden="true" />
-              {t("team.templates.delete")}
-            </Button>
+            {template.active ? (
+              <Button variant="outline" onClick={() => setDeactivateOpen(true)}>
+                <IconPlayerPause aria-hidden="true" />
+                {t("team.templates.deactivate.action")}
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => activate(template.id)}>
+                <IconPlayerPlay aria-hidden="true" />
+                {t("team.templates.activate.action")}
+              </Button>
+            )}
           </div>
         }
       />
@@ -117,6 +130,7 @@ export default function TemplateDetail({
           <TemplateSchedules
             templateId={template.id}
             teamId={template.teamId}
+            active={template.active}
           />
         </TabsContent>
       </Tabs>
@@ -148,18 +162,10 @@ export default function TemplateDetail({
         />
       )}
 
-      {deleteId !== null && (
-        <ConfirmDeleteDialog
-          open={true}
-          setOpen={(value) => {
-            if (value) return;
-            setDeleteId(null);
-          }}
-          data={{ id: deleteId ?? 0 }}
-          onDelete={() =>
-            router.push(`/dashboard/teams/${template.teamId}/templates`)
-          }
-          mutation={deleteMutation}
+      {deactivateOpen && (
+        <DeactivateTemplateDialog
+          templateId={template.id}
+          onClose={() => setDeactivateOpen(false)}
         />
       )}
     </>

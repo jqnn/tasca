@@ -243,6 +243,22 @@ describe("teamProjects statuses", () => {
     expect(mock.tx.project!.create).not.toHaveBeenCalled();
   });
 
+  it("rejects a deactivated template", async () => {
+    mock.db.template!.findUnique!.mockResolvedValue({
+      teamId: 7,
+      active: false,
+    });
+
+    await expect(
+      createTestCaller(mock).teamProjects.create({
+        teamId: 7,
+        name: "p",
+        templateId: 11,
+      }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.tx.project!.create).not.toHaveBeenCalled();
+  });
+
   it("appends new statuses at the end", async () => {
     await createTestCaller(mock).teamProjects.createStatus({
       projectId: 5,

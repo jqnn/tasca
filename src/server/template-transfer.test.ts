@@ -19,6 +19,7 @@ function template(overrides: Partial<Template> = {}): Template {
     description: "New PC",
     needsSignature: true,
     version: 3,
+    active: true,
     createdById: 1,
     createdAt: now,
     TemplateField: [

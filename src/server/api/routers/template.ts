@@ -12,6 +12,7 @@ import {
   findTemplatesInput,
   idInput,
   importTemplateInput,
+  setTemplateActiveInput,
   updateTemplateInput,
 } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
@@ -29,7 +30,10 @@ export const templateRouter = createTRPCRouter({
       // members need the template list to start processes
       await assertTeamRole(ctx, input.teamId);
       return ctx.db.template.findMany({
-        where: { teamId: input.teamId },
+        where: {
+          teamId: input.teamId,
+          ...(!input.includeInactive && { active: true }),
+        },
         include: {
           createdBy: {
             select: publicUserSelect,
@@ -172,15 +176,25 @@ export const templateRouter = createTRPCRouter({
       return template;
     }),
 
-  delete: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-    await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
-    const template = await ctx.db.template.delete({ where: { id: input.id } });
-    await audit(ctx.db, {
-      action: "TEMPLATE_DELETED",
-      actor: actorOf(ctx),
-      target: { id: template.id, name: template.name },
-      team: { id: template.teamId },
-    });
-    return template;
-  }),
+  /**
+   * Deactivates a template or activates it again. Templates are not deleted,
+   * so the processes started from them stay; a deactivated template starts
+   * no new processes, schedules or projects.
+   */
+  setActive: protectedProcedure
+    .input(setTemplateActiveInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertResourceRole(ctx, "template", input.id, "ADMINISTRATOR");
+      const template = await ctx.db.template.update({
+        where: { id: input.id },
+        data: { active: input.active },
+      });
+      await audit(ctx.db, {
+        action: input.active ? "TEMPLATE_ACTIVATED" : "TEMPLATE_DEACTIVATED",
+        actor: actorOf(ctx),
+        target: { id: template.id, name: template.name },
+        team: { id: template.teamId },
+      });
+      return template;
+    }),
 });

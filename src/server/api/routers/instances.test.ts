@@ -70,6 +70,7 @@ describe("instance.create", () => {
       teamId: 7,
       needsSignature: true,
       version: 2,
+      active: true,
       TemplateField: [
         {
           id: 10,
@@ -155,6 +156,18 @@ describe("instance.create", () => {
         templateId: 3,
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not start a process from a deactivated template", async () => {
+    mock.db.template!.findUnique!.mockResolvedValue({
+      teamId: 7,
+      active: false,
+    });
+
+    await expect(
+      createTestCaller(mock).instance.create({ teamId: 7, templateId: 3 }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     expect(mock.$transaction).not.toHaveBeenCalled();
   });
 

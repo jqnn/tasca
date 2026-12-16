@@ -134,7 +134,9 @@
       "TEMPLATE_UPDATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> geändert",
       "PROCESS_UPDATED_TO_TEMPLATE": "<b>{actor}</b> hat einen Prozess <b>{target}</b> auf die aktuelle Vorlage aktualisiert",
       "TEMPLATE_COPIED": "Vorlage kopiert",
-      "TEMPLATE_IMPORTED": "Vorlage importiert"
+      "TEMPLATE_IMPORTED": "Vorlage importiert",
+      "TEMPLATE_DEACTIVATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> deaktiviert",
+      "TEMPLATE_ACTIVATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> aktiviert"
     }
   },
   "settings": {

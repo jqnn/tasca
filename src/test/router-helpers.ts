@@ -39,6 +39,8 @@ export function createMockDb(
   for (const model of Object.values(db)) {
     model.findUnique?.mockResolvedValue({
       teamId,
+      // templates: active, so processes can be started from them
+      active: true,
       instance: owned,
       template: owned,
       project: owned,

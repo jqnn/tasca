@@ -60,6 +60,7 @@ function createDb(
         name: "Backup check",
         needsSignature: false,
         version: 4,
+        active: true,
         TemplateField: [
           {
             id: 1,
@@ -119,7 +120,11 @@ describe("runProcessSchedules", () => {
 
     expect(db.processSchedule.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { active: true, nextRunOn: { lte: day("2027-02-01") } },
+        where: {
+          active: true,
+          nextRunOn: { lte: day("2027-02-01") },
+          template: { active: true },
+        },
       }),
     );
   });

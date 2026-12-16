@@ -302,7 +302,7 @@ curl "https://tasca.example.com/api/v1/teams/3/projects" \
 
 `POST /teams/{teamId}/projects`
 
-The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German). With a `templateId`, the steps of that process template become the project's first tasks.
+The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German). With a `templateId`, the steps of that process template become the project's first tasks; a deactivated template fails with 409.
 
 **Parameters**
 
@@ -318,7 +318,7 @@ The project starts with the default statuses "Open", "In progress" and "Done" (n
 | `description` | `string \| null` | no | max. 2000 characters |
 | `templateId` | `integer \| null` | no | A process template of the same team. Its steps become open tasks of the project. |
 
-**Response** `201 Created` — [`ProjectDetail`](#projectdetail). The created project. Possible errors: 400, 401, 403, 404, 429.
+**Response** `201 Created` — [`ProjectDetail`](#projectdetail). The created project. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -1203,7 +1203,7 @@ Templates and the processes started from them: checklists of tasks and fields th
 
 `GET /teams/{teamId}/templates`
 
-Templates a process can be started from, ordered by id.
+Ordered by id, including deactivated templates (`active` is false), which no process can be started from.
 
 **Parameters**
 
@@ -1229,6 +1229,7 @@ curl "https://tasca.example.com/api/v1/teams/3/templates" \
       "name": "Laptop setup",
       "description": "Prepare a laptop for a new colleague.",
       "needsSignature": false,
+      "active": true,
       "createdAt": "2026-02-01T10:00:00.000Z",
       "createdBy": {
         "id": 4,
@@ -1303,7 +1304,7 @@ curl "https://tasca.example.com/api/v1/teams/3/processes" \
 
 `POST /teams/{teamId}/processes`
 
-Creates a process from a template of the team, with all of its tasks open and its fields empty.
+Creates a process from a template of the team, with all of its tasks open and its fields empty. Fails with 409 if the template is deactivated.
 
 **Parameters**
 
@@ -1319,7 +1320,7 @@ Creates a process from a template of the team, with all of its tasks open and it
 | `assigneeId` | `integer \| null` | no | A member of the team. |
 | `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD. |
 
-**Response** `201 Created` — [`ProcessDetail`](#processdetail). The created process. Possible errors: 400, 401, 403, 404, 429.
+**Response** `201 Created` — [`ProcessDetail`](#processdetail). The created process. Possible errors: 400, 401, 403, 404, 409, 429.
 
 **Example**
 
@@ -1800,7 +1801,7 @@ curl "https://tasca.example.com/api/v1/templates/9/schedules" \
 
 `POST /templates/{templateId}/schedules`
 
-If today is one of the schedule's days, the first process starts today.
+If today is one of the schedule's days, the first process starts today. Deactivated templates get no new schedules (409), and their existing schedules wait until the template is activated again.
 
 **Parameters**
 
@@ -2138,6 +2139,7 @@ Public profile of a user.
 | `name` | `string` | yes |  |
 | `description` | `string \| null` | yes |  |
 | `needsSignature` | `boolean` | yes |  |
+| `active` | `boolean` | yes | Deactivated templates (false) start no new processes, schedules or projects; their existing processes stay. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `createdBy` | `User \| null` | yes |  |
 

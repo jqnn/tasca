@@ -28,6 +28,7 @@ import { actorOf, audit } from "~/server/audit";
 import { notifyProcessAssigned } from "~/server/notifications";
 import { emitWebhookEvent, processEventData } from "~/server/webhooks";
 import {
+  assertTemplateActive,
   createProcessFromTemplate,
   updateProcessToTemplate,
 } from "~/server/processes";
@@ -143,11 +144,12 @@ export const instanceRouter = createTRPCRouter({
       ) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
+      await assertTemplateActive(ctx.db, input.templateId);
       await assertTeamMemberUser(ctx.db, input.assigneeId, input.teamId);
 
       const result = await ctx.db.$transaction((tx) =>
         // re-checks the template's team inside the transaction in case the
-        // template was deleted or moved concurrently
+        // template was deactivated or deleted concurrently
         createProcessFromTemplate(tx, {
           templateId: input.templateId,
           teamId: input.teamId,

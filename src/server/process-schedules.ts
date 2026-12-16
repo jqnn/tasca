@@ -43,7 +43,12 @@ export function firstRunOn(
 export async function runProcessSchedules(db: Db, now = new Date()) {
   const today = localToday(now);
   const due = await db.processSchedule.findMany({
-    where: { active: true, nextRunOn: { lte: today } },
+    // schedules of deactivated templates wait until it is activated again
+    where: {
+      active: true,
+      nextRunOn: { lte: today },
+      template: { active: true },
+    },
     orderBy: [{ nextRunOn: "asc" }, { id: "asc" }],
     take: SCHEDULES_PER_RUN,
     include: { template: { select: { teamId: true } } },

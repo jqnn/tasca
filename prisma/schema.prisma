@@ -99,6 +99,9 @@ model Template {
   /// A process remembers the version it was started from (or last updated
   /// to), so it can tell that its template has changed since.
   version          Int                @default(1)
+  /// Templates are deactivated instead of deleted, so their processes stay.
+  /// A deactivated template starts no new processes, schedules or projects.
+  active           Boolean            @default(true)
   TemplateTask     TemplateTask[]
   TemplateField    TemplateField[]
   TemplateInstance InstanceTemplate[]

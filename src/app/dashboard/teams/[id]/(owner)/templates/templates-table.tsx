@@ -7,7 +7,8 @@ import {
   IconDots,
   IconDownload,
   IconFileImport,
-  IconTrash,
+  IconPlayerPause,
+  IconPlayerPlay,
 } from "@tabler/icons-react";
 
 import { api, type RouterOutputs } from "~/trpc/react";
@@ -15,7 +16,11 @@ import { DataTable } from "~/components/table/data-table";
 import CreateTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/create-template";
 import CopyTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/copy-template";
 import ImportTemplateDialog from "~/app/dashboard/teams/[id]/(owner)/templates/(dialogs)/import-template";
-import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
+import {
+  DeactivateTemplateDialog,
+  TemplateStatusBadge,
+  useActivateTemplate,
+} from "~/app/dashboard/teams/[id]/(owner)/templates/template-active";
 import { textColumn, dataColumn } from "~/components/table/table";
 import { Button } from "~/components/ui/button";
 import {
@@ -36,14 +41,15 @@ type TemplateRow = RouterOutputs["template"]["findAll"][number];
 function TemplateActions({
   template,
   onCopy,
-  onDelete,
+  onDeactivate,
 }: {
   template: TemplateRow;
   onCopy: () => void;
-  onDelete: () => void;
+  onDeactivate: () => void;
 }) {
   const t = useTranslations();
   const exportTemplate = useExportTemplate();
+  const activate = useActivateTemplate();
 
   return (
     <div className="flex justify-end">
@@ -68,10 +74,17 @@ function TemplateActions({
             {t("team.templates.export")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-            <IconTrash aria-hidden="true" />
-            {t("components.tableActions.delete")}
-          </DropdownMenuItem>
+          {template.active ? (
+            <DropdownMenuItem onSelect={onDeactivate}>
+              <IconPlayerPause aria-hidden="true" />
+              {t("team.templates.deactivate.action")}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => activate(template.id)}>
+              <IconPlayerPlay aria-hidden="true" />
+              {t("team.templates.activate.action")}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -87,12 +100,18 @@ export default function TeamTemplatesTable() {
   const utils = api.useUtils();
   const { data, status } = api.template.findAll.useQuery({
     teamId: teamId,
+    includeInactive: true,
   });
+  // deactivated templates after the active ones
+  const rows = React.useMemo(
+    () =>
+      data ? [...data].sort((a, b) => Number(b.active) - Number(a.active)) : [],
+    [data],
+  );
   const [showModal, setShowModal] = React.useState<boolean>(false);
   const [showImport, setShowImport] = React.useState(false);
   const [copying, setCopying] = React.useState<TemplateRow | null>(null);
-  const [deleteId, setDeleteId] = React.useState<number | null>(null);
-  const deleteMutation = api.template.delete.useMutation();
+  const [deactivateId, setDeactivateId] = React.useState<number | null>(null);
 
   const columns = React.useMemo<ColumnDef<TemplateRow>[]>(
     () => [
@@ -103,6 +122,9 @@ export default function TeamTemplatesTable() {
         `/dashboard/teams/${teamId}/templates/:id`,
       ),
       textColumn("description", t("common.description")),
+      dataColumn(t("common.state"), (template) => (
+        <TemplateStatusBadge active={template.active} />
+      )),
       dataColumn(t("common.creator"), (template) =>
         template.createdBy
           ? (template.createdBy.displayName ?? template.createdBy.userName)
@@ -120,7 +142,7 @@ export default function TeamTemplatesTable() {
           <TemplateActions
             template={row.original}
             onCopy={() => setCopying(row.original)}
-            onDelete={() => setDeleteId(row.original.id)}
+            onDeactivate={() => setDeactivateId(row.original.id)}
           />
         ),
       },
@@ -138,7 +160,7 @@ export default function TeamTemplatesTable() {
 
   return (
     <DataTable
-      data={data}
+      data={rows}
       columns={columns}
       title={t("team.navigation.templates")}
       description={t("team.templates.description")}
@@ -186,20 +208,10 @@ export default function TeamTemplatesTable() {
         />
       )}
 
-      {deleteId !== null && (
-        <ConfirmDeleteDialog
-          open={true}
-          setOpen={(value) => {
-            if (value) return;
-            setDeleteId(null);
-          }}
-          data={{ id: deleteId }}
-          onDelete={() => {
-            utils.template.findAll.setData({ teamId: teamId }, (old) =>
-              old?.filter((item) => item.id !== deleteId),
-            );
-          }}
-          mutation={deleteMutation}
+      {deactivateId !== null && (
+        <DeactivateTemplateDialog
+          templateId={deactivateId}
+          onClose={() => setDeactivateId(null)}
         />
       )}
     </DataTable>

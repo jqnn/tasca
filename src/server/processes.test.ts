@@ -1,6 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { updateProcessToTemplate } from "~/server/processes";
+import {
+  createProcessFromTemplate,
+  updateProcessToTemplate,
+} from "~/server/processes";
 
 type Tx = Parameters<typeof updateProcessToTemplate>[0];
 
@@ -173,5 +176,30 @@ describe("updateProcessToTemplate", () => {
     });
     expect(tx.instanceField.deleteMany).not.toHaveBeenCalled();
     expect(tx.instanceTask.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("createProcessFromTemplate", () => {
+  it("starts nothing from a deactivated template", async () => {
+    const tx = {
+      template: {
+        findUnique: vi.fn(async () => ({
+          id: 3,
+          teamId: 7,
+          active: false,
+          TemplateField: [],
+          TemplateTask: [],
+        })),
+      },
+      instanceTemplate: { create: vi.fn() },
+    };
+
+    await expect(
+      createProcessFromTemplate(
+        tx as unknown as Parameters<typeof createProcessFromTemplate>[0],
+        { templateId: 3, teamId: 7, createdById: 1 },
+      ),
+    ).resolves.toBeNull();
+    expect(tx.instanceTemplate.create).not.toHaveBeenCalled();
   });
 });

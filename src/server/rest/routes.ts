@@ -711,6 +711,7 @@ export const routes: Route[] = [
       parseQuery(emptyQuery, ctx.query);
       const templates = await ctx.caller.template.findAll({
         teamId: ctx.params.teamId!,
+        includeInactive: true,
       });
       return ok(templates.sort((a, b) => a.id - b.id).map(serializeTemplate));
     },

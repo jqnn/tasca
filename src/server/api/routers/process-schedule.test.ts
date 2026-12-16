@@ -34,6 +34,24 @@ afterEach(() => {
 });
 
 describe("processSchedule.create", () => {
+  it("rejects schedules for a deactivated template", async () => {
+    mock.db.template!.findUnique!.mockResolvedValue({
+      teamId: 7,
+      active: false,
+    });
+
+    await expect(
+      createTestCaller(mock).processSchedule.create({
+        templateId: 11,
+        frequency: "MONTHLY",
+        interval: 1,
+        dayOfMonth: 1,
+        startDate: "2026-12-13",
+      }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mock.db.processSchedule!.create).not.toHaveBeenCalled();
+  });
+
   it("stores the rule and the first run day", async () => {
     await createTestCaller(mock).processSchedule.create({
       templateId: 11,

@@ -105,7 +105,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     createProject: {
       summary: "Projekt anlegen",
       description:
-        "Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch). Mit einer `templateId` werden die Schritte dieser Prozessvorlage zu den ersten Aufgaben des Projekts.",
+        "Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch). Mit einer `templateId` werden die Schritte dieser Prozessvorlage zu den ersten Aufgaben des Projekts; eine deaktivierte Vorlage schlägt mit 409 fehl.",
       response: "Das angelegte Projekt.",
     },
     getProject: {
@@ -194,7 +194,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     createSchedule: {
       summary: "Wiederholung anlegen",
       description:
-        "Ist heute einer der Tage der Wiederholung, startet der erste Prozess heute.",
+        "Ist heute einer der Tage der Wiederholung, startet der erste Prozess heute. Deaktivierte Vorlagen bekommen keine neuen Wiederholungen (409); ihre bestehenden Wiederholungen warten, bis die Vorlage wieder aktiviert ist.",
       response: "Die angelegte Wiederholung.",
     },
     getSchedule: {
@@ -237,7 +237,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     listTemplates: {
       summary: "Vorlagen eines Teams auflisten",
       description:
-        "Vorlagen, aus denen sich ein Prozess starten lässt, sortiert nach Id.",
+        "Sortiert nach Id, einschließlich deaktivierter Vorlagen (`active` ist false), aus denen sich kein Prozess starten lässt.",
       response: "Die Vorlagen.",
     },
     listProcesses: {
@@ -254,7 +254,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     createProcess: {
       summary: "Prozess starten",
       description:
-        "Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und allen Feldern leer.",
+        "Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und allen Feldern leer. Ist die Vorlage deaktiviert, schlägt das mit 409 fehl.",
       response: "Der gestartete Prozess.",
     },
     getProcess: {
@@ -287,6 +287,12 @@ export const API_TRANSLATION_DE: ApiTranslation = {
 
   schemas: {
     User: { description: "Öffentliches Profil eines Benutzers." },
+    Template: {
+      properties: {
+        active:
+          "Deaktivierte Vorlagen (false) starten keine neuen Prozesse, Wiederholungen oder Projekte; ihre bestehenden Prozesse bleiben erhalten.",
+      },
+    },
     Me: { properties: { role: "Globale Rolle." } },
     Team: {
       properties: {

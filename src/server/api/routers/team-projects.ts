@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { assertTemplateActive } from "~/server/processes";
 import {
   assertResourceRole,
   assertTeamRole,
@@ -345,6 +346,9 @@ export const teamProjectsRouter = createTRPCRouter({
           code: "BAD_REQUEST",
           message: "The template belongs to another team.",
         });
+      }
+      if (input.templateId) {
+        await assertTemplateActive(ctx.db, input.templateId);
       }
       const locale = resolveLocale(ctx.headers.get("accept-language"));
       const project = await ctx.db.$transaction(async (tx) => {

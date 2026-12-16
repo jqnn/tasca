@@ -268,7 +268,6 @@
     "description": "Vorlagen legen fest, welche Angaben und Aufgaben ein Prozess hat.",
     "empty": "Noch keine Vorlagen. Lege die erste an, damit dein Team Prozesse starten kann.",
     "needsSignature": "Prozesse aus dieser Vorlage werden unterschrieben.",
-    "delete": "Vorlage löschen",
     "addField": "Feld hinzufügen",
     "edit": "Vorlage bearbeiten",
     "condition": "Bedingung",
@@ -277,7 +276,34 @@
     "actions": "Aktionen für {name}",
     "copy": "Kopieren",
     "export": "Exportieren",
-    "import": "Importieren"
+    "import": "Importieren",
+    "status": {
+      "active": "Aktiv",
+      "inactive": "Deaktiviert"
+    },
+    "inactiveNotice": "Aus dieser Vorlage lassen sich keine neuen Prozesse, Wiederholungen oder Projekte starten. Ihre Prozesse bleiben erhalten.",
+    "deactivate": {
+      "action": "Deaktivieren",
+      "dialog": {
+        "title": "Diese Vorlage deaktivieren?",
+        "description": "Aus ihr lassen sich keine neuen Prozesse oder Projekte mehr starten, und ihre Wiederholungen pausieren. Alle Prozesse aus dieser Vorlage bleiben erhalten, und du kannst die Vorlage jederzeit wieder aktivieren."
+      },
+      "loading": {
+        "title": "Wird deaktiviert",
+        "message": "Die Vorlage wird deaktiviert..."
+      },
+      "success": {
+        "title": "Deaktiviert",
+        "message": "Die Vorlage wurde deaktiviert."
+      }
+    },
+    "activate": {
+      "action": "Aktivieren",
+      "success": {
+        "title": "Aktiviert",
+        "message": "Aus der Vorlage lassen sich wieder Prozesse starten."
+      }
+    }
   },
   "members": {
     "description": "Lege fest, wer im Team ist und wer Vorlagen pflegen darf."
@@ -345,7 +371,8 @@
       "MONTHLY": "{interval, plural, one {Monatlich} other {Alle # Monate}} am {day}.",
       "MONTHLY_LAST": "{interval, plural, one {Monatlich} other {Alle # Monate}} am letzten Tag",
       "YEARLY": "{interval, plural, one {Jährlich} other {Alle # Jahre}} am {date}"
-    }
+    },
+    "templateInactive": "Pausiert, solange die Vorlage deaktiviert ist."
   },
   "pdf": {
     "template": "Vorlage",

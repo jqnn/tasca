@@ -302,7 +302,7 @@ curl "https://tasca.example.com/api/v1/teams/3/projects" \
 
 `POST /teams/{teamId}/projects`
 
-Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch). Mit einer `templateId` werden die Schritte dieser Prozessvorlage zu den ersten Aufgaben des Projekts.
+Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und „Erledigt“ (benannt in der Sprache des `Accept-Language`-Headers, Englisch oder Deutsch). Mit einer `templateId` werden die Schritte dieser Prozessvorlage zu den ersten Aufgaben des Projekts; eine deaktivierte Vorlage schlägt mit 409 fehl.
 
 **Parameter**
 
@@ -318,7 +318,7 @@ Das Projekt startet mit den Standardstatus „Offen“, „In Bearbeitung“ und
 | `description` | `string \| null` | nein | max. 2000 Zeichen |
 | `templateId` | `integer \| null` | nein | Eine Prozessvorlage desselben Teams. Ihre Schritte werden zu offenen Aufgaben des Projekts. |
 
-**Antwort** `201 Created` — [`ProjectDetail`](#projectdetail). Das angelegte Projekt. Mögliche Fehler: 400, 401, 403, 404, 429.
+**Antwort** `201 Created` — [`ProjectDetail`](#projectdetail). Das angelegte Projekt. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -1203,7 +1203,7 @@ Vorlagen und die daraus gestarteten Prozesse: Checklisten aus Aufgaben und Felde
 
 `GET /teams/{teamId}/templates`
 
-Vorlagen, aus denen sich ein Prozess starten lässt, sortiert nach Id.
+Sortiert nach Id, einschließlich deaktivierter Vorlagen (`active` ist false), aus denen sich kein Prozess starten lässt.
 
 **Parameter**
 
@@ -1229,6 +1229,7 @@ curl "https://tasca.example.com/api/v1/teams/3/templates" \
       "name": "Laptop einrichten",
       "description": "Einen Laptop für neue Kolleginnen und Kollegen vorbereiten.",
       "needsSignature": false,
+      "active": true,
       "createdAt": "2026-02-01T10:00:00.000Z",
       "createdBy": {
         "id": 4,
@@ -1303,7 +1304,7 @@ curl "https://tasca.example.com/api/v1/teams/3/processes" \
 
 `POST /teams/{teamId}/processes`
 
-Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und allen Feldern leer.
+Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und allen Feldern leer. Ist die Vorlage deaktiviert, schlägt das mit 409 fehl.
 
 **Parameter**
 
@@ -1319,7 +1320,7 @@ Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und 
 | `assigneeId` | `integer \| null` | nein | Ein Mitglied des Teams. |
 | `dueDate` | `string (date) \| null` | nein | Kalendertag, YYYY-MM-DD. |
 
-**Antwort** `201 Created` — [`ProcessDetail`](#processdetail). Der gestartete Prozess. Mögliche Fehler: 400, 401, 403, 404, 429.
+**Antwort** `201 Created` — [`ProcessDetail`](#processdetail). Der gestartete Prozess. Mögliche Fehler: 400, 401, 403, 404, 409, 429.
 
 **Beispiel**
 
@@ -1800,7 +1801,7 @@ curl "https://tasca.example.com/api/v1/templates/9/schedules" \
 
 `POST /templates/{templateId}/schedules`
 
-Ist heute einer der Tage der Wiederholung, startet der erste Prozess heute.
+Ist heute einer der Tage der Wiederholung, startet der erste Prozess heute. Deaktivierte Vorlagen bekommen keine neuen Wiederholungen (409); ihre bestehenden Wiederholungen warten, bis die Vorlage wieder aktiviert ist.
 
 **Parameter**
 
@@ -2138,6 +2139,7 @@ Die Objekte, die die Endpunkte zurückgeben.
 | `name` | `string` | ja |  |
 | `description` | `string \| null` | ja |  |
 | `needsSignature` | `boolean` | ja |  |
+| `active` | `boolean` | ja | Deaktivierte Vorlagen (false) starten keine neuen Prozesse, Wiederholungen oder Projekte; ihre bestehenden Prozesse bleiben erhalten. |
 | `createdAt` | `string (date-time)` | ja |  |
 | `createdBy` | `User \| null` | ja |  |
 

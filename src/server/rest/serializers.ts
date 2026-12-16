@@ -189,6 +189,7 @@ export function serializeTemplate(template: {
   name: string;
   description: string | null;
   needsSignature: boolean;
+  active: boolean;
   createdAt: Date;
   createdBy: UserRow | null;
 }) {
@@ -198,6 +199,7 @@ export function serializeTemplate(template: {
     name: template.name,
     description: template.description,
     needsSignature: template.needsSignature,
+    active: template.active,
     createdAt: template.createdAt.toISOString(),
     createdBy: serializeUser(template.createdBy),
   };

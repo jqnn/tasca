@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
 import { stringList } from "~/lib/process-fields";
 
 type Tx = Prisma.TransactionClient;
@@ -78,11 +79,39 @@ async function copyFields(
 }
 
 /**
+ * Throws PRECONDITION_FAILED if the template is deactivated: it starts no new
+ * processes, schedules or projects any more (its existing processes stay).
+ * A missing template passes; callers check existence and team separately.
+ */
+export async function assertTemplateActive(
+  db: {
+    template: {
+      findUnique: (args: {
+        where: { id: number };
+        select: { active: true };
+      }) => Promise<{ active: boolean } | null>;
+    };
+  },
+  templateId: number,
+) {
+  const template = await db.template.findUnique({
+    where: { id: templateId },
+    select: { active: true },
+  });
+  if (template && !template.active) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "The template is deactivated.",
+    });
+  }
+}
+
+/**
  * Starts a process from a template: a copy of every template field (with an
  * empty value) and step (open), and, if needed, an empty signature. Later
  * template changes do not affect the process (see `updateProcessToTemplate`).
  * Run it in a transaction. Returns `null` if the template does not exist (any
- * more) or does not belong to `teamId`.
+ * more), does not belong to `teamId` or is deactivated.
  */
 export async function createProcessFromTemplate(
   tx: Tx,
@@ -99,7 +128,7 @@ export async function createProcessFromTemplate(
     where: { id: input.templateId },
     include: templateContent,
   });
-  if (template?.teamId !== input.teamId) return null;
+  if (template?.teamId !== input.teamId || !template.active) return null;
 
   const instance = await tx.instanceTemplate.create({
     data: {

@@ -268,7 +268,6 @@
     "description": "Templates define which details and tasks a process has.",
     "empty": "No templates yet. Create the first one so your team can start processes.",
     "needsSignature": "Processes from this template are signed.",
-    "delete": "Delete template",
     "addField": "Add field",
     "edit": "Edit template",
     "condition": "Condition",
@@ -277,7 +276,34 @@
     "actions": "Actions for {name}",
     "copy": "Copy",
     "export": "Export",
-    "import": "Import"
+    "import": "Import",
+    "status": {
+      "active": "Active",
+      "inactive": "Deactivated"
+    },
+    "inactiveNotice": "No new processes, schedules or projects can be started from this template. Its processes are kept.",
+    "deactivate": {
+      "action": "Deactivate",
+      "dialog": {
+        "title": "Deactivate this template?",
+        "description": "No new processes or projects can be started from it, and its schedules pause. All processes started from it are kept, and you can activate the template again at any time."
+      },
+      "loading": {
+        "title": "Deactivating",
+        "message": "The template is being deactivated..."
+      },
+      "success": {
+        "title": "Deactivated",
+        "message": "The template has been deactivated."
+      }
+    },
+    "activate": {
+      "action": "Activate",
+      "success": {
+        "title": "Activated",
+        "message": "Processes can be started from the template again."
+      }
+    }
   },
   "members": {
     "description": "Decide who is in the team and who may maintain templates."
@@ -345,7 +371,8 @@
       "MONTHLY": "{interval, plural, one {Every month} other {Every # months}} on the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
       "MONTHLY_LAST": "{interval, plural, one {Every month} other {Every # months}} on the last day",
       "YEARLY": "{interval, plural, one {Every year} other {Every # years}} on {date}"
-    }
+    },
+    "templateInactive": "Paused while the template is deactivated."
   },
   "pdf": {
     "template": "Template",

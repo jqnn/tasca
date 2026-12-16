@@ -71,7 +71,10 @@ function createMockDb(state: MockState) {
     (model: string) =>
     async ({ where }: FindArgs) => {
       const teamId = state.resourceTeams[model]?.[where.id as number];
-      return teamId === undefined ? null : { id: where.id, teamId };
+      // templates are active, so processes can be started from them
+      return teamId === undefined
+        ? null
+        : { id: where.id, teamId, active: true };
     };
 
   // child resources resolve their team through the parent relation

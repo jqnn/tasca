@@ -366,6 +366,7 @@ const schemas: Record<string, JsonSchema> = {
       "name",
       "description",
       "needsSignature",
+      "active",
       "createdAt",
       "createdBy",
     ],
@@ -375,6 +376,11 @@ const schemas: Record<string, JsonSchema> = {
       name: { type: "string" },
       description: nullable({ type: "string" }),
       needsSignature: { type: "boolean" },
+      active: {
+        type: "boolean",
+        description:
+          "Deactivated templates (false) start no new processes, schedules or projects; their existing processes stay.",
+      },
       createdAt: dateTime,
       createdBy: nullable(ref("User")),
     },
@@ -1125,7 +1131,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     operationId: "createProject",
     summary: "Create a project",
     description:
-      'The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German). With a `templateId`, the steps of that process template become the project\'s first tasks.',
+      'The project starts with the default statuses "Open", "In progress" and "Done" (named in the language of the `Accept-Language` header, English or German). With a `templateId`, the steps of that process template become the project\'s first tasks; a deactivated template fails with 409.',
     parameters: [teamId],
     requestBody: {
       schema: "CreateProject",
@@ -1144,7 +1150,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         statuses: exampleStatuses,
       },
     },
-    errors: [400, 403, 404],
+    errors: [400, 403, 404, 409],
   },
   {
     method: "GET",
@@ -1489,7 +1495,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     tag: "Processes",
     operationId: "listTemplates",
     summary: "List the templates of a team",
-    description: "Templates a process can be started from, ordered by id.",
+    description:
+      "Ordered by id, including deactivated templates (`active` is false), which no process can be started from.",
     parameters: [teamId],
     response: {
       status: 200,
@@ -1503,6 +1510,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
           name: "Laptop setup",
           description: "Prepare a laptop for a new colleague.",
           needsSignature: false,
+          active: true,
           createdAt: "2026-02-01T10:00:00.000Z",
           createdBy: exampleUser,
         },
@@ -1556,7 +1564,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     operationId: "createProcess",
     summary: "Start a process",
     description:
-      "Creates a process from a template of the team, with all of its tasks open and its fields empty.",
+      "Creates a process from a template of the team, with all of its tasks open and its fields empty. Fails with 409 if the template is deactivated.",
     parameters: [teamId],
     requestBody: {
       schema: "CreateProcess",
@@ -1580,7 +1588,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         fields: [{ ...exampleProcessField, value: "" }],
       },
     },
-    errors: [400, 403, 404],
+    errors: [400, 403, 404, 409],
   },
   {
     method: "GET",
@@ -1690,7 +1698,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     operationId: "createSchedule",
     summary: "Create a schedule",
     description:
-      "If today is one of the schedule's days, the first process starts today.",
+      "If today is one of the schedule's days, the first process starts today. Deactivated templates get no new schedules (409), and their existing schedules wait until the template is activated again.",
     parameters: [templateId],
     requestBody: {
       schema: "CreateSchedule",
