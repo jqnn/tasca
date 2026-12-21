@@ -245,13 +245,11 @@ function ActivityChart({
             })}
             className="hover:bg-muted/60 flex h-full flex-1 items-end justify-center gap-px rounded-t-sm"
           >
-            <span
-              className="bg-chart-2 w-1/2 max-w-2.5 rounded-t-[2px]"
-              style={{ height: `${(day.created / max) * 100}%` }}
-            />
-            <span
-              className="bg-chart-1 w-1/2 max-w-2.5 rounded-t-[2px]"
-              style={{ height: `${(day.completed / max) * 100}%` }}
+            <ActivityBar className="bg-chart-2" value={day.created} max={max} />
+            <ActivityBar
+              className="bg-chart-1"
+              value={day.completed}
+              max={max}
             />
           </div>
         ))}
@@ -268,6 +266,28 @@ function ActivityChart({
         {t("admin.activity.summary", totals)}
       </p>
     </Panel>
+  );
+}
+
+// Bars stay narrower than their column so the hover highlight frames the pair,
+// and a zero value keeps a faint baseline stub so the pair stays visibly centred.
+function ActivityBar({
+  className,
+  value,
+  max,
+}: {
+  className: string;
+  value: number;
+  max: number;
+}) {
+  return (
+    <span
+      className={cn(
+        "w-[35%] max-w-2.5 rounded-t-[2px]",
+        value === 0 ? "bg-muted-foreground/25 h-0.5" : className,
+      )}
+      style={value === 0 ? undefined : { height: `${(value / max) * 100}%` }}
+    />
   );
 }
 
