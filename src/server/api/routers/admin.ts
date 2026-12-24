@@ -213,18 +213,26 @@ export const adminRouter = createTRPCRouter({
       }),
     ]);
 
-    const count = (
+    const byTeamAndStatus = (
       rows: { teamId: number; status: string; _count: { _all: number } }[],
-      teamId: number,
-      status: string,
-    ) =>
-      rows.find((row) => row.teamId === teamId && row.status === status)?._count
-        ._all ?? 0;
+    ) => {
+      const counts = tally(rows, (row) => `${row.teamId}:${row.status}`);
+      return (teamId: number, status: string) =>
+        counts[`${teamId}:${status}`] ?? 0;
+    };
+    const processCount = byTeamAndStatus(processes);
+    const projectCount = byTeamAndStatus(projects);
+    const lastProcessOf = new Map(
+      lastProcess.map((row) => [row.teamId, row._max.createdAt]),
+    );
+    const lastAuditOf = new Map(
+      lastAudit.map((row) => [row.teamId, row._max.createdAt]),
+    );
 
     return teams.map((team) => {
       const activity = [
-        lastProcess.find((row) => row.teamId === team.id)?._max.createdAt,
-        lastAudit.find((row) => row.teamId === team.id)?._max.createdAt,
+        lastProcessOf.get(team.id),
+        lastAuditOf.get(team.id),
       ].filter((date): date is Date => date != null);
 
       return {
@@ -238,12 +246,12 @@ export const adminRouter = createTRPCRouter({
         templates: team._count.Template,
         pendingInvites: team._count.TeamInvites,
         processes: {
-          open: count(processes, team.id, "OPEN"),
-          completed: count(processes, team.id, "COMPLETED"),
+          open: processCount(team.id, "OPEN"),
+          completed: processCount(team.id, "COMPLETED"),
         },
         projects: {
-          open: count(projects, team.id, "OPEN"),
-          completed: count(projects, team.id, "COMPLETED"),
+          open: projectCount(team.id, "OPEN"),
+          completed: projectCount(team.id, "COMPLETED"),
         },
         lastActivity:
           activity.length > 0

@@ -166,6 +166,10 @@ model InstanceTemplate {
   schedule        ProcessSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
   @@index([teamId, status, id])
+  /// Newest processes, activity and last start of a team.
+  @@index([teamId, createdAt])
+  /// Processes a team completed recently.
+  @@index([teamId, status, closedAt])
   @@index([scheduleId, id])
   @@index([assigneeId, status])
 }
@@ -381,6 +385,9 @@ model ProjectTask {
   updatedAt     DateTime       @updatedAt
   TimeEntry     TimeEntry[]
   TaskComment   TaskComment[]
+
+  /// Covers the progress and the open/unassigned counts of projects.
+  @@index([projectId, status, editorId])
 }
 
 /// Comment on a project task. Only its author can change it; the author or a
@@ -419,6 +426,8 @@ model TimeEntry {
   updatedAt DateTime    @updatedAt
 
   @@index([taskId, date])
+  /// Time reports read a period in date order.
+  @@index([date])
   @@index([userId])
 }
 

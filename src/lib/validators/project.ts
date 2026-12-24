@@ -174,3 +174,8 @@ export const timeReportInput = z
     },
   );
 export type TimeReportInput = z.infer<typeof timeReportInput>;
+
+/** One page of a report's entries; `cursor` is the last entry before it. */
+export const timeReportPageInput = timeReportInput.safeExtend({
+  cursor: z.object({ date: isoDate, id }).nullish(),
+});

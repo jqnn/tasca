@@ -54,12 +54,17 @@ export type ReportEntry = {
   task: { id: number; task: string; project: { id: number; name: string } };
 };
 
-export type ReportTotal = { key: number | null; name: string; minutes: number };
+export type ReportTotal = {
+  key: number | null;
+  /** Null for time of a user who no longer exists. */
+  name: string | null;
+  minutes: number;
+};
 
 /** Minutes per group, largest first (ties by name). */
-export function totalsBy(
-  entries: readonly ReportEntry[],
-  group: (entry: ReportEntry) => { key: number | null; name: string },
+export function totalsBy<T extends { minutes: number }>(
+  entries: readonly T[],
+  group: (entry: T) => { key: number | null; name: string | null },
 ): ReportTotal[] {
   const totals = new Map<number | null, ReportTotal>();
   for (const entry of entries) {
@@ -69,8 +74,47 @@ export function totalsBy(
     totals.set(key, total);
   }
   return [...totals.values()].sort(
-    (a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name),
+    (a, b) =>
+      b.minutes - a.minutes || (a.name ?? "").localeCompare(b.name ?? ""),
   );
+}
+
+/** Time one user booked on one project. */
+export type ReportSum = {
+  projectId: number;
+  userId: number | null;
+  entries: number;
+  minutes: number;
+};
+
+/** The report's figures: in total, per person and per project. */
+export function sumTimeReport(
+  sums: readonly ReportSum[],
+  names: {
+    projects: readonly { id: number; name: string }[];
+    users: readonly {
+      id: number;
+      userName: string;
+      displayName: string | null;
+    }[];
+  },
+) {
+  const projects = new Map(names.projects.map(({ id, name }) => [id, name]));
+  const users = new Map(
+    names.users.map((user) => [user.id, user.displayName ?? user.userName]),
+  );
+  return {
+    entries: sums.reduce((total, sum) => total + sum.entries, 0),
+    minutes: sums.reduce((total, sum) => total + sum.minutes, 0),
+    byPerson: totalsBy(sums, ({ userId }) => ({
+      key: userId,
+      name: userId === null ? null : (users.get(userId) ?? null),
+    })),
+    byProject: totalsBy(sums, ({ projectId }) => ({
+      key: projectId,
+      name: projects.get(projectId) ?? null,
+    })),
+  };
 }
 
 function csvCell(value: string, separator: string) {

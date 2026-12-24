@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createMockDb, createTestCaller } from "~/test/router-helpers";
+import {
+  createMockDb,
+  createTestCaller,
+  TEST_TEAM_ID,
+} from "~/test/router-helpers";
 import {
   defaultProjectStatuses,
   hasRequiredStatuses,
@@ -490,5 +494,31 @@ describe("teamProjects time entries", () => {
       { id: 9, trackedMinutes: 135 },
       { id: 10, trackedMinutes: 0 },
     ]);
+  });
+});
+
+describe("teamProjects.findAll", () => {
+  it("lets the database count each project's tasks", async () => {
+    mock.db.project!.findMany = vi
+      .fn()
+      .mockResolvedValue([{ id: 12 }, { id: 13 }]);
+    mock.db.projectTask!.groupBy = vi.fn().mockResolvedValue([
+      { projectId: 12, status: "OPEN", _count: { _all: 3 } },
+      { projectId: 12, status: "COMPLETED", _count: { _all: 2 } },
+    ]);
+    expect(
+      await createTestCaller(mock).teamProjects.findAll({
+        teamId: TEST_TEAM_ID,
+        completed: false,
+      }),
+    ).toEqual([
+      { id: 12, taskCounts: { total: 5, completed: 2 } },
+      { id: 13, taskCounts: { total: 0, completed: 0 } },
+    ]);
+    expect(mock.db.projectTask!.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { project: { teamId: TEST_TEAM_ID, status: "OPEN" } },
+      }),
+    );
   });
 });

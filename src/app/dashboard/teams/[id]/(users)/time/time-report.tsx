@@ -3,6 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { keepPreviousData } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   IconAlertCircle,
   IconClock,
@@ -15,6 +17,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { OptionsError } from "~/components/forms/options-error";
+import { ErrorState } from "~/components/ui/error-state";
 import { QueryView } from "~/components/query-view";
 import { EmptyState, NoMatches } from "~/components/ui/empty-state";
 import {
@@ -33,12 +36,11 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/table/table";
-import { formatDuration, totalMinutes } from "~/lib/time-entry";
+import { formatDuration } from "~/lib/time-entry";
 import {
   periodRange,
   TIME_REPORT_PERIODS,
   timeReportCsv,
-  totalsBy,
   type ReportTotal,
   type TimeReportPeriod,
 } from "~/lib/time-report";
@@ -61,6 +63,7 @@ function TotalsList({
   totals: ReportTotal[];
   total: number;
 }) {
+  const t = useTranslations();
   const headingId = React.useId();
   return (
     <section
@@ -75,7 +78,7 @@ function TotalsList({
           <li key={item.key ?? "none"} className="grid gap-1">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="line-clamp-2 min-w-0 wrap-anywhere">
-                {item.name}
+                {item.name ?? t("common.unknown")}
               </span>
               <span className="font-display shrink-0 font-semibold tabular-nums">
                 {formatDuration(item.minutes)}
@@ -115,6 +118,27 @@ function TimeReportHead() {
   );
 }
 
+function EntriesSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-lg border">
+      <Table>
+        <TimeReportHead />
+        <TableBody>
+          {[0, 1, 2, 3].map((row) => (
+            <TableRow key={row} className="hover:bg-transparent">
+              {[0, 1, 2, 3, 4, 5].map((column) => (
+                <TableCell key={column}>
+                  <Skeleton className="h-4 w-20" />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 /** The report without its values; the column headers are known. */
 export function TimeReportSkeleton() {
   const t = useTranslations("team.time");
@@ -133,22 +157,7 @@ export function TimeReportSkeleton() {
           </section>
         ))}
       </div>
-      <div className="overflow-hidden rounded-lg border">
-        <Table>
-          <TimeReportHead />
-          <TableBody>
-            {[0, 1, 2, 3].map((row) => (
-              <TableRow key={row} className="hover:bg-transparent">
-                {[0, 1, 2, 3, 4, 5].map((column) => (
-                  <TableCell key={column}>
-                    <Skeleton className="h-4 w-20" />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <EntriesSkeleton />
     </div>
   );
 }
@@ -181,60 +190,57 @@ export default function TimeReport({ teamId }: { teamId: number }) {
           ? t("team.time.tooLong", { days: TIME_REPORT_MAX_DAYS })
           : null;
 
-  const report = api.timeReport.entries.useQuery(
-    {
-      teamId,
-      from,
-      to,
-      projectId: projectId === ALL ? null : Number(projectId),
-      userId: userId === ALL ? null : Number(userId),
-    },
-    { enabled: rangeError === null, placeholderData: (previous) => previous },
-  );
+  const input = {
+    teamId,
+    from,
+    to,
+    projectId: projectId === ALL ? null : Number(projectId),
+    userId: userId === ALL ? null : Number(userId),
+  };
+  const options = {
+    enabled: rangeError === null,
+    placeholderData: keepPreviousData,
+  };
+  const report = api.timeReport.summary.useQuery(input, options);
+  const pages = api.timeReport.page.useInfiniteQuery(input, {
+    ...options,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
 
   const { data, isPlaceholderData } = report;
-  const entries = React.useMemo(() => data?.entries ?? [], [data]);
   const filtered = projectId !== ALL || userId !== ALL;
-  const total = totalMinutes(entries);
   const unknown = t("common.unknown");
-  const byPerson = React.useMemo(
-    () =>
-      totalsBy(entries, (entry) => ({
-        key: entry.user?.id ?? null,
-        name: entry.user
-          ? (entry.user.displayName ?? entry.user.userName)
-          : unknown,
-      })),
-    [entries, unknown],
-  );
-  const byProject = React.useMemo(
-    () =>
-      totalsBy(entries, (entry) => ({
-        key: entry.task.project.id,
-        name: entry.task.project.name,
-      })),
-    [entries],
-  );
 
-  const exportCsv = () => {
-    const csv = timeReportCsv(entries, {
-      locale,
-      unknownUser: unknown,
-      headers: {
-        date: t("team.time.csv.date"),
-        person: t("team.time.csv.person"),
-        project: t("team.time.csv.project"),
-        task: t("team.time.csv.task"),
-        minutes: t("team.time.csv.minutes"),
-        hours: t("team.time.csv.hours"),
-        note: t("team.time.csv.note"),
-      },
-    });
-    downloadFile(
-      `${safeFileName(team.name, "team")}_${from}_${to}.csv`,
-      csv,
-      "text/csv;charset=utf-8",
-    );
+  const utils = api.useUtils();
+  const [exporting, setExporting] = React.useState(false);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const { entries } = await utils.timeReport.entries.fetch(input);
+      const csv = timeReportCsv(entries, {
+        locale,
+        unknownUser: unknown,
+        headers: {
+          date: t("team.time.csv.date"),
+          person: t("team.time.csv.person"),
+          project: t("team.time.csv.project"),
+          task: t("team.time.csv.task"),
+          minutes: t("team.time.csv.minutes"),
+          hours: t("team.time.csv.hours"),
+          note: t("team.time.csv.note"),
+        },
+      });
+      downloadFile(
+        `${safeFileName(team.name, "team")}_${from}_${to}.csv`,
+        csv,
+        "text/csv;charset=utf-8",
+      );
+    } catch {
+      toast.error(t("team.time.exportError"));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const day = (date: Date) =>
@@ -251,9 +257,10 @@ export default function TimeReport({ teamId }: { teamId: number }) {
             variant="outline"
             // never export the previous period under the new dates
             disabled={
-              entries.length === 0 || isPlaceholderData || rangeError !== null
+              !data?.entries || isPlaceholderData || rangeError !== null
             }
-            onClick={exportCsv}
+            loading={exporting}
+            onClick={() => void exportCsv()}
           >
             <IconFileSpreadsheet aria-hidden="true" />
             {t("team.time.export")}
@@ -374,7 +381,7 @@ export default function TimeReport({ teamId }: { teamId: number }) {
           loading={<TimeReportSkeleton />}
         >
           {(loaded) =>
-            loaded.entries.length === 0 ? (
+            loaded.entries === 0 ? (
               isPlaceholderData ? (
                 // the entries for the new filters are still on their way
                 <TimeReportSkeleton />
@@ -402,13 +409,13 @@ export default function TimeReport({ teamId }: { teamId: number }) {
             ) : (
               <div className="flex flex-col gap-6">
                 <p className="font-display text-2xl font-semibold tabular-nums">
-                  {formatDuration(total)}
+                  {formatDuration(loaded.minutes)}
                   <span className="text-muted-foreground ml-2 text-sm font-normal">
-                    {t("team.time.entryCount", { count: entries.length })}
+                    {t("team.time.entryCount", { count: loaded.entries })}
                   </span>
                 </p>
 
-                {loaded.truncated && (
+                {loaded.entries > TIME_REPORT_ENTRIES_MAX && (
                   <p
                     role="status"
                     className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
@@ -420,55 +427,93 @@ export default function TimeReport({ teamId }: { teamId: number }) {
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <TotalsList
                     title={t("team.time.byPerson")}
-                    totals={byPerson}
-                    total={total}
+                    totals={loaded.byPerson}
+                    total={loaded.minutes}
                   />
                   <TotalsList
                     title={t("team.time.byProject")}
-                    totals={byProject}
-                    total={total}
+                    totals={loaded.byProject}
+                    total={loaded.minutes}
                   />
                 </div>
 
-                <div className="overflow-hidden rounded-lg border">
-                  <Table>
-                    <TimeReportHead />
-                    <TableBody>
-                      {entries.map((entry) => (
-                        <TableRow key={entry.id}>
-                          <TableCell className="whitespace-nowrap">
-                            {day(entry.date)}
-                          </TableCell>
-                          <TableCell>
-                            <CellText>
-                              {entry.user
-                                ? (entry.user.displayName ??
-                                  entry.user.userName)
-                                : unknown}
-                            </CellText>
-                          </TableCell>
-                          <TableCell>
-                            <Link
-                              href={`/dashboard/teams/${teamId}/projects/${entry.task.project.id}`}
-                              className="hover:underline"
-                            >
-                              <CellText>{entry.task.project.name}</CellText>
-                            </Link>
-                          </TableCell>
-                          <TableCell>
-                            <CellText>{entry.task.task}</CellText>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            <CellText>{entry.note}</CellText>
-                          </TableCell>
-                          <TableCell className="text-right whitespace-nowrap tabular-nums">
-                            {formatDuration(entry.minutes)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                <QueryView
+                  // a failed further page is reported below the entries instead
+                  query={{
+                    ...pages,
+                    isError: pages.isError && !pages.isFetchNextPageError,
+                  }}
+                  errorTitle={t("team.loadError.time")}
+                  loading={<EntriesSkeleton />}
+                >
+                  {({ pages: loadedPages }) => (
+                    <div className="overflow-hidden rounded-lg border">
+                      <Table>
+                        <TimeReportHead />
+                        <TableBody>
+                          {loadedPages
+                            .flatMap((page) => page.entries)
+                            .map((entry) => (
+                              <TableRow key={entry.id}>
+                                <TableCell className="whitespace-nowrap">
+                                  {day(entry.date)}
+                                </TableCell>
+                                <TableCell>
+                                  <CellText>
+                                    {entry.user
+                                      ? (entry.user.displayName ??
+                                        entry.user.userName)
+                                      : unknown}
+                                  </CellText>
+                                </TableCell>
+                                <TableCell>
+                                  <Link
+                                    href={`/dashboard/teams/${teamId}/projects/${entry.task.project.id}`}
+                                    className="hover:underline"
+                                  >
+                                    <CellText>
+                                      {entry.task.project.name}
+                                    </CellText>
+                                  </Link>
+                                </TableCell>
+                                <TableCell>
+                                  <CellText>{entry.task.task}</CellText>
+                                </TableCell>
+                                <TableCell className="text-muted-foreground">
+                                  <CellText>{entry.note}</CellText>
+                                </TableCell>
+                                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                                  {formatDuration(entry.minutes)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </QueryView>
+
+                {pages.isFetchNextPageError && !pages.isFetchingNextPage ? (
+                  <ErrorState
+                    size="compact"
+                    title={t("team.loadError.time")}
+                    error={pages.error}
+                    onRetry={() => void pages.fetchNextPage()}
+                  />
+                ) : (
+                  pages.hasNextPage &&
+                  !pages.isPlaceholderData && (
+                    <div className="flex justify-center">
+                      <Button
+                        variant="outline"
+                        loading={pages.isFetchingNextPage}
+                        onClick={() => void pages.fetchNextPage()}
+                      >
+                        {t("team.time.loadMore")}
+                      </Button>
+                    </div>
+                  )
+                )}
               </div>
             )
           }

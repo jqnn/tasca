@@ -168,6 +168,44 @@ async function loadEditableTimeEntry(
   return entry;
 }
 
+export type TaskCounts = { total: number; completed: number };
+
+/**
+ * Tasks and completed tasks per project, counted by the database. Projects
+ * without tasks are missing.
+ */
+export async function taskCountsOf(
+  database: typeof Db,
+  project: Prisma.ProjectWhereInput,
+) {
+  const rows = await database.projectTask.groupBy({
+    by: ["projectId", "status"],
+    where: { project },
+    _count: { _all: true },
+  });
+  const counts = new Map<number, TaskCounts>();
+  for (const row of rows) {
+    const count = counts.get(row.projectId) ?? { total: 0, completed: 0 };
+    count.total += row._count._all;
+    if (row.status === InstanceStatus.COMPLETED) {
+      count.completed += row._count._all;
+    }
+    counts.set(row.projectId, count);
+  }
+  return counts;
+}
+
+/** Adds `taskCounts`, the progress shown in project lists. */
+export function withTaskCounts<T extends { id: number }>(
+  projects: T[],
+  counts: Map<number, TaskCounts>,
+) {
+  return projects.map((project) => ({
+    ...project,
+    taskCounts: counts.get(project.id) ?? { total: 0, completed: 0 },
+  }));
+}
+
 function findStatus<T extends { id: number }>(statuses: T[], statusId: number) {
   const status = statuses.find((candidate) => candidate.id === statusId);
   if (!status) {
@@ -192,15 +230,13 @@ export const teamProjectsRouter = createTRPCRouter({
 
       const where = input.completed
         ? { teamId }
-        : { AND: [{ teamId }, { status: "OPEN" as const }] };
+        : { teamId, status: InstanceStatus.OPEN };
 
-      return ctx.db.project.findMany({
-        where,
-        include: {
-          // only the statuses, for the progress shown in the list
-          ProjectTask: { select: { status: true } },
-        },
-      });
+      const [projects, counts] = await Promise.all([
+        ctx.db.project.findMany({ where }),
+        taskCountsOf(ctx.db, where),
+      ]);
+      return withTaskCounts(projects, counts);
     }),
 
   find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {

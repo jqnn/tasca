@@ -4,20 +4,59 @@ import {
   protectedProcedure,
   publicUserSelect,
 } from "~/server/api/trpc";
+import { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { createTeamInput, idInput } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
+import type { db as Db } from "~/server/db";
 import { getSettings } from "~/server/settings";
 import { hasGlobalRole } from "~/lib/settings";
 import { processListInclude } from "~/server/api/routers/instances";
+import {
+  taskCountsOf,
+  withTaskCounts,
+} from "~/server/api/routers/team-projects";
 import {
   OVERVIEW_ACTIVITY_WEEKS,
   OVERVIEW_COMPLETED_DAYS,
   OVERVIEW_LIST_LIMIT,
   OVERVIEW_STALE_DAYS,
+  type TimeCounts,
+  WEEK_COUNTING,
 } from "~/lib/team-overview";
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Counts processes by the moment in `column`, summed up as described at
+ * {@link WEEK_COUNTING}. In SQL, so a busy team's thousands of processes are
+ * not loaded for a small chart.
+ */
+async function countActivity(
+  database: typeof Db,
+  column: Prisma.Sql,
+  where: Prisma.Sql,
+): Promise<TimeCounts> {
+  const { firstMonday, week, sameFrom, sameTo, step } = WEEK_COUNTING;
+  const rows = await database.$queryRaw<{ time: bigint; count: bigint }[]>`
+    SELECT IF(
+        sinceMonday >= ${sameFrom} AND sinceMonday < ${sameTo},
+        seconds - sinceMonday + ${sameFrom},
+        seconds - MOD(sinceMonday, ${step})
+      ) AS time, COUNT(*) AS count
+    FROM (
+      SELECT seconds, MOD(seconds, ${week}) AS sinceMonday
+      FROM (
+        SELECT TIMESTAMPDIFF(SECOND, '1970-01-05', ${column}) AS seconds
+        FROM InstanceTemplate WHERE ${where}
+      ) AS moments
+    ) AS weeks
+    GROUP BY time`;
+  return rows.map((row) => [
+    (Number(row.time) + firstMonday) * 1000,
+    Number(row.count),
+  ]);
+}
 
 export const teamRouter = createTRPCRouter({
   /** Whether the caller may create teams (see the `teamCreationRole` setting). */
@@ -27,28 +66,40 @@ export const teamRouter = createTRPCRouter({
   }),
 
   findAll: protectedProcedure.query(async ({ ctx }) => {
-    return ctx.db.teamMember.findMany({
+    const memberships = await ctx.db.teamMember.findMany({
       where: { userId: ctx.user.id },
       include: {
-        team: {
-          include: {
-            createdBy: { select: publicUserSelect },
-            TeamMember: true,
-          },
-        },
+        team: { include: { createdBy: { select: publicUserSelect } } },
       },
     });
+    // not `_count`: Prisma would count the members of every team there is
+    const sizes = await ctx.db.teamMember.groupBy({
+      by: ["teamId"],
+      where: { teamId: { in: memberships.map((member) => member.teamId) } },
+      _count: { _all: true },
+    });
+    const memberCounts = new Map(
+      sizes.map((size) => [size.teamId, size._count._all]),
+    );
+    return memberships.map((membership) => ({
+      ...membership,
+      team: {
+        ...membership.team,
+        memberCount: memberCounts.get(membership.teamId) ?? 0,
+      },
+    }));
   }),
 
   find: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
     await assertTeamRole(ctx, input.id);
-    return ctx.db.team.findUnique({
-      where: { id: input.id },
-      include: {
-        createdBy: { select: publicUserSelect },
-        TeamMember: true,
-      },
-    });
+    const [team, memberCount] = await Promise.all([
+      ctx.db.team.findUnique({
+        where: { id: input.id },
+        include: { createdBy: { select: publicUserSelect } },
+      }),
+      ctx.db.teamMember.count({ where: { teamId: input.id } }),
+    ]);
+    return team && { ...team, memberCount };
   }),
 
   /** Figures and short lists for the team's overview dashboard. */
@@ -82,7 +133,8 @@ export const teamRouter = createTRPCRouter({
       myTasks,
       recentProcesses,
       projects,
-      activity,
+      started,
+      completed,
     ] = await Promise.all([
       ctx.db.instanceTemplate.count({ where: openProcess }),
       ctx.db.instanceTemplate.count({
@@ -127,19 +179,22 @@ export const teamRouter = createTRPCRouter({
         where: { teamId, status: "OPEN" },
         orderBy: { id: "desc" },
         take: OVERVIEW_LIST_LIMIT,
-        include: { ProjectTask: { select: { status: true } } },
       }),
-      ctx.db.instanceTemplate.findMany({
-        where: {
-          teamId,
-          OR: [
-            { createdAt: { gte: activitySince } },
-            { closedAt: { gte: activitySince } },
-          ],
-        },
-        select: { createdAt: true, closedAt: true },
-      }),
+      countActivity(
+        ctx.db,
+        Prisma.sql`createdAt`,
+        Prisma.sql`teamId = ${teamId} AND createdAt >= ${activitySince}`,
+      ),
+      countActivity(
+        ctx.db,
+        Prisma.sql`closedAt`,
+        // only completed processes have a `closedAt`
+        Prisma.sql`teamId = ${teamId} AND status = 'COMPLETED' AND closedAt >= ${activitySince}`,
+      ),
     ]);
+    const taskCounts = await taskCountsOf(ctx.db, {
+      id: { in: projects.map((project) => project.id) },
+    });
 
     return {
       counts: {
@@ -153,8 +208,8 @@ export const teamRouter = createTRPCRouter({
       },
       myTasks,
       recentProcesses,
-      projects,
-      activity,
+      projects: withTaskCounts(projects, taskCounts),
+      activity: { started, completed },
     };
   }),
 

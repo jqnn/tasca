@@ -30,10 +30,7 @@ export function ProjectRowSkeleton() {
 /** One project in the list, with its task progress. */
 export function ProjectRow({ project }: { project: ProjectListItem }) {
   const t = useTranslations();
-  const total = project.ProjectTask.length;
-  const done = project.ProjectTask.filter(
-    (task) => task.status === "COMPLETED",
-  ).length;
+  const { total, completed: done } = project.taskCounts;
 
   return (
     <li>
