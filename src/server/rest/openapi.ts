@@ -1842,8 +1842,7 @@ export const API_ERROR_DOCS: {
 export const API_COMMON_ERROR_STATUSES = [401, 429] as const;
 
 export type ApiErrorResponseStatus =
-  | ApiErrorStatus
-  | (typeof API_COMMON_ERROR_STATUSES)[number];
+  ApiErrorStatus | (typeof API_COMMON_ERROR_STATUSES)[number];
 
 export const API_ERROR_RESPONSES: Record<ApiErrorResponseStatus, string> = {
   400: "Invalid request (VALIDATION_ERROR, INVALID_JSON or BAD_REQUEST).",

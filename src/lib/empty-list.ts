@@ -7,11 +7,7 @@
  * - `checking`: nothing is open; still finding out which of the above it is
  */
 export type EmptyReason =
-  | "noMatches"
-  | "allDone"
-  | "none"
-  | "noneOpen"
-  | "checking";
+  "noMatches" | "allDone" | "none" | "noneOpen" | "checking";
 
 export function emptyReason({
   query,
