@@ -381,7 +381,9 @@ export async function sendDueDigests(db: Db, today: Date) {
   const byUser = new Map<number, DigestItem[]>();
   const add = (userId: number | null, item: DigestItem) => {
     if (userId === null) return;
-    byUser.set(userId, [...(byUser.get(userId) ?? []), item]);
+    const items = byUser.get(userId);
+    if (items) items.push(item);
+    else byUser.set(userId, [item]);
   };
   for (const process of processes) {
     const title = processTitle(process);

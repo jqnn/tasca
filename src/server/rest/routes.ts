@@ -341,14 +341,12 @@ export const routes: Route[] = [
     path: "/teams/{teamId}",
     handler: async (ctx) => {
       parseQuery(emptyQuery, ctx.query);
-      const team = found(
-        await ctx.caller.team.find({ id: ctx.params.teamId! }),
-      );
-      const role =
-        team.TeamMember.find(
-          (member) => member.userId === ctx.principal.user.id,
-        )?.role ?? null;
-      return ok(serializeTeam(team, role));
+      const teamId = ctx.params.teamId!;
+      const [team, role] = await Promise.all([
+        ctx.caller.team.find({ id: teamId }),
+        ctx.caller.teamMember.getRole({ teamId }),
+      ]);
+      return ok(serializeTeam(found(team), role));
     },
   },
   {

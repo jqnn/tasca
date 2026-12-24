@@ -69,7 +69,7 @@ export function TeamCardComponent({ team }: { team: TeamListItem }) {
             <span className="inline-flex items-center gap-1.5">
               <IconUsers className="size-3.5" aria-hidden="true" />
               {t("components.teamCard.members", {
-                count: team.TeamMember.length,
+                count: team.memberCount,
               })}
             </span>
             {ownerName && (

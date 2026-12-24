@@ -112,6 +112,8 @@ function createMockDb(state: MockState) {
       findMany: vi.fn(async () => state.settings),
     },
     teamMember: {
+      count: vi.fn(async () => 2),
+      groupBy: vi.fn(async () => []),
       findUnique: vi.fn(async ({ where }: FindArgs) => {
         const key = where.userId_teamId as { userId: number; teamId: number };
         const role = state.members[`${key.userId}:${key.teamId}`];
@@ -420,12 +422,7 @@ describe("secrets", () => {
     expect(db.teamMember.findMany).toHaveBeenCalledWith({
       where: { userId: MEMBER_A },
       include: {
-        team: {
-          include: {
-            createdBy: { select: publicUserSelect },
-            TeamMember: true,
-          },
-        },
+        team: { include: { createdBy: { select: publicUserSelect } } },
       },
     });
   });

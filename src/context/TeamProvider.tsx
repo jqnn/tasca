@@ -4,12 +4,7 @@ import type { TeamRole } from "@prisma/client";
 import { createContext, type ReactNode, useContext } from "react";
 
 type TeamData = {
-  TeamMember: {
-    joinedAt: Date;
-    role: TeamRole;
-    teamId: number;
-    userId: number;
-  }[];
+  memberCount: number;
   createdBy: {
     displayName: string | null;
     id: number;

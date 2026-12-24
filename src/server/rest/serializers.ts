@@ -39,7 +39,7 @@ export function serializeTeam(
     description: string | null;
     personal: boolean;
     createdAt: Date;
-    TeamMember: unknown[];
+    memberCount: number;
   },
   role: TeamRole | null,
 ) {
@@ -49,7 +49,7 @@ export function serializeTeam(
     description: team.description,
     personal: team.personal,
     createdAt: team.createdAt.toISOString(),
-    memberCount: team.TeamMember.length,
+    memberCount: team.memberCount,
     role,
   };
 }
@@ -98,7 +98,7 @@ export function serializeProject(project: {
   description: string | null;
   status: InstanceStatus;
   createdById: number | null;
-  ProjectTask: { status: InstanceStatus }[];
+  taskCounts: { total: number; completed: number };
 }) {
   return {
     id: project.id,
@@ -107,17 +107,24 @@ export function serializeProject(project: {
     description: project.description,
     status: project.status,
     createdById: project.createdById,
-    progress: progressOf(project.ProjectTask),
+    progress: {
+      total: project.taskCounts.total,
+      completed: project.taskCounts.completed,
+    },
   };
 }
 
 export function serializeProjectDetail(
-  project: Parameters<typeof serializeProject>[0] & {
+  project: Omit<Parameters<typeof serializeProject>[0], "taskCounts"> & {
     ProjectStatus: StatusRow[];
+    ProjectTask: { status: InstanceStatus }[];
   },
 ) {
   return {
-    ...serializeProject(project),
+    ...serializeProject({
+      ...project,
+      taskCounts: progressOf(project.ProjectTask),
+    }),
     statuses: project.ProjectStatus.map(serializeStatus),
   };
 }

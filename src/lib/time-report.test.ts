@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   periodRange,
+  sumTimeReport,
   timeReportCsv,
   totalsBy,
   type ReportEntry,
@@ -85,6 +86,47 @@ describe("totalsBy", () => {
       { key: 5, name: "lena", minutes: 75 },
       { key: null, name: "?", minutes: 60 },
     ]);
+  });
+});
+
+describe("sumTimeReport", () => {
+  it("adds up in total, per person and per project", () => {
+    expect(
+      sumTimeReport(
+        [
+          { projectId: 4, userId: 5, entries: 2, minutes: 90 },
+          { projectId: 6, userId: 5, entries: 1, minutes: 30 },
+          { projectId: 6, userId: null, entries: 1, minutes: 200 },
+        ],
+        {
+          projects: [
+            { id: 4, name: "Office move" },
+            { id: 6, name: "Backup" },
+          ],
+          users: [{ id: 5, userName: "lena", displayName: "Lena Krause" }],
+        },
+      ),
+    ).toEqual({
+      entries: 4,
+      minutes: 320,
+      byPerson: [
+        { key: null, name: null, minutes: 200 },
+        { key: 5, name: "Lena Krause", minutes: 120 },
+      ],
+      byProject: [
+        { key: 6, name: "Backup", minutes: 230 },
+        { key: 4, name: "Office move", minutes: 90 },
+      ],
+    });
+  });
+
+  it("is empty without entries", () => {
+    expect(sumTimeReport([], { projects: [], users: [] })).toEqual({
+      entries: 0,
+      minutes: 0,
+      byPerson: [],
+      byProject: [],
+    });
   });
 });
 

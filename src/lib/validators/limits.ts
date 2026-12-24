@@ -76,8 +76,10 @@ export const DUE_AFTER_DAYS_MAX = 365;
 export const COMMENT_MAX = 5_000;
 /** Longest period of a time report, in days. */
 export const TIME_REPORT_MAX_DAYS = 366;
-/** Time entries a time report returns at most. */
+/** Time entries the CSV export of a time report holds at most. */
 export const TIME_REPORT_ENTRIES_MAX = 10_000;
+/** Time entries a time report shows at once; more are loaded on request. */
+export const TIME_REPORT_PAGE_SIZE = 100;
 
 /** Fields, and steps, of an imported template. */
 export const TEMPLATE_ITEMS_MAX = 200;
