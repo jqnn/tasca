@@ -1,23 +1,22 @@
 # syntax=docker/dockerfile:1
 
-# Node and Alpine versions must match: the runtime image copies the Node
-# binary out of the official node:*-alpine image into a plain Alpine image
-# (no npm, npx, yarn, corepack or bun in the final image).
-ARG NODE_VERSION=22
-ARG ALPINE_VERSION=3.23
-# Bun is only the package manager at build time (keep it in step with
-# `packageManager` in package.json); Node.js runs the app.
-ARG BUN_VERSION=1.3.10
+# Versions are written directly into the FROM lines, because Dependabot does not
+# update them when they come from an ARG.
 
 # ---------------------------------------------------------------------------
-# bun: official Bun image, only used as source of the binary
+# bun: official Bun image, only used as source of the binary. Bun is only the
+# package manager at build time (keep the version in step with `packageManager`
+# in package.json); Node.js runs the app.
 # ---------------------------------------------------------------------------
-FROM oven/bun:${BUN_VERSION}-alpine AS bun
+FROM oven/bun:1.3.10-alpine AS bun
 
 # ---------------------------------------------------------------------------
-# node: official Node image, used for building and as source of the binary
+# node: official Node image, used for building and as source of the binary.
+# Its Alpine version must match the runner stage, which gets the binary copied
+# into a plain Alpine image. Dependabot only raises the one there, so change
+# this one in the same pull request.
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS node
+FROM node:22-alpine3.23 AS node
 
 # ---------------------------------------------------------------------------
 # base: build base (OpenSSL is required to detect/load the Prisma engines)
@@ -88,9 +87,10 @@ RUN rm -rf node_modules/sharp node_modules/@img \
   && find . \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.wasm' \) -type f -delete
 
 # ---------------------------------------------------------------------------
-# runner: plain Alpine + the Node binary and the app
+# runner: plain Alpine + the Node binary and the app (no npm, npx, yarn,
+# corepack or bun). Keep the Alpine version in step with the node stage.
 # ---------------------------------------------------------------------------
-FROM alpine:${ALPINE_VERSION} AS runner
+FROM alpine:3.23 AS runner
 # The upgrade brings in security fixes that are newer than the base image.
 RUN apk upgrade --no-cache \
   && apk add --no-cache libstdc++ openssl \
