@@ -50,7 +50,7 @@ export function TeamTabs({ teamId }: { teamId: number }) {
   return (
     <nav
       aria-label={t("components.navigation.team")}
-      className="-mb-px flex gap-1 overflow-x-auto px-2 [scrollbar-width:none] lg:px-4"
+      className="-mb-px flex [scrollbar-width:none] gap-1 overflow-x-auto px-2 lg:px-4"
     >
       {tabs.map((tab) => {
         const active =
