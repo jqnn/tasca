@@ -4,6 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { useFormatter } from "next-intl";
 import { IconAlertTriangle, IconArrowRight } from "@tabler/icons-react";
+import { Skeleton } from "~/components/ui/skeleton";
+import { formatCount } from "~/lib/format-count";
 import { cn } from "~/lib/utils";
 
 /** A key figure with a short hint below; a link when `href` is set. */
@@ -18,8 +20,9 @@ export function StatTile({
   href?: string;
   icon: React.ReactNode;
   label: string;
-  value: number;
-  hint: string;
+  /** `undefined` while loading: the label is already known. */
+  value: number | undefined;
+  hint: string | undefined;
   warning?: boolean;
 }) {
   const format = useFormatter();
@@ -29,10 +32,21 @@ export function StatTile({
     <>
       <span className="text-muted-foreground flex items-center gap-2 text-sm [&_svg]:size-4">
         <span aria-hidden="true">{icon}</span>
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 hyphens-auto">{label}</span>
       </span>
-      <span className="font-display text-3xl leading-none font-semibold tabular-nums">
-        {format.number(value)}
+      <span
+        className="font-display text-3xl leading-none font-semibold tabular-nums"
+        title={
+          value !== undefined && value >= 1000
+            ? format.number(value)
+            : undefined
+        }
+      >
+        {value === undefined ? (
+          <Skeleton className="h-[1em] w-12" />
+        ) : (
+          formatCount(format, value)
+        )}
       </span>
       <span
         className={cn(
@@ -46,7 +60,11 @@ export function StatTile({
             className="mt-px size-3.5 shrink-0"
           />
         )}
-        <span className="line-clamp-2">{hint}</span>
+        {hint === undefined ? (
+          <Skeleton className="h-4 w-24" />
+        ) : (
+          <span className="line-clamp-2">{hint}</span>
+        )}
       </span>
     </>
   );
@@ -110,5 +128,22 @@ export function PanelEmpty({ children }: { children: React.ReactNode }) {
     <p className="text-muted-foreground flex flex-1 items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center text-sm">
       {children}
     </p>
+  );
+}
+
+/** Placeholder for the two-line rows (text-sm, text-xs) of an overview list. */
+export function CompactRowSkeleton() {
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <Skeleton className="size-7 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-3.5 w-40 max-w-full" />
+        </div>
+        <div className="flex h-4 items-center">
+          <Skeleton className="h-3 w-28 max-w-full" />
+        </div>
+      </div>
+    </li>
   );
 }

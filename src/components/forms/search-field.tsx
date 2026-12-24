@@ -21,6 +21,9 @@ interface RemoteSearchProps {
   onQueryChange?: (query: string) => void;
   /** Filter `items` on the client (default `true`). */
   filter?: boolean;
+  /** State of loading `items`; see `SearchDropdown`. */
+  status?: "ready" | "loading" | "error";
+  onRetry?: () => void;
 }
 
 function SearchControl({
@@ -31,6 +34,8 @@ function SearchControl({
   onBlur,
   onQueryChange,
   filter,
+  status,
+  onRetry,
 }: {
   label: string;
   items: SearchItem[];
@@ -48,6 +53,8 @@ function SearchControl({
       setSelected={onSelect}
       onQueryChange={onQueryChange}
       filter={filter}
+      status={status}
+      onRetry={onRetry}
       inputProps={{
         "aria-invalid": !!error,
         "aria-describedby": error ? formMessageId : undefined,
@@ -72,6 +79,8 @@ export function SearchField<
   items,
   onQueryChange,
   filter,
+  status,
+  onRetry,
 }: Omit<BaseFieldProps<TInput, TOutput, TName>, "description"> & {
   items: SearchItem[];
 } & RemoteSearchProps) {
@@ -90,8 +99,10 @@ export function SearchField<
             onBlur={field.onBlur}
             onQueryChange={onQueryChange}
             filter={filter}
+            status={status}
+            onRetry={onRetry}
           />
-          <FormMessage className="ml-[25%] pl-4" />
+          <FormMessage />
         </FormItem>
       )}
     />

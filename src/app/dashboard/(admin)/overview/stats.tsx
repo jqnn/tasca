@@ -17,6 +17,8 @@ import {
 import type { Role } from "@prisma/client";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { Skeleton } from "~/components/ui/skeleton";
+import { QueryView } from "~/components/query-view";
+import { formatCount } from "~/lib/format-count";
 import { beautifyRole, cn } from "~/lib/utils";
 import type { Translator } from "~/lib/i18n";
 import { STALE_PROCESS_DAYS } from "~/lib/validators";
@@ -45,30 +47,55 @@ function formatDuration(t: Translator, ms: number) {
 }
 
 export function AdminStats() {
-  const { data } = api.admin.stats.useQuery();
-
-  if (!data) {
-    return (
-      <div className="flex flex-col gap-4" aria-busy="true">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Array.from({ length: 8 }, (_, index) => (
-            <Skeleton key={index} className="h-28 rounded-xl" />
-          ))}
-        </div>
-        <Skeleton className="h-72 rounded-xl" />
-      </div>
-    );
-  }
+  const t = useTranslations("admin.kpi");
+  const stats = api.admin.stats.useQuery();
 
   return (
-    <div className="flex flex-col gap-4">
-      <KpiGrid stats={data} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ActivityChart stats={data} className="lg:col-span-2" />
-        <div className="flex flex-col gap-4">
-          <Attention stats={data} />
-          <UsersPanel stats={data} />
-        </div>
+    <QueryView
+      query={stats}
+      errorTitle={t("loadError")}
+      loading={<StatsBoxes stats={undefined} />}
+    >
+      {(data) => <StatsBoxes stats={data} />}
+    </QueryView>
+  );
+}
+
+/** All figures; without `stats` the labels with placeholders for the values. */
+export function StatsBoxes({ stats }: { stats: Stats | undefined }) {
+  const t = useTranslations("admin");
+
+  return (
+    <div className="flex flex-col gap-4" aria-busy={!stats || undefined}>
+      <KpiGrid stats={stats} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {stats ? (
+          <>
+            <ActivityChart stats={stats} className="lg:col-span-2" />
+            <div className="flex flex-col gap-4">
+              <Attention stats={stats} />
+              <UsersPanel stats={stats} />
+            </div>
+          </>
+        ) : (
+          <>
+            <Panel className="flex flex-col gap-4 lg:col-span-2">
+              <PanelTitle>{t("activity.title")}</PanelTitle>
+              <Skeleton className="h-44 w-full" />
+              <Skeleton className="h-4 w-64 max-w-full" />
+            </Panel>
+            <div className="flex flex-col gap-4">
+              <Panel className="flex flex-col gap-3">
+                <PanelTitle>{t("health.title")}</PanelTitle>
+                <Skeleton className="h-5 w-full" />
+              </Panel>
+              <Panel className="flex flex-col gap-4">
+                <PanelTitle>{t("users.title")}</PanelTitle>
+                <Skeleton className="h-24 w-full" />
+              </Panel>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -83,20 +110,25 @@ function Kpi({
 }: {
   icon: ReactNode;
   label: string;
+  /** `undefined` while loading. */
   value: ReactNode;
-  hint: string;
+  hint: string | undefined;
   tone?: "warning";
 }) {
   return (
     <div className="bg-card flex flex-col rounded-xl border p-4">
       <div className="text-muted-foreground flex items-center gap-2 text-sm [&_svg]:size-4">
         <span aria-hidden="true">{icon}</span>
-        {label}
+        <span className="min-w-0 wrap-anywhere">{label}</span>
       </div>
       <div className="font-display mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-        {value}
+        {value ?? (
+          <span className="flex h-[1lh] items-center">
+            <Skeleton className="h-[0.8em] w-16" />
+          </span>
+        )}
       </div>
-      <p
+      <div
         className={cn(
           "mt-1 text-xs",
           tone === "warning"
@@ -104,78 +136,96 @@ function Kpi({
             : "text-muted-foreground",
         )}
       >
-        {hint}
-      </p>
+        {hint ?? (
+          <span className="flex h-[1lh] items-center">
+            <Skeleton className="h-3 w-24" />
+          </span>
+        )}
+      </div>
     </div>
   );
 }
 
-function KpiGrid({ stats }: { stats: Stats }) {
+function KpiGrid({ stats }: { stats: Stats | undefined }) {
   const t = useTranslations();
   const format = useFormatter();
-  const n = (value: number) => format.number(value);
+  const n = (value: number) => formatCount(format, value);
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Kpi
         icon={<IconUsers />}
         label={t("admin.kpi.users")}
-        value={n(stats.users.total)}
-        hint={t("admin.kpi.usersHint", { count: stats.users.new })}
+        value={stats && n(stats.users.total)}
+        hint={stats && t("admin.kpi.usersHint", { count: stats.users.new })}
       />
       <Kpi
         icon={<IconUserCheck />}
         label={t("admin.kpi.activeUsers")}
-        value={n(stats.users.active)}
-        hint={t("admin.kpi.activeUsersHint")}
+        value={stats && n(stats.users.active)}
+        hint={stats && t("admin.kpi.activeUsersHint")}
       />
       <Kpi
         icon={<IconFolders />}
         label={t("admin.kpi.teams")}
-        value={n(stats.teams.shared)}
-        hint={t("admin.kpi.teamsHint", { count: stats.teams.personal })}
+        value={stats && n(stats.teams.shared)}
+        hint={
+          stats && t("admin.kpi.teamsHint", { count: stats.teams.personal })
+        }
       />
       <Kpi
         icon={<IconLogin />}
         label={t("admin.kpi.logins")}
-        value={n(stats.logins.succeeded)}
-        hint={t("admin.kpi.loginsHint", { count: stats.logins.failed })}
-        tone={stats.logins.failed > 0 ? "warning" : undefined}
+        value={stats && n(stats.logins.succeeded)}
+        hint={
+          stats && t("admin.kpi.loginsHint", { count: stats.logins.failed })
+        }
+        tone={(stats?.logins.failed ?? 0) > 0 ? "warning" : undefined}
       />
       <Kpi
         icon={<IconChecklist />}
         label={t("admin.kpi.openProcesses")}
-        value={n(stats.processes.open)}
-        hint={t("admin.kpi.openProcessesHint", {
-          count: n(stats.processes.completed),
-        })}
+        value={stats && n(stats.processes.open)}
+        hint={
+          stats &&
+          t("admin.kpi.openProcessesHint", {
+            count: n(stats.processes.completed),
+          })
+        }
       />
       <Kpi
         icon={<IconActivity />}
         label={t("admin.kpi.openProjects")}
-        value={n(stats.projects.open)}
-        hint={t("admin.kpi.openProjectsHint", {
-          count: n(stats.projects.completed),
-        })}
+        value={stats && n(stats.projects.open)}
+        hint={
+          stats &&
+          t("admin.kpi.openProjectsHint", {
+            count: n(stats.projects.completed),
+          })
+        }
       />
       <Kpi
         icon={<IconTemplate />}
         label={t("admin.kpi.templates")}
-        value={n(stats.templates)}
-        hint={t("admin.kpi.templatesHint", { count: stats.pendingInvites })}
+        value={stats && n(stats.templates)}
+        hint={
+          stats && t("admin.kpi.templatesHint", { count: stats.pendingInvites })
+        }
       />
       <Kpi
         icon={<IconClockHour4 />}
         label={t("admin.kpi.duration")}
         value={
-          stats.processes.averageDuration === null
+          stats &&
+          (stats.processes.averageDuration === null
             ? "–"
-            : formatDuration(t, stats.processes.averageDuration)
+            : formatDuration(t, stats.processes.averageDuration))
         }
         hint={
-          stats.processes.averageDuration === null
+          stats &&
+          (stats.processes.averageDuration === null
             ? t("admin.kpi.durationEmpty")
-            : t("admin.kpi.durationHint")
+            : t("admin.kpi.durationHint"))
         }
       />
     </div>
@@ -402,8 +452,10 @@ function UsersPanel({ stats }: { stats: Stats }) {
               key={method.id}
               className="flex items-center justify-between gap-3 py-1.5"
             >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate">{method.description}</span>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="line-clamp-2 min-w-0 wrap-anywhere">
+                  {method.description}
+                </span>
                 <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium">
                   {method.type}
                 </span>

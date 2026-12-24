@@ -17,7 +17,10 @@ import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { ListSkeleton } from "~/components/list-toolbar";
-import { EmptyState } from "~/components/ui/empty-state";
+import { EmptyState, NoMatches } from "~/components/ui/empty-state";
+import { ErrorState } from "~/components/ui/error-state";
+import { Skeleton } from "~/components/ui/skeleton";
+import { QueryView } from "~/components/query-view";
 import {
   AUDIT_CATEGORY_NAMES,
   auditCategoryOf,
@@ -63,13 +66,11 @@ export function AuditLog() {
     ...(category !== "all" && { category }),
     ...(query && { search: query }),
   };
-  const { data, status, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    api.admin.auditLog.useInfiniteQuery(input, {
-      getNextPageParam: (lastPage) => lastPage.nextCursor,
-      placeholderData: (previous) => previous,
-    });
-
-  const entries = data?.pages.flatMap((page) => page.entries) ?? [];
+  const log = api.admin.auditLog.useInfiniteQuery(input, {
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    placeholderData: (previous) => previous,
+  });
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = log;
   const filtered = category !== "all" || query !== "";
 
   return (
@@ -108,36 +109,64 @@ export function AuditLog() {
         />
       </div>
 
-      {status === "pending" ? (
-        <ListSkeleton rows={6} />
-      ) : entries.length === 0 ? (
-        <EmptyState
-          icon={<IconHistory />}
-          title={filtered ? t("admin.audit.noMatches") : t("admin.audit.empty")}
+      <QueryView
+        // a failed further page is reported below the list instead
+        query={{ ...log, isError: log.isError && !log.isFetchNextPageError }}
+        errorTitle={t("admin.audit.loadError")}
+        loading={<ListSkeleton rows={6} row={<AuditRowSkeleton />} />}
+      >
+        {(data) => {
+          const entries = data.pages.flatMap((page) => page.entries);
+          if (entries.length > 0) {
+            return (
+              <ol className="bg-card divide-y rounded-lg border">
+                {entries.map((entry) => (
+                  <AuditRow key={entry.id} entry={entry} />
+                ))}
+              </ol>
+            );
+          }
+          // the entries for the new filter are still on their way
+          if (log.isPlaceholderData) {
+            return <ListSkeleton rows={6} row={<AuditRowSkeleton />} />;
+          }
+          return filtered ? (
+            <NoMatches
+              query={query}
+              onClear={() => {
+                setSearch("");
+                setCategory("all");
+              }}
+            />
+          ) : (
+            <EmptyState
+              icon={<IconHistory />}
+              title={t("admin.audit.empty.title")}
+              description={t("admin.audit.empty.description")}
+            />
+          );
+        }}
+      </QueryView>
+      {log.isFetchNextPageError && !isFetchingNextPage ? (
+        <ErrorState
+          size="compact"
+          title={t("admin.audit.loadMoreError")}
+          error={log.error}
+          onRetry={() => void fetchNextPage()}
         />
       ) : (
-        <>
-          <ol className="bg-card divide-y rounded-lg border">
-            {entries.map((entry) => (
-              <AuditRow key={entry.id} entry={entry} />
-            ))}
-          </ol>
-          {hasNextPage && (
-            <div className="flex justify-center">
-              <Button
-                variant="outline"
-                disabled={isFetchingNextPage}
-                onClick={() => {
-                  fetchNextPage().catch(console.error);
-                }}
-              >
-                {isFetchingNextPage
-                  ? t("common.loading")
-                  : t("admin.audit.loadMore")}
-              </Button>
-            </div>
-          )}
-        </>
+        hasNextPage &&
+        !log.isPlaceholderData && (
+          <div className="flex justify-center">
+            <Button
+              variant="outline"
+              loading={isFetchingNextPage}
+              onClick={() => void fetchNextPage()}
+            >
+              {t("admin.audit.loadMore")}
+            </Button>
+          </div>
+        )
       )}
     </Section>
   );
@@ -156,6 +185,18 @@ function describeChange(t: Translator, details: Entry["details"]) {
     return t.has(key) ? t(key) : role;
   };
   return t("admin.audit.change", { from: label(from), to: label(to) });
+}
+
+function AuditRowSkeleton() {
+  return (
+    <li className="flex items-start gap-3 px-4 py-3">
+      <Skeleton className="mt-0.5 size-8 shrink-0 rounded-full" />
+      <div className="flex h-8 min-w-0 flex-1 items-center">
+        <Skeleton className="h-3.5 w-72 max-w-full" />
+      </div>
+      <Skeleton className="mt-1 h-3 w-16 shrink-0" />
+    </li>
+  );
 }
 
 function AuditRow({ entry }: { entry: Entry }) {
@@ -202,7 +243,7 @@ function AuditRow({ entry }: { entry: Entry }) {
         <Icon />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-muted-foreground text-sm break-words">{text}</p>
+        <p className="text-muted-foreground text-sm wrap-anywhere">{text}</p>
         {(change ?? entry.teamName) && (
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
             {change && (
@@ -211,7 +252,7 @@ function AuditRow({ entry }: { entry: Entry }) {
               </span>
             )}
             {entry.teamName && (
-              <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded px-1.5 py-0.5">
+              <span className="bg-muted text-muted-foreground inline-flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 wrap-anywhere">
                 <IconUsersGroup className="size-3" aria-hidden="true" />
                 {entry.teamName}
               </span>

@@ -5,7 +5,10 @@ import { useFormatter, useTranslations } from "next-intl";
 import { type Control, useWatch } from "react-hook-form";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { FormDialog } from "~/components/forms/form-dialog";
-import { SelectField } from "~/components/forms/select-field";
+import {
+  SelectField,
+  type SelectFieldProps,
+} from "~/components/forms/select-field";
 import { NumberField } from "~/components/forms/number-field";
 import { DateField } from "~/components/forms/date-field";
 import {
@@ -99,10 +102,10 @@ export default function ScheduleDialog({
   const names = useCalendarNames();
   const createMutation = api.processSchedule.create.useMutation();
   const updateMutation = api.processSchedule.update.useMutation();
-  const { data: members } = api.teamMember.findAll.useQuery({ id: teamId });
+  const members = api.teamMember.findAll.useQuery({ id: teamId });
   const memberOptions = [
     { value: "none", label: t("team.process.unassigned") },
-    ...(members ?? []).map((member) => ({
+    ...(members.data ?? []).map((member) => ({
       value: String(member.userId),
       label: personName(member.user),
     })),
@@ -161,7 +164,7 @@ export default function ScheduleDialog({
           weekdayOptions={weekdayOptions}
           monthOptions={monthOptions}
           memberOptions={memberOptions}
-          membersLoading={!members}
+          membersQuery={members}
         />
       )}
     </FormDialog>
@@ -182,14 +185,18 @@ function ScheduleFields({
   weekdayOptions,
   monthOptions,
   memberOptions,
-  membersLoading,
+  membersQuery,
 }: {
   control: ScheduleControl;
   frequencyOptions: Option[];
   weekdayOptions: Option[];
   monthOptions: Option[];
   memberOptions: Option[];
-  membersLoading: boolean;
+  membersQuery: SelectFieldProps<
+    ProcessScheduleFormInput,
+    ProcessScheduleFormOutput,
+    "assigneeId"
+  >["query"];
 }) {
   const t = useTranslations();
   const values = useWatch({ control });
@@ -263,7 +270,7 @@ function ScheduleFields({
           name="assigneeId"
           label={t("forms.schedule.assignee")}
           options={memberOptions}
-          loading={membersLoading}
+          query={membersQuery}
         />
         <NumberField
           control={control}

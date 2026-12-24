@@ -1,7 +1,10 @@
 {
   "search": {
     "placeholder": "Search...",
-    "results": "{count, plural, =0 {No results} one {# result} other {# results}} available."
+    "results": "{count, plural, =0 {No results} one {# result} other {# results}} available.",
+    "noResults": "No results for “{query}”.",
+    "searching": "Searching…",
+    "failed": "The search did not work."
   },
   "tableActions": {
     "edit": "Edit",
@@ -34,8 +37,12 @@
     "scope": "Show",
     "noMatches": {
       "title": "No matches",
-      "description": "Nothing matches “{query}”. Check the spelling or try another term."
-    }
+      "description": "Nothing matches “{query}”. Check the spelling or try another term.",
+      "filtered": "Nothing matches the filters you have set.",
+      "clear": "Clear search",
+      "reset": "Reset filters"
+    },
+    "showCompleted": "Show completed"
   },
   "progress": {
     "tasks": "{done} of {total} tasks done"
@@ -52,7 +59,8 @@
     "error": "Not saved",
     "required": "Still empty",
     "choose": "Choose…",
-    "clear": "Clear {label}"
+    "clear": "Clear {label}",
+    "retry": "Try again"
   },
   "globalSearch": {
     "open": "Search",
@@ -60,13 +68,15 @@
     "description": "Searches processes, project tasks, projects, templates and teams in all your teams.",
     "placeholder": "Search processes, tasks, projects …",
     "hint": "Type at least {min} characters. Processes are also found by the values of their details.",
-    "empty": "Nothing found.",
+    "empty": "Nothing found for “{query}”.",
     "results": "Search results",
     "processes": "Processes",
     "tasks": "Project tasks",
     "projects": "Projects",
     "templates": "Templates",
     "teams": "Teams",
-    "team": "Team"
+    "team": "Team",
+    "clear": "Clear search",
+    "failed": "The search did not work"
   }
 }

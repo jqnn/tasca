@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   IconAdjustmentsHorizontal,
-  IconFilterOff,
   IconLayoutKanban,
   IconList,
   IconListCheck,
@@ -17,7 +16,7 @@ import { api } from "~/trpc/react";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { EmptyState } from "~/components/ui/empty-state";
+import { EmptyState, NoMatches } from "~/components/ui/empty-state";
 import {
   Select,
   SelectContent,
@@ -26,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { OptionsError } from "~/components/forms/options-error";
 import { DetailSection } from "~/components/instance/detail";
 import { matchesQuery } from "~/components/list-toolbar";
 import { useProjectTaskCheck } from "~/components/instance/task-check";
@@ -110,7 +110,7 @@ function TaskRow({
           type="button"
           onClick={onOpen}
           className={cn(
-            "focus-visible:ring-ring/50 block max-w-full truncate rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-[3px]",
+            "focus-visible:ring-ring/50 line-clamp-2 max-w-full rounded-sm text-left font-medium wrap-anywhere outline-none hover:underline focus-visible:ring-[3px]",
             checked && "text-muted-foreground line-through decoration-1",
           )}
         >
@@ -120,7 +120,7 @@ function TaskRow({
           <p className="text-muted-foreground truncate text-sm">{firstLine}</p>
         )}
       </div>
-      <div className="flex w-full shrink-0 items-center gap-3 pl-8 sm:w-auto sm:pl-0">
+      <div className="flex w-full shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pl-8 sm:w-auto sm:flex-nowrap sm:pl-0">
         <div className="flex sm:w-36 sm:justify-end">
           <StatusMenu
             status={status}
@@ -134,7 +134,7 @@ function TaskRow({
           members={members}
           disabled={!editable}
           onChange={(editorId) => onQuickUpdate({ editorId })}
-          className="ml-auto w-48 sm:ml-0"
+          className="w-48 min-w-36 flex-1 sm:min-w-0 sm:flex-none"
         />
         <TrackedTime task={task} />
         <DueDate task={task} today={today} />
@@ -182,9 +182,10 @@ export default function ProjectTasksTable({
   const [editorFilter, setEditorFilter] = React.useState(ALL);
   const today = localIsoDate();
 
-  const { data: members } = api.teamMember.findAll.useQuery({
+  const membersQuery = api.teamMember.findAll.useQuery({
     id: project.teamId,
   });
+  const members = membersQuery.data;
   const quickUpdate = useQuickUpdate(project, members);
 
   const statuses = project.ProjectStatus;
@@ -236,6 +237,12 @@ export default function ProjectTasksTable({
   const editable = project.status === "OPEN";
   const filtered =
     search.trim() !== "" || activeStatusFilter !== ALL || editorFilter !== ALL;
+
+  const resetFilters = () => {
+    setSearch("");
+    setStatusFilter(ALL);
+    setEditorFilter(ALL);
+  };
 
   const openCreate = (statusId?: number) => {
     setCreateStatusId(
@@ -365,7 +372,14 @@ export default function ProjectTasksTable({
             </div>
           </div>
 
-          {view === "board" ? (
+          <OptionsError
+            query={membersQuery}
+            message={t("team.loadError.members")}
+          />
+
+          {visible.length === 0 && filtered ? (
+            <NoMatches query={search} onClear={resetFilters} />
+          ) : view === "board" ? (
             <TaskBoard
               tasks={visible}
               statuses={statuses}
@@ -376,7 +390,7 @@ export default function ProjectTasksTable({
               onMove={(task, statusId) => quickUpdate(task, { statusId })}
               onAdd={(statusId) => openCreate(statusId)}
             />
-          ) : visible.length > 0 ? (
+          ) : (
             <ul className="divide-y overflow-hidden rounded-lg border">
               {visible.map((task) => (
                 <TaskRow
@@ -396,27 +410,6 @@ export default function ProjectTasksTable({
                 />
               ))}
             </ul>
-          ) : (
-            <EmptyState
-              title={t("components.list.noMatches.title")}
-              description={t("team.project.noMatchingTasks")}
-              action={
-                filtered ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSearch("");
-                      setStatusFilter(ALL);
-                      setEditorFilter(ALL);
-                    }}
-                  >
-                    <IconFilterOff aria-hidden="true" />
-                    {t("team.project.resetFilters")}
-                  </Button>
-                ) : undefined
-              }
-            />
           )}
         </>
       ) : (
@@ -434,7 +427,6 @@ export default function ProjectTasksTable({
           setOpen={setShowCreate}
           projectId={project.id}
           statuses={statuses}
-          members={members}
           initialStatusId={createStatusId}
           onCreate={() => {
             void utils.teamProjects.find.invalidate({ id: project.id });
@@ -453,7 +445,6 @@ export default function ProjectTasksTable({
       <TaskSheet
         task={openTask}
         statuses={statuses}
-        members={members}
         editable={editable}
         onOpenChange={(open) => {
           if (open) return;

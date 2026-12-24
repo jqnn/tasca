@@ -28,7 +28,8 @@
     "revoked": {
       "title": "Revoked",
       "message": "The API key no longer works."
-    }
+    },
+    "loadError": "Your API keys could not be loaded"
   },
   "create": {
     "title": "New API key",

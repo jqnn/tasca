@@ -74,5 +74,6 @@
     "empty": "Dir ist gerade nichts zugewiesen.",
     "process": "Prozess",
     "task": "Projektaufgabe"
-  }
+  },
+  "loadError": "Deine Übersicht konnte nicht geladen werden"
 }

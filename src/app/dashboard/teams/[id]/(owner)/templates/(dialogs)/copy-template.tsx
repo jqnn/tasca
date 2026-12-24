@@ -13,7 +13,8 @@ import { showToast } from "~/lib/utils";
 
 /** Teams the caller may copy templates into. */
 function useAdministeredTeams() {
-  const { data, status } = api.team.findAll.useQuery();
+  const query = api.team.findAll.useQuery();
+  const { data } = query;
   const teams = React.useMemo(
     () =>
       (data ?? [])
@@ -25,7 +26,7 @@ function useAdministeredTeams() {
         .sort((a, b) => a.name.localeCompare(b.name)),
     [data],
   );
-  return { teams, loading: status === "pending" };
+  return { teams, query };
 }
 
 /**
@@ -46,7 +47,7 @@ export default function CopyTemplateDialog({
 }) {
   const t = useTranslations();
   const { team } = useTeam();
-  const { teams, loading } = useAdministeredTeams();
+  const { teams, query } = useAdministeredTeams();
   const mutation = api.template.copy.useMutation();
 
   return (
@@ -65,7 +66,7 @@ export default function CopyTemplateDialog({
         }).slice(0, NAME_MAX),
         teamId: String(team.id),
       }}
-      submitDisabled={loading}
+      submitDisabled={!query.data}
       onSubmit={async (values) => {
         const copy = await mutation.mutateAsync({ ...values, id: template.id });
         const target = teams.find((item) => item.id === copy.teamId);
@@ -94,7 +95,7 @@ export default function CopyTemplateDialog({
             label={t("forms.copyTemplate.team")}
             description={t("forms.copyTemplate.teamHint")}
             required
-            loading={loading}
+            query={query}
             options={teams.map((item) => ({
               value: String(item.id),
               label: item.personal

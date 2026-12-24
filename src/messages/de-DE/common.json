@@ -28,14 +28,9 @@
     "open": "Offen"
   },
   "table": {
-    "no-results": "Keine Ergebnisse",
     "actions": "Aktionen",
     "save-order": {
       "text": "Reihenfolge speichern",
-      "loading": {
-        "title": "Reihenfolge",
-        "message": "Die Reihenfolge wird gespeichert..."
-      },
       "success": {
         "title": "Reihenfolge",
         "message": "Die Reihenfolge wurde gespeichert."

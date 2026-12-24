@@ -21,7 +21,8 @@
     "empty": {
       "title": "Keine offenen Einladungen",
       "description": "Wenn dich jemand in ein Team einlädt, kannst du hier beitreten."
-    }
+    },
+    "loadError": "Deine Einladungen konnten nicht geladen werden"
   },
   "update": {
     "role": {
@@ -38,7 +39,17 @@
   "admin": {
     "users": "Konten, die sich bei tasca anmelden können.",
     "newUser": "Neuer Benutzer",
-    "authMethods": "Wie sich Benutzer anmelden: lokal oder über einen Verzeichnisdienst."
+    "authMethods": "Wie sich Benutzer anmelden: lokal oder über einen Verzeichnisdienst.",
+    "loadError": "Die Benutzer konnten nicht geladen werden",
+    "empty": {
+      "title": "Noch keine Benutzer",
+      "description": "Lege für alle, die mit tasca arbeiten sollen, ein Konto an."
+    },
+    "authMethodsLoadError": "Die Authentifizierungsmethoden konnten nicht geladen werden",
+    "authMethodsEmpty": {
+      "title": "Noch keine Authentifizierungsmethoden",
+      "description": "Füge eine hinzu, damit sich Benutzer anmelden können."
+    }
   },
   "email": "E-Mail",
   "editEmail": "E-Mail-Adresse bearbeiten",
@@ -54,7 +65,6 @@
     "change": "Anderes Bild",
     "remove": "Entfernen",
     "save": "Speichern",
-    "saving": "Wird gespeichert…",
     "preview": "Vorschau deines Profilbilds",
     "unreadable": "Diese Datei konnte nicht als Bild gelesen werden. Verwende eine PNG-, JPEG- oder WebP-Datei.",
     "saved": {
@@ -105,6 +115,7 @@
     "email": "E-Mail-Benachrichtigungen",
     "emailHint": "E-Mails gehen an {email}.",
     "noEmail": "Dein Konto hat keine E-Mail-Adresse. Bitte einen Administrator, eine einzutragen.",
-    "unavailable": "Diese tasca-Instanz verschickt keine E-Mails."
+    "unavailable": "Diese tasca-Instanz verschickt keine E-Mails.",
+    "loadError": "Deine Benachrichtigungen konnten nicht geladen werden"
   }
 }

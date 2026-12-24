@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { FieldPath, FieldValues } from "react-hook-form";
 import { useTranslations } from "next-intl";
+import { OptionsError } from "~/components/forms/options-error";
 import {
   Select,
   SelectContent,
@@ -25,8 +26,17 @@ export interface SelectFieldProps<
 > extends BaseFieldProps<TInput, TOutput, TName> {
   options: readonly SelectOption[];
   placeholder?: string;
-  /** Shows a loading placeholder and disables the select. */
-  loading?: boolean;
+  /**
+   * The query that loads `options`: while it is pending the select says so,
+   * and when it failed the user can try again right there.
+   */
+  query?: {
+    data: unknown;
+    isPending: boolean;
+    isError: boolean;
+    isFetching: boolean;
+    refetch: () => Promise<unknown>;
+  };
   /** Called after the form value changed, e.g. to reset a dependent field. */
   onValueChange?: (value: string) => void;
 }
@@ -45,10 +55,13 @@ export function SelectField<
   disabled,
   options,
   placeholder,
-  loading = false,
+  query,
   onValueChange,
 }: SelectFieldProps<TInput, TOutput, TName>) {
   const t = useTranslations("forms.select");
+  const loading = query?.isPending === true;
+  const failed = query?.isError === true && query.data === undefined;
+  const nothing = loading || failed || options.length === 0;
 
   return (
     <FormField
@@ -59,12 +72,19 @@ export function SelectField<
         <FieldRow label={label} description={description} required={required}>
           <Select
             name={field.name}
-            value={field.value ?? ""}
+            // a value without its option (still loading) shows the placeholder
+            value={
+              options.some((option) => option.value === field.value)
+                ? field.value
+                : ""
+            }
             onValueChange={(value) => {
+              // Radix reports "" when the options change; not a choice
+              if (value === "") return;
               field.onChange(value);
               onValueChange?.(value);
             }}
-            disabled={field.disabled === true || loading}
+            disabled={field.disabled === true || nothing}
           >
             <FormControl>
               <SelectTrigger
@@ -76,7 +96,13 @@ export function SelectField<
               >
                 <SelectValue
                   placeholder={
-                    loading ? t("loading") : (placeholder ?? t("placeholder"))
+                    loading
+                      ? t("loading")
+                      : failed
+                        ? t("error")
+                        : nothing
+                          ? t("empty")
+                          : (placeholder ?? t("placeholder"))
                   }
                 />
               </SelectTrigger>
@@ -89,6 +115,7 @@ export function SelectField<
               ))}
             </SelectContent>
           </Select>
+          {query && <OptionsError query={query} />}
         </FieldRow>
       )}
     />

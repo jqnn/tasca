@@ -22,11 +22,11 @@ export default function CreateTaskByTemplateDialog({
   const t = useTranslations();
   const team = useTeam();
   const createMutation = api.instance.create.useMutation();
-  const { data: templates, status } = api.template.findAll.useQuery(
+  const templates = api.template.findAll.useQuery(
     { teamId: team?.team.id ?? 0 },
     { enabled: !!team },
   );
-  const { data: members } = api.teamMember.findAll.useQuery(
+  const members = api.teamMember.findAll.useQuery(
     { id: team?.team.id ?? 0 },
     { enabled: !!team },
   );
@@ -44,7 +44,7 @@ export default function CreateTaskByTemplateDialog({
       submitLabel={t("common.create")}
       schema={createProcessFormSchema}
       defaultValues={{ templateId: "", assigneeId: "none", dueDate: "" }}
-      submitDisabled={status !== "success"}
+      submitDisabled={!templates.data}
       onSubmit={async (values) => {
         const instance = await createMutation.mutateAsync({
           teamId: team.team.id,
@@ -64,21 +64,21 @@ export default function CreateTaskByTemplateDialog({
             label={t("forms.process.template")}
             placeholder={t("forms.process.templatePlaceholder")}
             required
-            loading={status === "pending"}
-            options={(templates ?? []).map((template) => ({
+            query={templates}
+            options={(templates.data ?? []).map((template) => ({
               value: template.id.toString(),
               label: template.name,
             }))}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SelectField
               control={control}
               name="assigneeId"
               label={t("forms.process.assignee")}
-              loading={!members}
+              query={members}
               options={[
                 { value: "none", label: t("team.process.unassigned") },
-                ...(members ?? []).map((member) => ({
+                ...(members.data ?? []).map((member) => ({
                   value: String(member.userId),
                   label: personName(member.user),
                 })),

@@ -3,6 +3,7 @@
 import * as React from "react";
 import type * as LabelPrimitive from "@radix-ui/react-label";
 import { Slot } from "@radix-ui/react-slot";
+import { IconAlertCircle } from "@tabler/icons-react";
 import {
   Controller,
   type ControllerProps,
@@ -149,10 +150,11 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="form-message"
       id={formMessageId}
-      className={cn("text-destructive text-sm", className)}
+      className={cn("text-destructive flex gap-1.5 text-sm", className)}
       {...props}
     >
-      {body}
+      <IconAlertCircle aria-hidden="true" className="mt-px size-4 shrink-0" />
+      <span className="min-w-0 wrap-anywhere">{body}</span>
     </p>
   );
 }

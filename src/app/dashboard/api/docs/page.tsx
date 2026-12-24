@@ -276,7 +276,7 @@ export default async function ApiDocsPage() {
           }
         />
 
-        <div className="grid gap-10 lg:grid-cols-[12rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[12rem_minmax(0,1fr)]">
           <nav aria-label={t("contents")} className="hidden lg:block">
             <div className="sticky top-20 max-h-[calc(100svh-6rem)] space-y-5 overflow-y-auto pb-6 text-sm">
               <ul className="space-y-1.5">

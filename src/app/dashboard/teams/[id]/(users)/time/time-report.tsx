@@ -3,14 +3,20 @@
 import * as React from "react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { IconClock, IconFileSpreadsheet } from "@tabler/icons-react";
+import {
+  IconAlertCircle,
+  IconClock,
+  IconFileSpreadsheet,
+} from "@tabler/icons-react";
 import { api } from "~/trpc/react";
 import { PageHeader } from "~/components/ui/site-header";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
-import { EmptyState } from "~/components/ui/empty-state";
+import { OptionsError } from "~/components/forms/options-error";
+import { QueryView } from "~/components/query-view";
+import { EmptyState, NoMatches } from "~/components/ui/empty-state";
 import {
   Select,
   SelectContent,
@@ -19,6 +25,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import {
+  CellText,
   Table,
   TableBody,
   TableCell,
@@ -67,7 +74,9 @@ function TotalsList({
         {totals.map((item) => (
           <li key={item.key ?? "none"} className="grid gap-1">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate">{item.name}</span>
+              <span className="line-clamp-2 min-w-0 wrap-anywhere">
+                {item.name}
+              </span>
               <span className="font-display shrink-0 font-semibold tabular-nums">
                 {formatDuration(item.minutes)}
               </span>
@@ -90,6 +99,60 @@ function TotalsList({
   );
 }
 
+function TimeReportHead() {
+  const t = useTranslations();
+  return (
+    <TableHeader>
+      <TableRow className="hover:bg-transparent">
+        <TableHead>{t("team.time.csv.date")}</TableHead>
+        <TableHead>{t("team.time.csv.person")}</TableHead>
+        <TableHead>{t("team.time.csv.project")}</TableHead>
+        <TableHead>{t("team.time.csv.task")}</TableHead>
+        <TableHead>{t("team.time.csv.note")}</TableHead>
+        <TableHead className="text-right">{t("team.time.duration")}</TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+/** The report without its values; the column headers are known. */
+export function TimeReportSkeleton() {
+  const t = useTranslations("team.time");
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <Skeleton className="h-8 w-40" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {([t("byPerson"), t("byProject")] as const).map((title) => (
+          <section
+            key={title}
+            className="bg-card flex flex-col gap-3 rounded-xl border p-4"
+          >
+            <h2 className="font-display text-sm font-semibold">{title}</h2>
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-6 w-full" />
+          </section>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-lg border">
+        <Table>
+          <TimeReportHead />
+          <TableBody>
+            {[0, 1, 2, 3].map((row) => (
+              <TableRow key={row} className="hover:bg-transparent">
+                {[0, 1, 2, 3, 4, 5].map((column) => (
+                  <TableCell key={column}>
+                    <Skeleton className="h-4 w-20" />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
 /** Time booked on the team's project tasks, with filters and a CSV export. */
 export default function TimeReport({ teamId }: { teamId: number }) {
   const t = useTranslations();
@@ -105,7 +168,8 @@ export default function TimeReport({ teamId }: { teamId: number }) {
   const [projectId, setProjectId] = React.useState(ALL);
   const [userId, setUserId] = React.useState(ALL);
 
-  const { data: filters } = api.timeReport.filters.useQuery({ teamId });
+  const filtersQuery = api.timeReport.filters.useQuery({ teamId });
+  const filters = filtersQuery.data;
 
   const rangeError =
     !isoDate.safeParse(from).success || !isoDate.safeParse(to).success
@@ -117,7 +181,7 @@ export default function TimeReport({ teamId }: { teamId: number }) {
           ? t("team.time.tooLong", { days: TIME_REPORT_MAX_DAYS })
           : null;
 
-  const { data, isFetching } = api.timeReport.entries.useQuery(
+  const report = api.timeReport.entries.useQuery(
     {
       teamId,
       from,
@@ -128,7 +192,9 @@ export default function TimeReport({ teamId }: { teamId: number }) {
     { enabled: rangeError === null, placeholderData: (previous) => previous },
   );
 
+  const { data, isPlaceholderData } = report;
   const entries = React.useMemo(() => data?.entries ?? [], [data]);
+  const filtered = projectId !== ALL || userId !== ALL;
   const total = totalMinutes(entries);
   const unknown = t("common.unknown");
   const byPerson = React.useMemo(
@@ -183,7 +249,10 @@ export default function TimeReport({ teamId }: { teamId: number }) {
         actions={
           <Button
             variant="outline"
-            disabled={entries.length === 0}
+            // never export the previous period under the new dates
+            disabled={
+              entries.length === 0 || isPlaceholderData || rangeError !== null
+            }
             onClick={exportCsv}
           >
             <IconFileSpreadsheet aria-hidden="true" />
@@ -284,98 +353,126 @@ export default function TimeReport({ teamId }: { teamId: number }) {
         </div>
       </div>
 
+      <OptionsError
+        query={filtersQuery}
+        message={t("team.time.filtersError")}
+        className="-mt-4 mb-4"
+      />
+
       {rangeError ? (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-destructive flex gap-1.5 text-sm">
+          <IconAlertCircle
+            aria-hidden="true"
+            className="mt-px size-4 shrink-0"
+          />
           {rangeError}
         </p>
-      ) : !data ? (
-        <div className="grid gap-3" aria-busy="true">
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
-        </div>
-      ) : entries.length === 0 ? (
-        <EmptyState
-          icon={<IconClock />}
-          title={t("team.time.emptyTitle")}
-          description={t("team.time.empty")}
-        />
       ) : (
-        <div className="flex flex-col gap-6" aria-busy={isFetching}>
-          <p className="font-display text-2xl font-semibold tabular-nums">
-            {formatDuration(total)}
-            <span className="text-muted-foreground ml-2 text-sm font-normal">
-              {t("team.time.entryCount", { count: entries.length })}
-            </span>
-          </p>
-
-          {data.truncated && (
-            <p
-              role="status"
-              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
-            >
-              {t("team.time.truncated", { max: TIME_REPORT_ENTRIES_MAX })}
-            </p>
-          )}
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <TotalsList
-              title={t("team.time.byPerson")}
-              totals={byPerson}
-              total={total}
-            />
-            <TotalsList
-              title={t("team.time.byProject")}
-              totals={byProject}
-              total={total}
-            />
-          </div>
-
-          <div className="overflow-hidden rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>{t("team.time.csv.date")}</TableHead>
-                  <TableHead>{t("team.time.csv.person")}</TableHead>
-                  <TableHead>{t("team.time.csv.project")}</TableHead>
-                  <TableHead>{t("team.time.csv.task")}</TableHead>
-                  <TableHead>{t("team.time.csv.note")}</TableHead>
-                  <TableHead className="text-right">
-                    {t("team.time.duration")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {entries.map((entry) => (
-                  <TableRow key={entry.id}>
-                    <TableCell className="whitespace-nowrap">
-                      {day(entry.date)}
-                    </TableCell>
-                    <TableCell>
-                      {entry.user
-                        ? (entry.user.displayName ?? entry.user.userName)
-                        : unknown}
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        href={`/dashboard/teams/${teamId}/projects/${entry.task.project.id}`}
-                        className="hover:underline"
-                      >
-                        {entry.task.project.name}
+        <QueryView
+          query={report}
+          errorTitle={t("team.loadError.time")}
+          loading={<TimeReportSkeleton />}
+        >
+          {(loaded) =>
+            loaded.entries.length === 0 ? (
+              isPlaceholderData ? (
+                // the entries for the new filters are still on their way
+                <TimeReportSkeleton />
+              ) : filtered ? (
+                <NoMatches
+                  onClear={() => {
+                    setProjectId(ALL);
+                    setUserId(ALL);
+                  }}
+                />
+              ) : (
+                <EmptyState
+                  icon={<IconClock />}
+                  title={t("team.time.emptyTitle")}
+                  description={t("team.time.empty")}
+                  action={
+                    <Button variant="outline" asChild>
+                      <Link href={`/dashboard/teams/${teamId}/projects`}>
+                        {t("team.time.openProjects")}
                       </Link>
-                    </TableCell>
-                    <TableCell>{entry.task.task}</TableCell>
-                    <TableCell className="text-muted-foreground max-w-64 truncate">
-                      {entry.note}
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap tabular-nums">
-                      {formatDuration(entry.minutes)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
+                    </Button>
+                  }
+                />
+              )
+            ) : (
+              <div className="flex flex-col gap-6">
+                <p className="font-display text-2xl font-semibold tabular-nums">
+                  {formatDuration(total)}
+                  <span className="text-muted-foreground ml-2 text-sm font-normal">
+                    {t("team.time.entryCount", { count: entries.length })}
+                  </span>
+                </p>
+
+                {loaded.truncated && (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
+                  >
+                    {t("team.time.truncated", { max: TIME_REPORT_ENTRIES_MAX })}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <TotalsList
+                    title={t("team.time.byPerson")}
+                    totals={byPerson}
+                    total={total}
+                  />
+                  <TotalsList
+                    title={t("team.time.byProject")}
+                    totals={byProject}
+                    total={total}
+                  />
+                </div>
+
+                <div className="overflow-hidden rounded-lg border">
+                  <Table>
+                    <TimeReportHead />
+                    <TableBody>
+                      {entries.map((entry) => (
+                        <TableRow key={entry.id}>
+                          <TableCell className="whitespace-nowrap">
+                            {day(entry.date)}
+                          </TableCell>
+                          <TableCell>
+                            <CellText>
+                              {entry.user
+                                ? (entry.user.displayName ??
+                                  entry.user.userName)
+                                : unknown}
+                            </CellText>
+                          </TableCell>
+                          <TableCell>
+                            <Link
+                              href={`/dashboard/teams/${teamId}/projects/${entry.task.project.id}`}
+                              className="hover:underline"
+                            >
+                              <CellText>{entry.task.project.name}</CellText>
+                            </Link>
+                          </TableCell>
+                          <TableCell>
+                            <CellText>{entry.task.task}</CellText>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            <CellText>{entry.note}</CellText>
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap tabular-nums">
+                            {formatDuration(entry.minutes)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )
+          }
+        </QueryView>
       )}
     </>
   );

@@ -4,7 +4,6 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { api } from "~/trpc/react";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
-import { isDemoRestrictedError } from "~/lib/demo";
 import { cn, showErrorToast, showToast } from "~/lib/utils";
 
 /** Refreshes the template lists and the template after a status change. */
@@ -71,11 +70,7 @@ export function useActivateTemplate() {
               t("team.templates.activate.success.message"),
             );
           },
-          onError: (error) =>
-            showErrorToast(
-              t,
-              isDemoRestrictedError(error) ? "demo.restricted" : undefined,
-            ),
+          onError: (error) => showErrorToast(t, error),
         },
       );
     },

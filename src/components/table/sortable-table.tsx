@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "~/components/table/table";
 import { Button } from "~/components/ui/button";
+import { EmptyState } from "~/components/ui/empty-state";
 
 import {
   closestCenter,
@@ -102,7 +103,10 @@ interface DataTableProps<TData extends HasId> {
   onButtonClick?: (() => void) | null;
   buttonText?: string | null;
   children?: ReactNode | null;
-  onSaveButtonClick?: (newData: TData[]) => void;
+  /** Saves the new order; the button waits for it and stays if it fails. */
+  onSaveButtonClick?: (newData: TData[]) => Promise<unknown>;
+  /** What belongs in here; shown with the add button when there are no rows. */
+  empty: { icon: ReactNode; title: string; description: string };
   getRowId?: (row: TData, index: number) => string;
 }
 
@@ -113,14 +117,17 @@ export function SortableDataTable<TData extends HasId>({
   buttonText,
   children,
   onSaveButtonClick,
+  empty,
   getRowId,
 }: DataTableProps<TData>): React.JSX.Element {
   const t = useTranslations();
   const [items, setItems] = useState<TData[]>(data);
   const [updated, setUpdate] = useState<boolean>(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setItems(data);
+    setUpdate(false);
   }, [data]);
 
   const getId = React.useCallback(
@@ -160,16 +167,38 @@ export function SortableDataTable<TData extends HasId>({
     }
   }
 
+  async function save() {
+    if (!onSaveButtonClick) return;
+    setSaving(true);
+    try {
+      await onSaveButtonClick(items);
+      setUpdate(false);
+    } catch {
+      // the caller has reported it; the button stays to try again
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const addButton = onButtonClick ? (
+    <Button onClick={onButtonClick}>
+      <IconPlus aria-hidden="true" />
+      {buttonText ?? t("common.add")}
+    </Button>
+  ) : null;
+
+  if (items.length === 0) {
+    return (
+      <div className="w-full">
+        <EmptyState {...empty} action={addButton} />
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="w-full">
-      {onButtonClick && (
-        <div className="flex justify-end pb-4">
-          <Button onClick={onButtonClick}>
-            <IconPlus aria-hidden="true" />
-            {buttonText ?? t("common.add")}
-          </Button>
-        </div>
-      )}
+      {addButton && <div className="flex justify-end pb-4">{addButton}</div>}
 
       <div className="overflow-hidden rounded-lg border">
         <DndContext
@@ -201,35 +230,24 @@ export function SortableDataTable<TData extends HasId>({
               </TableHeader>
 
               <TableBody>
-                {items.length ? (
-                  items.map((row, rowIndex) => {
-                    const rowId = getId(row, rowIndex);
-                    const tableRow = table.getRowModel().rows[rowIndex];
-                    if (!tableRow) return null;
+                {items.map((row, rowIndex) => {
+                  const rowId = getId(row, rowIndex);
+                  const tableRow = table.getRowModel().rows[rowIndex];
+                  if (!tableRow) return null;
 
-                    return (
-                      <SortableTableRow key={rowId} id={rowId}>
-                        {tableRow.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id}>
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext(),
-                            )}
-                          </TableCell>
-                        ))}
-                      </SortableTableRow>
-                    );
-                  })
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      className="text-muted-foreground h-24 text-center"
-                      colSpan={columns.length + 1}
-                    >
-                      {t("common.table.no-results")}
-                    </TableCell>
-                  </TableRow>
-                )}
+                  return (
+                    <SortableTableRow key={rowId} id={rowId}>
+                      {tableRow.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id}>
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext(),
+                          )}
+                        </TableCell>
+                      ))}
+                    </SortableTableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </SortableContext>
@@ -240,10 +258,8 @@ export function SortableDataTable<TData extends HasId>({
         <div className="flex justify-end pt-4">
           <Button
             variant="default"
-            onClick={() => {
-              onSaveButtonClick(items);
-              setUpdate(false);
-            }}
+            loading={saving}
+            onClick={() => void save()}
           >
             {t("common.table.save-order.text")}
           </Button>

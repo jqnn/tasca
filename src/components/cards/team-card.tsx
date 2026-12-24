@@ -4,7 +4,25 @@ import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { IconChevronRight, IconUser, IconUsers } from "@tabler/icons-react";
+import { Skeleton } from "~/components/ui/skeleton";
 import type { TeamListItem } from "~/types/api";
+
+/** Same height and line positions as `TeamCardComponent`. */
+export function TeamCardSkeleton() {
+  return (
+    <div className="bg-card flex h-full flex-col rounded-xl border p-5">
+      <div className="flex h-6 items-center">
+        <Skeleton className="h-5 w-40 max-w-full" />
+      </div>
+      <div className="mt-1 flex h-5 items-center">
+        <Skeleton className="h-3.5 w-52 max-w-full" />
+      </div>
+      <div className="mt-auto pt-5">
+        <Skeleton className="h-4 w-36" />
+      </div>
+    </div>
+  );
+}
 
 export function TeamCardComponent({ team }: { team: TeamListItem }) {
   const t = useTranslations();
@@ -23,7 +41,10 @@ export function TeamCardComponent({ team }: { team: TeamListItem }) {
       className="group bg-card hover:border-foreground/20 focus-visible:ring-ring/50 flex h-full flex-col rounded-xl border p-5 transition-colors outline-none focus-visible:ring-[3px]"
     >
       <div className="flex items-start justify-between gap-3">
-        <h2 className="font-display text-lg leading-snug font-semibold text-balance">
+        <h2
+          className="font-display line-clamp-2 min-w-0 text-lg leading-snug font-semibold text-balance wrap-anywhere"
+          title={title}
+        >
           {title}
         </h2>
         <IconChevronRight
@@ -32,7 +53,7 @@ export function TeamCardComponent({ team }: { team: TeamListItem }) {
         />
       </div>
       {description && (
-        <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
+        <p className="text-muted-foreground mt-1 line-clamp-2 text-sm wrap-anywhere">
           {description}
         </p>
       )}
@@ -52,7 +73,7 @@ export function TeamCardComponent({ team }: { team: TeamListItem }) {
               })}
             </span>
             {ownerName && (
-              <span>
+              <span className="min-w-0 truncate">
                 {t("components.teamCard.owner", { owner: ownerName })}
               </span>
             )}

@@ -1,9 +1,11 @@
 {
-  "submitting": "Wird gespeichert...",
   "required": "erforderlich",
   "select": {
     "placeholder": "Option wählen",
-    "loading": "Lädt..."
+    "loading": "Lädt...",
+    "error": "Konnte nicht geladen werden",
+    "errorHint": "Die Auswahl konnte nicht geladen werden.",
+    "empty": "Noch nichts zur Auswahl"
   },
   "yes": "Ja",
   "no": "Nein",

@@ -29,7 +29,6 @@ import { StatusChip, StatusDot } from "~/components/project/status-chip";
 import { dateToIsoDate } from "~/lib/validators/project";
 import { cn, initialsOf, showErrorToast } from "~/lib/utils";
 import { formatDuration } from "~/lib/time-entry";
-import { isDemoRestrictedError } from "~/lib/demo";
 import {
   nameOf,
   type Members,
@@ -55,12 +54,7 @@ export function useQuickUpdate(
   const t = useTranslations();
   const utils = api.useUtils();
   const { mutate } = api.teamProjects.updateTask.useMutation({
-    onError: (error) => {
-      showErrorToast(
-        t,
-        isDemoRestrictedError(error) ? "demo.restricted" : undefined,
-      );
-    },
+    onError: (error) => showErrorToast(t, error),
     onSettled: () => {
       void utils.teamProjects.find.invalidate({ id: project.id });
     },

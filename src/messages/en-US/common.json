@@ -28,14 +28,9 @@
     "open": "Open"
   },
   "table": {
-    "no-results": "No results",
     "actions": "Actions",
     "save-order": {
       "text": "Save order",
-      "loading": {
-        "title": "Order",
-        "message": "Saving the order..."
-      },
       "success": {
         "title": "Order",
         "message": "The order was saved."

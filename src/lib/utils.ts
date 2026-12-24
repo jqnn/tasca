@@ -9,7 +9,8 @@ import type {
   TeamRole,
 } from "@prisma/client";
 import type { MessageKey, Translator as TranslationFunction } from "~/lib/i18n";
-import { wasRecentlyRateLimited } from "~/lib/rate-limit";
+import { describeError } from "~/lib/errors";
+import { isRateLimitedError, wasRecentlyRateLimited } from "~/lib/rate-limit";
 import { isProjectComplete } from "~/lib/validators/completion";
 
 export function cn(...inputs: ClassValue[]) {
@@ -39,13 +40,30 @@ export function showToast(title: string, description: string | null = null) {
   });
 }
 
-export function showErrorToast(t: TranslationFunction, message?: MessageKey) {
+/**
+ * Tells the user why an action failed, whose fault it is and, for unexpected
+ * errors, offers the id under which the server logged it. `message` replaces
+ * the general explanation where the caller knows better.
+ */
+export function showErrorToast(
+  t: TranslationFunction,
+  error: unknown,
+  message?: MessageKey,
+) {
   // the rate limit shows its own toast (see `TRPCReactProvider`)
-  if (!message && wasRecentlyRateLimited()) return;
-  showToast(
-    t("errors.unexpected.title"),
-    message ? t(message) : t("errors.unexpected.message"),
-  );
+  if (isRateLimitedError(error) || wasRecentlyRateLimited()) return;
+  const { cause, id } = describeError(error);
+  toast.error(t("errors.action.title"), {
+    description: t(message ?? `errors.cause.${cause}`),
+    // there is something to read and maybe to copy
+    duration: 8000,
+    action: id
+      ? {
+          label: t("errors.copyId"),
+          onClick: () => void navigator.clipboard?.writeText(id),
+        }
+      : undefined,
+  });
 }
 
 export function beautifyInstanceStatus(

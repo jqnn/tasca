@@ -12,6 +12,7 @@ import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { beautifyFieldType, showErrorToast, showToast } from "~/lib/utils";
 import CreateTemplateFieldDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-field";
 import { useTranslations } from "next-intl";
+import { IconForms } from "@tabler/icons-react";
 import { stringList } from "~/lib/process-fields";
 
 export default function TemplateFieldsTable({
@@ -33,21 +34,14 @@ export default function TemplateFieldsTable({
 
   const deleteMutation = api.templateField.delete.useMutation();
   const updateOrderMutation = api.templateField.updateOrder.useMutation({
-    onMutate: () => {
-      showToast(
-        t("common.table.save-order.loading.title"),
-        t("common.table.save-order.loading.message"),
-      );
-    },
     onSuccess: () => {
+      void utils.template.find.invalidate({ id: templateId });
       showToast(
         t("common.table.save-order.success.title"),
         t("common.table.save-order.success.message"),
       );
     },
-    onError: () => {
-      showErrorToast(t);
-    },
+    onError: (error) => showErrorToast(t, error),
   });
 
   const columns = React.useMemo<ColumnDef<TemplateField>[]>(
@@ -76,11 +70,13 @@ export default function TemplateFieldsTable({
         columns={columns}
         buttonText={t("team.templates.addField")}
         onButtonClick={() => setCreateOpen(true)}
-        onSaveButtonClick={(data) => {
-          updateOrderMutation.mutate({
-            templateId: templateId,
-            fields: data,
-          });
+        onSaveButtonClick={(data) =>
+          updateOrderMutation.mutateAsync({ templateId, fields: data })
+        }
+        empty={{
+          icon: <IconForms />,
+          title: t("team.templates.noFields.title"),
+          description: t("team.templates.noFields.description"),
         }}
       >
         {createOpen && (

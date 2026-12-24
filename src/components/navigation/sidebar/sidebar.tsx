@@ -29,6 +29,10 @@ import { useTranslations } from "next-intl";
 import { BrandLogo } from "~/components/brand/brand-mark";
 import { SidebarDemoNotice } from "~/components/navigation/sidebar/sidebar-demo-notice";
 import { GlobalSearch } from "~/components/navigation/global-search";
+import { api } from "~/trpc/react";
+
+/** How often to look for problems of the instance. */
+const ATTENTION_INTERVAL_MS = 5 * 60_000;
 
 const data = {
   navMain: [
@@ -83,10 +87,17 @@ export function SidebarComponent({
 }) {
   const t = useTranslations();
   const { data: session } = useSession();
+  const isAdmin = role == "ADMINISTRATOR";
+  // a hint only: while it is unknown or fails to load, nothing is shown
+  const { data: attention } = api.settings.attention.useQuery(undefined, {
+    enabled: isAdmin && !!session,
+    staleTime: ATTENTION_INTERVAL_MS,
+    refetchInterval: ATTENTION_INTERVAL_MS,
+  });
   // The dashboard layout only renders for signed-in users.
   if (!session) return null;
 
-  const isAdmin = role == "ADMINISTRATOR";
+  const failedDirectories = attention?.failedDirectories ?? 0;
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -114,7 +125,20 @@ export function SidebarComponent({
       <SidebarContent>
         <SidebarItems items={data.navMain} />
         {isAdmin && (
-          <SidebarItems title={"common.sidebar.admin"} items={data.navAdmin} />
+          <SidebarItems
+            title={"common.sidebar.admin"}
+            items={data.navAdmin}
+            warnings={
+              failedDirectories > 0
+                ? {
+                    "/dashboard/settings": t(
+                      "admin.settings.directory.warning",
+                      { count: failedDirectories },
+                    ),
+                  }
+                : undefined
+            }
+          />
         )}
       </SidebarContent>
       <SidebarFooter>

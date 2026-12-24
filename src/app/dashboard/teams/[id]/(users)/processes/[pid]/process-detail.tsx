@@ -30,6 +30,7 @@ import { isProcessComplete, processProgress } from "~/lib/process-fields";
 import { dateToIsoDate } from "~/lib/validators/project";
 import ProcessTasksTable from "~/app/dashboard/teams/[id]/(users)/processes/[pid]/process-tasks";
 import ProcessFieldsContainer from "~/app/dashboard/teams/[id]/(users)/processes/[pid]/process-fields";
+import { OptionsError } from "~/components/forms/options-error";
 import { PageHeader } from "~/components/ui/site-header";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { TickStrip } from "~/components/ui/tick-strip";
@@ -56,15 +57,23 @@ function ProcessPeople({ instance }: { instance: Instance }) {
   const t = useTranslations();
   const utils = api.useUtils();
   const open = instance.status === "OPEN";
-  const { data: members } = api.teamMember.findAll.useQuery(
+  const members = api.teamMember.findAll.useQuery(
     { id: instance.teamId },
     { enabled: open },
   );
   const mutation = api.instance.updateDetails.useMutation({
-    onSuccess: () => void utils.instance.find.invalidate({ id: instance.id }),
-    onError: () => showErrorToast(t),
+    // pending until the process is up to date, so nothing jumps back
+    onSuccess: () => utils.instance.find.invalidate({ id: instance.id }),
+    onError: (error) => showErrorToast(t, error),
   });
-  const due = instance.dueDate ? dateToIsoDate(instance.dueDate) : "";
+  // show the new choice right away; it falls back when saving fails
+  const draft = mutation.isPending ? mutation.variables : null;
+  const due =
+    draft?.dueDate !== undefined
+      ? (draft.dueDate ?? "")
+      : instance.dueDate
+        ? dateToIsoDate(instance.dueDate)
+        : "";
 
   if (!open) {
     if (!instance.assignee && !instance.dueDate) return null;
@@ -90,15 +99,20 @@ function ProcessPeople({ instance }: { instance: Instance }) {
         <AssigneeSelect
           id="process-assignee"
           label={t("team.process.changeAssignee")}
-          value={instance.assigneeId}
+          value={
+            draft?.assigneeId !== undefined
+              ? draft.assigneeId
+              : instance.assigneeId
+          }
           current={instance.assignee}
-          members={members}
+          members={members.data}
           disabled={mutation.isPending}
           onChange={(assigneeId) =>
             mutation.mutate({ id: instance.id, assigneeId })
           }
           className="w-full"
         />
+        <OptionsError query={members} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="process-due">{t("team.process.dueDate")}</Label>
@@ -127,12 +141,12 @@ function TemplateChangedNotice({ instance }: { instance: Instance }) {
   const utils = api.useUtils();
   const [confirm, setConfirm] = React.useState(false);
   const mutation = api.instance.updateToTemplate.useMutation({
-    onSuccess: () => {
-      void utils.instance.find.invalidate({ id: instance.id });
+    onSuccess: async () => {
+      await utils.instance.find.invalidate({ id: instance.id });
       showToast(t("team.process.templateChanged.done"));
       setConfirm(false);
     },
-    onError: () => showErrorToast(t),
+    onError: (error) => showErrorToast(t, error),
   });
 
   return (
@@ -160,7 +174,7 @@ function TemplateChangedNotice({ instance }: { instance: Instance }) {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={mutation.isPending}
+              loading={mutation.isPending}
               onClick={(event) => {
                 event.preventDefault();
                 mutation.mutate({ id: instance.id });
@@ -194,7 +208,7 @@ export default function ProcessDetail({
   const updateSignatureMutation = api.instance.updateSignature.useMutation({
     onSuccess: () =>
       showToast(t("signature.updated.title"), t("signature.updated.message")),
-    onError: () => showErrorToast(t),
+    onError: (error) => showErrorToast(t, error),
   });
 
   const completed = instance.status === "COMPLETED";
@@ -229,9 +243,7 @@ export default function ProcessDetail({
           );
           router.push(`/dashboard/teams/${instance.teamId}/processes`);
         },
-        onError: () => {
-          showErrorToast(t);
-        },
+        onError: (error) => showErrorToast(t, error),
       },
     );
   };
@@ -252,7 +264,7 @@ export default function ProcessDetail({
         description={
           <>
             {identity && (
-              <span className="text-foreground font-medium">
+              <span className="text-foreground font-medium wrap-anywhere">
                 {instance.template.name}.{" "}
               </span>
             )}
@@ -358,7 +370,8 @@ export default function ProcessDetail({
           action={
             <Button
               onClick={handleDone}
-              disabled={updateMutation.isPending}
+              // until the list has opened
+              loading={updateMutation.isPending || updateMutation.isSuccess}
               variant={ready ? "default" : "outline"}
             >
               {t("team.process.complete")}

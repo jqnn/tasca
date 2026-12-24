@@ -72,7 +72,7 @@ export function ChecklistItem({
       >
         <span
           className={cn(
-            "block font-medium transition-colors",
+            "block font-medium wrap-anywhere transition-colors",
             (checked || skipped) && "text-muted-foreground",
             skipped && "line-through decoration-1",
           )}
@@ -82,7 +82,7 @@ export function ChecklistItem({
         {hasDescription && (
           <span
             id={descriptionId}
-            className="text-muted-foreground mt-0.5 block text-sm text-pretty"
+            className="text-muted-foreground mt-0.5 block text-sm text-pretty wrap-anywhere"
           >
             {description}
           </span>

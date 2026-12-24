@@ -1,4 +1,6 @@
+import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import type { db as appDb } from "~/server/db";
 import { adminProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { DEMO_LOCKED_SETTING_KEYS, settingsSchema } from "~/lib/settings";
 import { actorOf, audit } from "~/server/audit";
@@ -9,6 +11,7 @@ import {
   updateSettings,
 } from "~/server/settings";
 import {
+  directorySyncProgress,
   isDirectorySyncRunning,
   runDirectorySync,
 } from "~/server/directory-sync";
@@ -21,6 +24,30 @@ import {
 import { invalidateRateLimits } from "~/server/rate-limit";
 import { isMailConfigured } from "~/server/mail";
 import { sendTestMail } from "~/server/notifications";
+
+/**
+ * The last sync and the number of directories, without the results of
+ * directories that were deleted since: nobody could act on those.
+ */
+async function directorySyncState(db: typeof appDb) {
+  const [lastSync, directories] = await Promise.all([
+    getLastDirectorySync(db),
+    db.authMethod.findMany({
+      where: { type: { in: ["LDAP", "AD"] } },
+      select: { id: true },
+    }),
+  ]);
+  const ids = new Set(directories.map((directory) => directory.id));
+  return {
+    directories: directories.length,
+    lastSync: lastSync && {
+      ...lastSync,
+      methods: lastSync.methods.filter((method) =>
+        ids.has(method.authMethodId),
+      ),
+    },
+  };
+}
 
 export const settingsRouter = createTRPCRouter({
   get: adminProcedure.query(({ ctx }) => getSettings(ctx.db)),
@@ -52,22 +79,30 @@ export const settingsRouter = createTRPCRouter({
 
   /** State of the directory sync and the audit log cleanup. */
   status: adminProcedure.query(async ({ ctx }) => {
-    const [lastSync, lastPrune, directories, oldestAudit] = await Promise.all([
-      getLastDirectorySync(ctx.db),
+    const [sync, lastPrune, oldestAudit] = await Promise.all([
+      directorySyncState(ctx.db),
       getLastAuditPrune(ctx.db),
-      ctx.db.authMethod.count({ where: { type: { in: ["LDAP", "AD"] } } }),
       ctx.db.auditLog.findFirst({
         orderBy: { id: "asc" },
         select: { createdAt: true },
       }),
     ]);
     return {
-      directories,
+      ...sync,
       syncRunning: isDirectorySyncRunning(),
-      lastSync,
+      syncProgress: directorySyncProgress(),
       lastPrune,
       oldestAuditEntry: oldestAudit?.createdAt ?? null,
       mailConfigured: isMailConfigured(),
+    };
+  }),
+
+  /** What an administrator should look at; shown in the sidebar. */
+  attention: adminProcedure.query(async ({ ctx }) => {
+    const { lastSync } = await directorySyncState(ctx.db);
+    return {
+      failedDirectories:
+        lastSync?.methods.filter((method) => method.error).length ?? 0,
     };
   }),
 
@@ -101,19 +136,35 @@ export const settingsRouter = createTRPCRouter({
     return { to: user.email };
   }),
 
-  syncDirectories: adminProcedure.mutation(async ({ ctx }) => {
-    const result = await runDirectorySync(ctx.db, {
-      trigger: "manual",
-      actor: actorOf(ctx),
-    });
-    if (!result) {
-      throw new TRPCError({
-        code: "CONFLICT",
-        message: "A directory sync is already running.",
+  /** Syncs all directories, or only the given one after it failed. */
+  syncDirectories: adminProcedure
+    .input(z.object({ authMethodId: z.number().int() }).optional())
+    .mutation(async ({ ctx, input }) => {
+      if (input) {
+        const method = await ctx.db.authMethod.findFirst({
+          where: { id: input.authMethodId, type: { in: ["LDAP", "AD"] } },
+          select: { id: true },
+        });
+        if (!method) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Directory not found.",
+          });
+        }
+      }
+      const result = await runDirectorySync(ctx.db, {
+        trigger: "manual",
+        actor: actorOf(ctx),
+        authMethodId: input?.authMethodId,
       });
-    }
-    return result;
-  }),
+      if (!result) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "A directory sync is already running.",
+        });
+      }
+      return result;
+    }),
 
   /** Applies the audit log retention now instead of waiting for the schedule. */
   pruneAuditLog: adminProcedure.mutation(async ({ ctx }) => {

@@ -20,6 +20,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from "~/components/ui/dialog";
+import { Button } from "~/components/ui/button";
+import { ErrorState } from "~/components/ui/error-state";
+import { Skeleton } from "~/components/ui/skeleton";
 import { SidebarMenuButton } from "~/components/ui/sidebar";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { DueBadge } from "~/components/instance/process-people";
@@ -30,6 +33,7 @@ import {
   templatePath,
 } from "~/lib/links";
 import { SEARCH_QUERY_MAX, SEARCH_QUERY_MIN } from "~/lib/validators";
+import { useDelayedFlag } from "~/hooks/use-delayed-flag";
 import type { MessageKey } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
@@ -191,10 +195,32 @@ export function GlobalSearch() {
   );
 }
 
+/** Same rows as the results. */
+function SearchSkeleton() {
+  return (
+    <div aria-busy="true" className="pt-7">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="flex items-center gap-3 px-2 py-2">
+          <Skeleton className="size-4 shrink-0" />
+          <div className="flex-1">
+            <div className="flex h-5 items-center">
+              <Skeleton className="h-3.5 w-48 max-w-full" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton className="h-3 w-32 max-w-full" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
   const t = useTranslations();
   const router = useRouter();
   const listId = React.useId();
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const [query, setQuery] = React.useState("");
   const [debouncedQuery, setDebouncedQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
@@ -205,10 +231,16 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
   }, [query]);
 
   const enabled = debouncedQuery.length >= SEARCH_QUERY_MIN;
-  const { data, isFetching } = api.search.query.useQuery(
+  const search = api.search.query.useQuery(
     { query: debouncedQuery },
     { enabled, placeholderData: keepPreviousData, staleTime: 10_000 },
   );
+  const { data, isFetching } = search;
+  // typing continues, or the shown results belong to the previous query
+  const outdated =
+    query.trim() !== debouncedQuery || search.isPlaceholderData || !data;
+  const failed = search.isError && !isFetching;
+  const busy = useDelayedFlag(enabled && isFetching);
   const groups = useResultGroups(enabled ? data : undefined);
   const items = groups.flatMap((group) => group.items);
   const activeIndex = Math.min(active, Math.max(items.length - 1, 0));
@@ -252,6 +284,7 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
           className="text-muted-foreground size-4 shrink-0"
         />
         <input
+          ref={inputRef}
           autoFocus
           role="combobox"
           aria-expanded={items.length > 0}
@@ -268,7 +301,7 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
           onKeyDown={onKeyDown}
           className="placeholder:text-muted-foreground h-12 min-w-0 flex-1 bg-transparent text-sm outline-none"
         />
-        {isFetching && (
+        {busy && (
           <IconLoader2
             role="status"
             aria-label={t("common.loading")}
@@ -282,15 +315,50 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
           <p className="text-muted-foreground px-2 py-6 text-center text-sm">
             {t("components.globalSearch.hint", { min: SEARCH_QUERY_MIN })}
           </p>
+        ) : failed && (outdated || items.length === 0) ? (
+          <ErrorState
+            size="compact"
+            title={t("components.globalSearch.failed")}
+            error={search.error}
+            onRetry={() => {
+              // the button goes away with the error
+              inputRef.current?.focus();
+              void search.refetch();
+            }}
+            className="border-0"
+          />
+        ) : items.length === 0 && outdated ? (
+          <SearchSkeleton />
         ) : items.length === 0 ? (
-          <p className="text-muted-foreground px-2 py-6 text-center text-sm">
-            {data ? t("components.globalSearch.empty") : t("common.loading")}
-          </p>
+          <div
+            role="status"
+            className="flex flex-col items-center gap-3 px-4 py-6 text-center text-sm"
+          >
+            <p className="text-muted-foreground max-w-full wrap-anywhere">
+              {t("components.globalSearch.empty", { query: debouncedQuery })}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+            >
+              {t("components.globalSearch.clear")}
+            </Button>
+          </div>
         ) : (
           <div
             id={listId}
             role="listbox"
             aria-label={t("components.globalSearch.results")}
+            aria-busy={outdated || undefined}
+            className={cn(
+              "transition-opacity",
+              outdated && "opacity-60 delay-150",
+            )}
           >
             {groups.map((group) => (
               <div key={group.key} role="group" aria-label={t(group.label)}>
@@ -324,7 +392,7 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
                         {group.icon}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
+                        <span className="line-clamp-2 text-sm font-medium wrap-anywhere">
                           {item.title}
                         </span>
                         <span className="text-muted-foreground block truncate text-xs">

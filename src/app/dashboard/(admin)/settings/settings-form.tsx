@@ -1,16 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import { Loader2Icon } from "lucide-react";
 import { Role } from "@prisma/client";
 import { api } from "~/trpc/react";
 import { Form } from "~/components/ui/form";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { createZodErrorMap } from "~/components/forms/error-map";
+import { useAppForm } from "~/components/forms/use-app-form";
+import { QueryView } from "~/components/query-view";
 import {
   AUDIT_RETENTION_MAX_DAYS,
   DIRECTORY_SYNC_INTERVAL_MAX_HOURS,
@@ -37,18 +36,58 @@ export function SettingsForm({
   /** Rate limits cannot be changed on demo instances. */
   demo?: boolean;
 }) {
-  const { data } = api.settings.get.useQuery();
+  const t = useTranslations("admin.settings");
+  const settings = api.settings.get.useQuery();
 
-  if (!data) {
-    return (
-      <div className="flex flex-col gap-10" aria-busy="true">
-        {[0, 1, 2].map((index) => (
-          <Skeleton key={index} className="h-48 w-full rounded-xl" />
-        ))}
-      </div>
-    );
-  }
-  return <LoadedSettingsForm settings={data} demo={demo} />;
+  return (
+    <QueryView
+      query={settings}
+      errorTitle={t("loadError")}
+      loading={<SettingsSkeleton />}
+    >
+      {(data) => <LoadedSettingsForm settings={data} demo={demo} />}
+    </QueryView>
+  );
+}
+
+/** The section titles are known, only the values are missing. */
+export function SettingsSkeleton() {
+  const t = useTranslations("admin.settings");
+  const sections = [
+    { key: "users", rows: 2 },
+    { key: "teams", rows: 1 },
+    { key: "directory", rows: 4 },
+    { key: "audit", rows: 1 },
+    { key: "notifications", rows: 2 },
+    { key: "rateLimit", rows: 2 },
+  ] as const;
+
+  return (
+    <div className="flex flex-col gap-10 pb-4" aria-busy="true">
+      {sections.map(({ key, rows }) => (
+        <Section
+          key={key}
+          title={t(`${key}.title`)}
+          description={t(`${key}.description`)}
+        >
+          <Panel className="divide-y">
+            {Array.from({ length: rows }, (_, index) => (
+              <div
+                key={index}
+                className="flex items-start justify-between gap-8 py-4 first:pt-0 last:pb-0"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">
+                  <Skeleton className="h-4 w-48 max-w-full" />
+                  <Skeleton className="h-4 w-full max-w-md" />
+                </div>
+                <Skeleton className="h-6 w-12 shrink-0" />
+              </div>
+            ))}
+          </Panel>
+        </Section>
+      ))}
+    </div>
+  );
 }
 
 function LoadedSettingsForm({
@@ -60,10 +99,9 @@ function LoadedSettingsForm({
 }) {
   const t = useTranslations();
   const utils = api.useUtils();
-  const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
 
-  const form = useForm<Settings>({
-    resolver: zodResolver(settingsSchema, { error: errorMap }),
+  const form = useAppForm({
+    schema: settingsSchema,
     defaultValues: settings,
   });
   const { control } = form;
@@ -80,7 +118,7 @@ function LoadedSettingsForm({
       ]);
       showToast(t("admin.settings.saved"));
     },
-    onError: () => showErrorToast(t),
+    onError: (error) => showErrorToast(t, error),
   });
 
   const onSubmit = form.handleSubmit(async (next) => {
@@ -286,11 +324,8 @@ function LoadedSettingsForm({
           >
             {t("admin.settings.discard")}
           </Button>
-          <Button type="submit" disabled={!isDirty || isSubmitting}>
-            {isSubmitting && (
-              <Loader2Icon className="animate-spin" aria-hidden="true" />
-            )}
-            {isSubmitting ? t("forms.submitting") : t("admin.settings.save")}
+          <Button type="submit" disabled={!isDirty} loading={isSubmitting}>
+            {t("admin.settings.save")}
           </Button>
         </div>
       </form>

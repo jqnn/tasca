@@ -28,7 +28,8 @@
     "revoked": {
       "title": "Widerrufen",
       "message": "Der API-Schlüssel funktioniert nicht mehr."
-    }
+    },
+    "loadError": "Deine API-Schlüssel konnten nicht geladen werden"
   },
   "create": {
     "title": "Neuer API-Schlüssel",

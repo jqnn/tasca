@@ -68,7 +68,7 @@ export default function CreateProjectDialog({
             name="templateId"
             label={t("forms.project.template")}
             description={t("forms.project.templateHint")}
-            loading={templates.status === "pending"}
+            query={templates}
             options={[
               { value: "none", label: t("forms.project.noTemplate") },
               ...(templates.data ?? []).map((template) => ({

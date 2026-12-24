@@ -1,10 +1,10 @@
 "use client";
 
+import * as React from "react";
 import { IconSearch } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import { Input } from "~/components/ui/input";
 import { SegmentedControl } from "~/components/ui/segmented-control";
-import { Skeleton } from "~/components/ui/skeleton";
 
 export type ListScope = "open" | "all";
 
@@ -54,20 +54,20 @@ export function ListToolbar({
   );
 }
 
-/** Placeholder rows while a list loads. */
-export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+/** Placeholder rows while a list loads; `row` is the skeleton of one row. */
+export function ListSkeleton({
+  row,
+  rows = 4,
+}: {
+  row: React.ReactElement;
+  rows?: number;
+}) {
   return (
-    <div className="divide-y rounded-lg border" aria-busy="true">
+    <ul className="divide-y rounded-lg border" aria-busy="true">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-center gap-6 px-4 py-4">
-          <div className="flex flex-1 flex-col gap-2">
-            <Skeleton className="h-4 w-48" />
-            <Skeleton className="h-3 w-32" />
-          </div>
-          <Skeleton className="hidden h-1.5 w-48 sm:block" />
-        </div>
+        <React.Fragment key={index}>{row}</React.Fragment>
       ))}
-    </div>
+    </ul>
   );
 }
 

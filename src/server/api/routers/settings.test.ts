@@ -62,3 +62,64 @@ describe("settings.update", () => {
     });
   });
 });
+
+describe("directory sync state", () => {
+  const counts = { found: 0, created: 0, updated: 0, missing: 0, skipped: 0 };
+
+  function syncedCaller() {
+    const { caller, db } = adminCaller();
+    db.setting.findUnique.mockResolvedValue({
+      value: {
+        startedAt: "2026-01-01T00:00:00.000Z",
+        finishedAt: "2026-01-01T00:01:00.000Z",
+        trigger: "manual",
+        methods: [
+          { ...counts, authMethodId: 2, description: "LDAP", error: "down" },
+          { ...counts, authMethodId: 3, description: "AD", error: null },
+          { ...counts, authMethodId: 4, description: "Deleted", error: "old" },
+        ],
+      },
+    } as never);
+    db.authMethod.findMany.mockResolvedValue([{ id: 2 }, { id: 3 }] as never);
+    return { caller, db };
+  }
+
+  it("counts failed directories, but not deleted ones", async () => {
+    const { caller } = syncedCaller();
+    await expect(caller.settings.attention()).resolves.toEqual({
+      failedDirectories: 1,
+    });
+  });
+
+  it("reports nothing before the first sync", async () => {
+    const { caller, db } = syncedCaller();
+    db.setting.findUnique.mockResolvedValue(null);
+    await expect(caller.settings.attention()).resolves.toEqual({
+      failedDirectories: 0,
+    });
+  });
+
+  it("leaves deleted directories out of the status", async () => {
+    const { caller } = syncedCaller();
+    const status = await caller.settings.status();
+    expect(status.directories).toBe(2);
+    expect(status.lastSync?.methods.map((m) => m.authMethodId)).toEqual([2, 3]);
+    expect(status.syncProgress).toBeNull();
+  });
+
+  it("rejects syncing a directory that does not exist", async () => {
+    const { caller, db } = syncedCaller();
+    db.authMethod.findFirst.mockResolvedValue(null);
+    await expect(
+      caller.settings.syncDirectories({ authMethodId: 9 }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("is only for administrators", async () => {
+    const { caller, db } = syncedCaller();
+    stubUser(db, { role: "USER" });
+    await expect(caller.settings.attention()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+});

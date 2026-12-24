@@ -3,17 +3,14 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2Icon } from "lucide-react";
 import { IconAlertTriangle, IconRefresh } from "@tabler/icons-react";
 import { authClient } from "~/lib/auth-client";
 import { Button } from "~/components/ui/button";
 import { Form } from "~/components/ui/form";
 import { TextField } from "~/components/forms/text-field";
 import { PasswordField } from "~/components/forms/password-field";
-import { createZodErrorMap } from "~/components/forms/error-map";
+import { useAppForm } from "~/components/forms/use-app-form";
 import {
   passwordSchema,
   requiredEmailSchema,
@@ -166,14 +163,10 @@ function RetryButton({
         type="button"
         variant={variant}
         className="self-start"
-        disabled={pending}
+        loading={pending}
         onClick={() => void run()}
       >
-        {pending ? (
-          <Loader2Icon className="animate-spin" aria-hidden="true" />
-        ) : (
-          <IconRefresh aria-hidden="true" />
-        )}
+        <IconRefresh aria-hidden="true" />
         {label ?? t("retry")}
       </Button>
     </>
@@ -277,7 +270,6 @@ function DemoStep() {
 function AdminStep() {
   const t = useTranslations();
   const router = useRouter();
-  const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
   const [failure, setFailure] = React.useState<Failure | null>(null);
   // true from a successful submit until the next page has loaded
   const [leaving, setLeaving] = React.useState(false);
@@ -299,12 +291,8 @@ function AdminStep() {
     [t],
   );
 
-  const form = useForm<
-    z.input<typeof schema>,
-    unknown,
-    z.output<typeof schema>
-  >({
-    resolver: zodResolver(schema, { error: errorMap }),
+  const form = useAppForm({
+    schema,
     defaultValues: {
       userName: "admin",
       displayName: "Administrator",
@@ -356,6 +344,8 @@ function AdminStep() {
           description={t("setup.admin.description")}
         />
 
+        <FailureMessage failure={failure} />
+
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <TextField
             control={control}
@@ -399,10 +389,7 @@ function AdminStep() {
           />
         </div>
 
-        <FailureMessage failure={failure} />
-
-        <Button type="submit" size="lg" className="self-start" disabled={busy}>
-          {busy && <Loader2Icon className="animate-spin" aria-hidden="true" />}
+        <Button type="submit" size="lg" className="self-start" loading={busy}>
           {t("setup.admin.submit")}
         </Button>
       </form>

@@ -25,7 +25,8 @@
       "minutes": "{count} Min.",
       "hours": "{count} Std.",
       "days": "{count, plural, one {# Tag} other {# Tage}}"
-    }
+    },
+    "loadError": "Die Kennzahlen konnten nicht geladen werden"
   },
   "activity": {
     "title": "Prozessaktivität",
@@ -71,7 +72,8 @@
     "openDone": "{open} offen · {completed} erledigt",
     "invites": "{count, plural, one {# Einladung offen} other {# Einladungen offen}}",
     "noActivity": "Keine Aktivität",
-    "empty": "Noch keine Teams."
+    "empty": "Noch keine Teams.",
+    "loadError": "Die Teams konnten nicht geladen werden"
   },
   "audit": {
     "title": "Audit-Log",
@@ -86,8 +88,10 @@
       "content": "Inhalte",
       "system": "System"
     },
-    "empty": "Noch keine Einträge. Ereignisse werden ab jetzt protokolliert.",
-    "noMatches": "Keine Einträge passen zum Filter.",
+    "empty": {
+      "title": "Noch keine Einträge",
+      "description": "Ereignisse werden ab jetzt protokolliert und erscheinen hier."
+    },
     "loadMore": "Mehr laden",
     "someone": "Jemand",
     "unknown": "unbekannt",
@@ -137,7 +141,9 @@
       "TEMPLATE_IMPORTED": "Vorlage importiert",
       "TEMPLATE_DEACTIVATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> deaktiviert",
       "TEMPLATE_ACTIVATED": "<b>{actor}</b> hat die Vorlage <b>{target}</b> aktiviert"
-    }
+    },
+    "loadError": "Das Audit-Log konnte nicht geladen werden",
+    "loadMoreError": "Weitere Einträge konnten nicht geladen werden"
   },
   "settings": {
     "title": "Einstellungen",
@@ -190,7 +196,14 @@
       "counts": "{found} gefunden · {created} angelegt · {updated} aktualisiert · {missing} nicht mehr im Verzeichnis · {skipped} übersprungen",
       "error": "Fehlgeschlagen: {message}",
       "neverDeletes": "Eine Synchronisation löscht nie Benutzer; Konten, die im Verzeichnis fehlen, werden nur gezählt.",
-      "unsavedHint": "Speichere zuerst deine Änderungen: „Jetzt synchronisieren“ verwendet die gespeicherten Einstellungen."
+      "unsavedHint": "Speichere zuerst deine Änderungen: „Jetzt synchronisieren“ verwendet die gespeicherten Einstellungen.",
+      "partlyFailed": "{failed} von {total} Verzeichnissen {failed, plural, one {konnte} other {konnten}} nicht synchronisiert werden. {ok, plural, =0 {} one {Das andere ist aktuell.} other {Die anderen # sind aktuell.}}",
+      "retry": "Erneut synchronisieren",
+      "retryLabel": "{name} erneut synchronisieren",
+      "retried": "Erneut synchronisiert {time}.",
+      "progress": "Synchronisiere {current} von {total}: {name}",
+      "warning": "{count, plural, one {# Verzeichnis konnte} other {# Verzeichnisse konnten}} nicht synchronisiert werden",
+      "runningNow": "Eine Synchronisation läuft."
     },
     "audit": {
       "title": "Audit-Log",
@@ -226,6 +239,8 @@
       "test": "Test-E-Mail senden",
       "testSent": "Test-E-Mail an {to} gesendet",
       "testFailed": "Die Test-E-Mail konnte nicht gesendet werden"
-    }
+    },
+    "loadError": "Die Einstellungen konnten nicht geladen werden",
+    "statusLoadError": "Der Status konnte nicht geladen werden"
   }
 }

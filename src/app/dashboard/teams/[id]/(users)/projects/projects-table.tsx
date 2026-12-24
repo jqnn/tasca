@@ -3,14 +3,17 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { keepPreviousData } from "@tanstack/react-query";
 import { IconFolder, IconPlus } from "@tabler/icons-react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import { useTeam } from "~/context/TeamProvider";
-import { ProjectRow } from "~/components/cards/project-row";
+import { ProjectRow, ProjectRowSkeleton } from "~/components/cards/project-row";
 import CreateProjectDialog from "~/app/dashboard/teams/[id]/(users)/projects/(dialogs)/create-project";
 import { PageHeader } from "~/components/ui/site-header";
-import { EmptyState } from "~/components/ui/empty-state";
+import { QueryView } from "~/components/query-view";
+import { WorkListEmpty } from "~/components/work-list-empty";
+import { emptyReason } from "~/lib/empty-list";
 import {
   ListSkeleton,
   ListToolbar,
@@ -27,13 +30,17 @@ export function TeamProjectsTable() {
 
   const router = useRouter();
 
-  const { data, status } = api.teamProjects.findAll.useQuery({
-    teamId: team.team.id,
-    completed: scope === "all",
-  });
+  const query = api.teamProjects.findAll.useQuery(
+    { teamId: team.team.id, completed: scope === "all" },
+    { placeholderData: keepPreviousData },
+  );
 
-  const projects = (data ?? []).filter((project) =>
-    matchesQuery(filter, project.name, project.description),
+  // nothing open: is everything done, or was there never a project?
+  const noneOpen =
+    scope === "open" && !query.isPlaceholderData && query.data?.length === 0;
+  const all = api.teamProjects.findAll.useQuery(
+    { teamId: team.team.id, completed: true },
+    { enabled: noneOpen },
   );
 
   const createButton = (
@@ -59,29 +66,50 @@ export function TeamProjectsTable() {
         onScopeChange={setScope}
       />
 
-      {status !== "success" ? (
-        <ListSkeleton />
-      ) : projects.length > 0 ? (
-        <ul className="divide-y overflow-hidden rounded-lg border">
-          {projects.map((project) => (
-            <ProjectRow key={project.id} project={project} />
-          ))}
-        </ul>
-      ) : filter.trim() ? (
-        <EmptyState
-          title={t("components.list.noMatches.title")}
-          description={t("components.list.noMatches.description", {
-            query: filter.trim(),
-          })}
-        />
-      ) : (
-        <EmptyState
-          icon={<IconFolder />}
-          title={t("team.projects.empty.title")}
-          description={t("team.projects.empty.description")}
-          action={createButton}
-        />
-      )}
+      <QueryView
+        query={query}
+        errorTitle={t("team.loadError.projects")}
+        loading={<ListSkeleton row={<ProjectRowSkeleton />} />}
+      >
+        {(data) => {
+          const projects = data.filter((project) =>
+            matchesQuery(filter, project.name, project.description),
+          );
+          if (projects.length > 0) {
+            return (
+              <ul className="divide-y overflow-hidden rounded-lg border">
+                {projects.map((project) => (
+                  <ProjectRow key={project.id} project={project} />
+                ))}
+              </ul>
+            );
+          }
+
+          const reason = emptyReason({
+            query: filter,
+            scope,
+            completed: {
+              status: all.status,
+              any: (all.data?.length ?? 0) > 0,
+            },
+          });
+          // the rows for the new scope are still on their way
+          if (query.isPlaceholderData || reason === "checking") {
+            return <ListSkeleton row={<ProjectRowSkeleton />} />;
+          }
+          return (
+            <WorkListEmpty
+              kind="projects"
+              reason={reason}
+              icon={<IconFolder />}
+              query={filter}
+              onClearQuery={() => setFilter("")}
+              onShowCompleted={() => setScope("all")}
+              createButton={createButton}
+            />
+          );
+        }}
+      </QueryView>
 
       {showModal && (
         <CreateProjectDialog

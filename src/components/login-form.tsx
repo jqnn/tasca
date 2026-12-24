@@ -28,6 +28,7 @@ export function LoginForm({
   demoAccounts?: DemoAccount[];
 }) {
   const t = useTranslations("login");
+  const tCause = useTranslations("errors.cause");
   const router = useRouter();
   const errorId = useId();
   const [username, setUsername] = useState("");
@@ -50,13 +51,21 @@ export function LoginForm({
       const result = await authClient.signIn.credentials(credentials);
 
       if (result.error) {
-        setError(result.error.status === 429 ? t("rateLimited") : t("error"));
+        const { status } = result.error;
+        // only blame the credentials when the server really rejected them
+        setError(
+          status === 429
+            ? t("rateLimited")
+            : status >= 400 && status < 500
+              ? t("error")
+              : tCause(navigator.onLine ? "server" : "offline"),
+        );
         return;
       }
 
       router.push("/dashboard/home");
     } catch {
-      setError(t("error"));
+      setError(tCause(navigator.onLine ? "network" : "offline"));
     } finally {
       setPending(null);
     }
@@ -163,10 +172,8 @@ export function LoginForm({
           size="lg"
           className="mt-1 h-10 w-full"
           disabled={pending !== null}
+          loading={pending === ""}
         >
-          {pending === "" && (
-            <Loader2Icon className="animate-spin" aria-hidden="true" />
-          )}
           {t("submit")}
         </Button>
       </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { type Icon } from "@tabler/icons-react";
+import { IconAlertTriangle, type Icon } from "@tabler/icons-react";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -18,6 +18,7 @@ import type { MessageKey } from "~/lib/i18n";
 export function SidebarItems({
   items,
   title = null,
+  warnings,
 }: {
   items: readonly {
     title: MessageKey;
@@ -25,6 +26,8 @@ export function SidebarItems({
     icon?: Icon;
   }[];
   title?: MessageKey | null;
+  /** Problems to look at, by the `url` of the item that shows them. */
+  warnings?: Partial<Record<string, string>>;
 }) {
   const t = useTranslations();
   const pathname = usePathname();
@@ -39,6 +42,7 @@ export function SidebarItems({
           {items.map((item) => {
             const active =
               pathname === item.url || pathname.startsWith(`${item.url}/`);
+            const warning = warnings?.[item.url];
             return (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
@@ -53,6 +57,18 @@ export function SidebarItems({
                   >
                     {item.icon && <item.icon aria-hidden="true" />}
                     <span>{t(item.title)}</span>
+                    {warning && (
+                      <span
+                        title={warning}
+                        className="text-destructive ml-auto shrink-0"
+                      >
+                        <IconAlertTriangle
+                          aria-hidden="true"
+                          className="size-4"
+                        />
+                        <span className="sr-only">{warning}</span>
+                      </span>
+                    )}
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

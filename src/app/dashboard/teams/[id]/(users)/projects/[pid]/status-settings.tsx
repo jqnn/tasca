@@ -34,7 +34,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
 import { StatusDot } from "~/components/project/status-chip";
@@ -47,8 +47,7 @@ import {
   replacementStatus,
 } from "~/lib/project-status";
 import { STATUS_NAME_MAX } from "~/lib/validators/limits";
-import { isDemoRestrictedError } from "~/lib/demo";
-import { cn, showErrorToast } from "~/lib/utils";
+import { showErrorToast } from "~/lib/utils";
 import type { Translator } from "~/lib/i18n";
 import type {
   ProjectData,
@@ -56,17 +55,15 @@ import type {
 } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/types";
 
 function showStatusError(t: Translator, error: unknown) {
-  if (isDemoRestrictedError(error)) {
-    showErrorToast(t, "demo.restricted");
-  } else if (
+  const needsBoth =
     error instanceof TRPCClientError &&
     (error.data as { code?: string } | undefined)?.code ===
-      "PRECONDITION_FAILED"
-  ) {
-    showErrorToast(t, "team.project.statuses.needsBoth");
-  } else {
-    showErrorToast(t);
-  }
+      "PRECONDITION_FAILED";
+  showErrorToast(
+    t,
+    error,
+    needsBoth ? "team.project.statuses.needsBoth" : undefined,
+  );
 }
 
 type StatusPatch = {
@@ -379,7 +376,8 @@ export function StatusSettingsDialog({
               <Button
                 type="submit"
                 variant="outline"
-                disabled={!newName.trim() || createMutation.isPending}
+                disabled={!newName.trim()}
+                loading={createMutation.isPending}
               >
                 <IconPlus aria-hidden="true" />
                 {t("common.add")}
@@ -412,8 +410,8 @@ export function StatusSettingsDialog({
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={deleteMutation.isPending}
-              className={cn(buttonVariants({ variant: "destructive" }))}
+              variant="destructive"
+              loading={deleteMutation.isPending}
               onClick={(event) => {
                 event.preventDefault();
                 if (deleting) deleteMutation.mutate({ id: deleting.id });

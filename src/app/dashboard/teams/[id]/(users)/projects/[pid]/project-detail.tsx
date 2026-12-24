@@ -67,9 +67,7 @@ export default function ProjectDetail({
           );
           router.push(`/dashboard/teams/${project.teamId}/projects`);
         },
-        onError: () => {
-          showErrorToast(t);
-        },
+        onError: (error) => showErrorToast(t, error),
       },
     );
   };
@@ -138,7 +136,7 @@ export default function ProjectDetail({
           action={
             <Button
               onClick={handleDone}
-              disabled={updateMutation.isPending}
+              loading={updateMutation.isPending || updateMutation.isSuccess}
               variant={ready ? "default" : "outline"}
             >
               {t("team.project.complete")}

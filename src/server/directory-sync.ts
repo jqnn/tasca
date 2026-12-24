@@ -7,7 +7,11 @@ import {
   type DirectoryProfile,
 } from "~/server/auth/directory";
 import { audit } from "~/server/audit";
-import { getSettings, setLastDirectorySync } from "~/server/settings";
+import {
+  getLastDirectorySync,
+  getSettings,
+  setLastDirectorySync,
+} from "~/server/settings";
 import {
   availableEmail,
   createUserRecord,
@@ -18,6 +22,7 @@ import { userName as userNameSchema } from "~/lib/validators";
 import { DISPLAY_NAME_MAX } from "~/lib/validators/limits";
 import type {
   DirectorySyncMethodResult,
+  DirectorySyncProgress,
   DirectorySyncResult,
 } from "~/lib/settings";
 
@@ -28,10 +33,16 @@ const LOOKUP_CHUNK = 500;
 
 const globalForSync = globalThis as unknown as {
   tascaDirectorySyncRunning: boolean | undefined;
+  tascaDirectorySyncProgress: DirectorySyncProgress | null | undefined;
 };
 
 export function isDirectorySyncRunning() {
   return globalForSync.tascaDirectorySyncRunning === true;
+}
+
+/** The directory the running sync is busy with; null while none runs. */
+export function directorySyncProgress() {
+  return globalForSync.tascaDirectorySyncProgress ?? null;
 }
 
 function chunks<T>(items: T[], size: number) {
@@ -182,17 +193,43 @@ function loadDirectoryMethods(db: Db) {
 }
 
 /**
+ * Puts the new result of one directory into the last full sync. That sync
+ * keeps its own times, so the schedule is not shifted by a retry.
+ */
+function mergeRetry(
+  previous: DirectorySyncResult,
+  retried: DirectorySyncMethodResult,
+): DirectorySyncResult {
+  const known = previous.methods.some(
+    (method) => method.authMethodId === retried.authMethodId,
+  );
+  return {
+    ...previous,
+    methods: known
+      ? previous.methods.map((method) =>
+          method.authMethodId === retried.authMethodId ? retried : method,
+        )
+      : [...previous.methods, retried],
+  };
+}
+
+/**
  * Synchronises users with every LDAP/AD auth method and stores the result
- * for the settings page. Only one sync runs per process at a time; returns
- * null if one is already running.
+ * for the settings page. With `authMethodId`, only that directory is synced
+ * and the results of the others are kept (without an earlier result there is
+ * nothing to keep, so all of them are synced). Only one sync runs per process
+ * at a time; returns null if one is already running.
  */
 export async function runDirectorySync(
   db: Db,
   {
     trigger,
     actor = null,
+    authMethodId,
   }: {
     trigger: DirectorySyncResult["trigger"];
+    /** Sync only this directory, e.g. to retry after it failed. */
+    authMethodId?: number;
     actor?: { id: number | null; name?: string | null } | null;
   },
 ): Promise<DirectorySyncResult | null> {
@@ -202,10 +239,20 @@ export async function runDirectorySync(
   try {
     const startedAt = new Date().toISOString();
     const settings = await getSettings(db);
-    const methods = await loadDirectoryMethods(db);
+    const previous =
+      authMethodId === undefined ? null : await getLastDirectorySync(db);
+    const all = await loadDirectoryMethods(db);
+    const methods = previous
+      ? all.filter((method) => method.id === authMethodId)
+      : all;
 
     const results: DirectorySyncMethodResult[] = [];
-    for (const method of methods) {
+    for (const [index, method] of methods.entries()) {
+      globalForSync.tascaDirectorySyncProgress = {
+        current: index + 1,
+        total: methods.length,
+        description: method.description,
+      };
       try {
         results.push(
           await syncMethod(db, method, {
@@ -232,12 +279,14 @@ export async function runDirectorySync(
       }
     }
 
-    const result: DirectorySyncResult = {
-      startedAt,
-      finishedAt: new Date().toISOString(),
-      trigger,
-      methods: results,
-    };
+    const finishedAt = new Date().toISOString();
+    const result: DirectorySyncResult = previous
+      ? results.reduce(
+          (merged, method) =>
+            mergeRetry(merged, { ...method, retriedAt: finishedAt }),
+          previous,
+        )
+      : { startedAt, finishedAt, trigger, methods: results };
     await setLastDirectorySync(db, result);
 
     const total = (key: "created" | "updated" | "missing") =>
@@ -258,5 +307,6 @@ export async function runDirectorySync(
     return result;
   } finally {
     globalForSync.tascaDirectorySyncRunning = false;
+    globalForSync.tascaDirectorySyncProgress = null;
   }
 }

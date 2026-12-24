@@ -11,19 +11,22 @@ import {
   IconPlus,
   IconUser,
 } from "@tabler/icons-react";
-import { api } from "~/trpc/react";
+import { api, type RouterOutputs } from "~/trpc/react";
 import { useTeam } from "~/context/TeamProvider";
 import { PageHeader } from "~/components/ui/site-header";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { ListSkeleton } from "~/components/list-toolbar";
+import { QueryView } from "~/components/query-view";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { ProcessRow } from "~/components/cards/process-row";
-import { ProjectRow } from "~/components/cards/project-row";
+import { ProcessRow, ProcessRowSkeleton } from "~/components/cards/process-row";
+import { ProjectRow, ProjectRowSkeleton } from "~/components/cards/project-row";
 import {
+  CompactRowSkeleton,
   Panel,
   PanelEmpty,
   StatTile,
@@ -78,7 +81,7 @@ export function TeamOverview() {
   const [showModal, setShowModal] = React.useState(false);
   const base = `/dashboard/teams/${team.id}`;
 
-  const { data, status } = api.team.overview.useQuery({ id: team.id });
+  const overview = api.team.overview.useQuery({ id: team.id });
 
   const createButton = (
     <Button onClick={() => setShowModal(true)}>
@@ -96,153 +99,14 @@ export function TeamOverview() {
         className="pb-0"
       />
 
-      {status !== "success" ? (
-        <OverviewSkeleton />
-      ) : (
-        <>
-          <section
-            aria-label={t("team.overview.figures")}
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-          >
-            <StatTile
-              href={`${base}/processes`}
-              icon={<IconChecklist />}
-              label={t("team.overview.stats.openProcesses")}
-              value={data.counts.openProcesses}
-              hint={
-                data.counts.staleProcesses > 0
-                  ? t("team.overview.stats.stale", {
-                      count: data.counts.staleProcesses,
-                      days: OVERVIEW_STALE_DAYS,
-                    })
-                  : t("team.overview.stats.noneStale")
-              }
-              warning={data.counts.staleProcesses > 0}
-            />
-            <StatTile
-              href={`${base}/processes`}
-              icon={<IconCircleCheck />}
-              label={t("team.overview.stats.completed")}
-              value={data.counts.completedProcesses}
-              hint={t("team.overview.stats.lastDays", {
-                days: OVERVIEW_COMPLETED_DAYS,
-              })}
-            />
-            <StatTile
-              href={`${base}/projects`}
-              icon={<IconFolder />}
-              label={t("team.overview.stats.openProjects")}
-              value={data.counts.openProjects}
-              hint={t("team.overview.stats.openTasks", {
-                count: data.counts.openTasks,
-              })}
-            />
-            <StatTile
-              href={`${base}/projects`}
-              icon={<IconUser />}
-              label={t("team.overview.stats.myTasks")}
-              value={data.counts.myTasks}
-              hint={
-                data.counts.unassignedTasks > 0
-                  ? t("team.overview.stats.unassigned", {
-                      count: data.counts.unassignedTasks,
-                    })
-                  : t("team.overview.stats.allAssigned")
-              }
-              warning={data.counts.unassignedTasks > 0}
-            />
-          </section>
-
-          <div className="grid gap-6 lg:grid-cols-5">
-            <Panel
-              title={t("team.overview.myTasks.title")}
-              className="lg:col-span-2"
-            >
-              {data.myTasks.length > 0 ? (
-                <ul className="divide-y overflow-hidden rounded-lg border">
-                  {data.myTasks.map((task) => (
-                    <li key={task.id}>
-                      <Link
-                        href={`${base}/projects/${task.project.id}`}
-                        className="hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 px-4 py-3 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="bg-signal size-1.5 shrink-0 rounded-full"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
-                            {task.task}
-                          </span>
-                          <span className="text-muted-foreground block truncate text-xs">
-                            {task.project.name}
-                          </span>
-                        </span>
-                        {task.dueDate && <TaskDue date={task.dueDate} />}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <PanelEmpty>{t("team.overview.myTasks.empty")}</PanelEmpty>
-              )}
-              {data.counts.myTasks > data.myTasks.length && (
-                <p className="text-muted-foreground mt-2 text-xs">
-                  {t("team.overview.more", {
-                    count: data.counts.myTasks - data.myTasks.length,
-                  })}
-                </p>
-              )}
-            </Panel>
-
-            <Panel
-              title={t("team.overview.activity.title")}
-              description={t("team.overview.activity.description", {
-                weeks: OVERVIEW_ACTIVITY_WEEKS,
-              })}
-              className="lg:col-span-3"
-            >
-              <ActivityChart weeks={bucketActivity(data.activity)} />
-            </Panel>
-          </div>
-
-          <Panel
-            title={t("team.overview.recentProcesses")}
-            link={{
-              href: `${base}/processes`,
-              label: t("team.overview.showAll"),
-            }}
-          >
-            {data.recentProcesses.length > 0 ? (
-              <ul className="divide-y overflow-hidden rounded-lg border">
-                {data.recentProcesses.map((process) => (
-                  <ProcessRow key={process.id} process={process} />
-                ))}
-              </ul>
-            ) : (
-              <PanelEmpty>{t("team.processes.empty.title")}</PanelEmpty>
-            )}
-          </Panel>
-
-          <Panel
-            title={t("team.overview.openProjects")}
-            link={{
-              href: `${base}/projects`,
-              label: t("team.overview.showAll"),
-            }}
-          >
-            {data.projects.length > 0 ? (
-              <ul className="divide-y overflow-hidden rounded-lg border">
-                {data.projects.map((project) => (
-                  <ProjectRow key={project.id} project={project} />
-                ))}
-              </ul>
-            ) : (
-              <PanelEmpty>{t("team.projects.empty.title")}</PanelEmpty>
-            )}
-          </Panel>
-        </>
-      )}
+      <QueryView
+        query={overview}
+        errorTitle={t("team.loadError.overview")}
+        loading={<OverviewBoxes base={base} data={undefined} />}
+        className="flex flex-col gap-8"
+      >
+        {(data) => <OverviewBoxes base={base} data={data} />}
+      </QueryView>
 
       {showModal && (
         <CreateTaskByTemplateDialog
@@ -253,6 +117,180 @@ export function TeamOverview() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * All boxes of the page. While `data` is missing they keep their labels and
+ * show placeholders only for what is not known yet.
+ */
+export function OverviewBoxes({
+  base,
+  data,
+}: {
+  base: string;
+  data: RouterOutputs["team"]["overview"] | undefined;
+}) {
+  const t = useTranslations();
+  const counts = data?.counts;
+
+  return (
+    <div className="flex flex-col gap-8" aria-busy={!data || undefined}>
+      <section
+        aria-label={t("team.overview.figures")}
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      >
+        <StatTile
+          href={`${base}/processes`}
+          icon={<IconChecklist />}
+          label={t("team.overview.stats.openProcesses")}
+          value={counts?.openProcesses}
+          hint={
+            counts &&
+            (counts.staleProcesses > 0
+              ? t("team.overview.stats.stale", {
+                  count: counts.staleProcesses,
+                  days: OVERVIEW_STALE_DAYS,
+                })
+              : t("team.overview.stats.noneStale"))
+          }
+          warning={(counts?.staleProcesses ?? 0) > 0}
+        />
+        <StatTile
+          href={`${base}/processes`}
+          icon={<IconCircleCheck />}
+          label={t("team.overview.stats.completed")}
+          value={counts?.completedProcesses}
+          hint={t("team.overview.stats.lastDays", {
+            days: OVERVIEW_COMPLETED_DAYS,
+          })}
+        />
+        <StatTile
+          href={`${base}/projects`}
+          icon={<IconFolder />}
+          label={t("team.overview.stats.openProjects")}
+          value={counts?.openProjects}
+          hint={
+            counts &&
+            t("team.overview.stats.openTasks", { count: counts.openTasks })
+          }
+        />
+        <StatTile
+          href={`${base}/projects`}
+          icon={<IconUser />}
+          label={t("team.overview.stats.myTasks")}
+          value={counts?.myTasks}
+          hint={
+            counts &&
+            (counts.unassignedTasks > 0
+              ? t("team.overview.stats.unassigned", {
+                  count: counts.unassignedTasks,
+                })
+              : t("team.overview.stats.allAssigned"))
+          }
+          warning={(counts?.unassignedTasks ?? 0) > 0}
+        />
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <Panel
+          title={t("team.overview.myTasks.title")}
+          className="lg:col-span-2"
+        >
+          {!data ? (
+            <ListSkeleton row={<CompactRowSkeleton />} />
+          ) : data.myTasks.length > 0 ? (
+            <ul className="divide-y overflow-hidden rounded-lg border">
+              {data.myTasks.map((task) => (
+                <li key={task.id}>
+                  <Link
+                    href={`${base}/projects/${task.project.id}`}
+                    className="hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 px-4 py-3 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="bg-signal size-1.5 shrink-0 rounded-full"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-sm font-medium wrap-anywhere">
+                        {task.task}
+                      </span>
+                      <span className="text-muted-foreground block truncate text-xs">
+                        {task.project.name}
+                      </span>
+                    </span>
+                    {task.dueDate && <TaskDue date={task.dueDate} />}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <PanelEmpty>{t("team.overview.myTasks.empty")}</PanelEmpty>
+          )}
+          {data && data.counts.myTasks > data.myTasks.length && (
+            <p className="text-muted-foreground mt-2 text-xs">
+              {t("team.overview.more", {
+                count: data.counts.myTasks - data.myTasks.length,
+              })}
+            </p>
+          )}
+        </Panel>
+
+        <Panel
+          title={t("team.overview.activity.title")}
+          description={t("team.overview.activity.description", {
+            weeks: OVERVIEW_ACTIVITY_WEEKS,
+          })}
+          className="lg:col-span-3"
+        >
+          {data ? (
+            <ActivityChart weeks={bucketActivity(data.activity)} />
+          ) : (
+            <ActivityChartSkeleton />
+          )}
+        </Panel>
+      </div>
+
+      <Panel
+        title={t("team.overview.recentProcesses")}
+        link={{
+          href: `${base}/processes`,
+          label: t("team.overview.showAll"),
+        }}
+      >
+        {!data ? (
+          <ListSkeleton row={<ProcessRowSkeleton />} />
+        ) : data.recentProcesses.length > 0 ? (
+          <ul className="divide-y overflow-hidden rounded-lg border">
+            {data.recentProcesses.map((process) => (
+              <ProcessRow key={process.id} process={process} />
+            ))}
+          </ul>
+        ) : (
+          <PanelEmpty>{t("team.processes.noneOpen")}</PanelEmpty>
+        )}
+      </Panel>
+
+      <Panel
+        title={t("team.overview.openProjects")}
+        link={{
+          href: `${base}/projects`,
+          label: t("team.overview.showAll"),
+        }}
+      >
+        {!data ? (
+          <ListSkeleton row={<ProjectRowSkeleton />} />
+        ) : data.projects.length > 0 ? (
+          <ul className="divide-y overflow-hidden rounded-lg border">
+            {data.projects.map((project) => (
+              <ProjectRow key={project.id} project={project} />
+            ))}
+          </ul>
+        ) : (
+          <PanelEmpty>{t("team.projects.noneOpen")}</PanelEmpty>
+        )}
+      </Panel>
     </div>
   );
 }
@@ -385,19 +423,12 @@ function ActivityChart({ weeks }: { weeks: ActivityWeek[] }) {
   );
 }
 
-function OverviewSkeleton() {
+function ActivityChartSkeleton() {
   return (
-    <div className="flex flex-col gap-8" aria-busy="true">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-28 rounded-xl" />
-        ))}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Skeleton className="h-56 rounded-lg lg:col-span-2" />
-        <Skeleton className="h-56 rounded-lg lg:col-span-3" />
-      </div>
-      <Skeleton className="h-48 rounded-lg" />
+    <div className="bg-card flex flex-1 flex-col gap-4 rounded-lg border p-4">
+      <Skeleton className="h-4 w-48 max-w-full" />
+      <Skeleton className="h-36 w-full" />
+      <Skeleton className="h-3 w-full" />
     </div>
   );
 }

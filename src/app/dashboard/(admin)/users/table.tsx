@@ -2,7 +2,12 @@
 
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
-import { IconEdit, IconUserCheck, IconUserOff } from "@tabler/icons-react";
+import {
+  IconEdit,
+  IconUserCheck,
+  IconUserOff,
+  IconUsers,
+} from "@tabler/icons-react";
 
 import { api, type RouterOutputs } from "~/trpc/react";
 import { Role } from "@prisma/client";
@@ -14,8 +19,6 @@ import { textColumn, dataColumn } from "~/components/table/table";
 import { Button } from "~/components/ui/button";
 import { beautifyRole, cn, showErrorToast, showToast } from "~/lib/utils";
 import { isEnumValue } from "~/lib/enum";
-import { isDemoRestrictedError } from "~/lib/demo";
-import Spinner from "~/components/ui/spinner";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   Select,
@@ -46,7 +49,7 @@ export default function UsersTable({
   const [deactivateId, setDeactivateId] = React.useState<number | null>(null);
   const [editId, setEditId] = React.useState<number | null>(null);
 
-  const { data, status } = api.user.findAll.useQuery();
+  const users = api.user.findAll.useQuery();
 
   const { mutate: updateRole } = api.user.updateRole.useMutation({
     onMutate: (variables) => {
@@ -67,10 +70,7 @@ export default function UsersTable({
       );
     },
     onError: (error) => {
-      showErrorToast(
-        t,
-        isDemoRestrictedError(error) ? "demo.restricted" : undefined,
-      );
+      showErrorToast(t, error);
       void utils.user.findAll.invalidate();
     },
   });
@@ -103,10 +103,7 @@ export default function UsersTable({
             );
           },
           onError: (error) => {
-            showErrorToast(
-              t,
-              isDemoRestrictedError(error) ? "demo.restricted" : undefined,
-            );
+            showErrorToast(t, error);
           },
         },
       );
@@ -244,15 +241,18 @@ export default function UsersTable({
     ],
   );
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
-
-  const editUser = data.find((user) => user.id === editId);
+  const editUser = users.data?.find((user) => user.id === editId);
 
   return (
     <DataTable
-      data={data}
+      data={users.data}
+      query={users}
+      errorTitle={t("user.admin.loadError")}
+      empty={{
+        icon: <IconUsers />,
+        title: t("user.admin.empty.title"),
+        description: t("user.admin.empty.description"),
+      }}
       columns={columns}
       title={t("common.sidebar.users")}
       description={t("user.admin.users")}

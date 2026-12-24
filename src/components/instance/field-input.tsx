@@ -21,7 +21,13 @@ import { IconAlertCircle, IconCheck, IconLoader2 } from "@tabler/icons-react";
 type SaveState = "idle" | "pending" | "saved" | "error";
 
 /** Shows whether an auto-saved value has reached the server. */
-function SaveIndicator({ state }: { state: SaveState }) {
+function SaveIndicator({
+  state,
+  onRetry,
+}: {
+  state: SaveState;
+  onRetry: () => void;
+}) {
   const t = useTranslations("components.field");
   if (state === "idle") return null;
 
@@ -43,7 +49,18 @@ function SaveIndicator({ state }: { state: SaveState }) {
       )}
       {state === "pending" && t("saving")}
       {state === "saved" && t("saved")}
-      {state === "error" && t("error")}
+      {state === "error" && (
+        <>
+          {t("error")}
+          <button
+            type="button"
+            onClick={onRetry}
+            className="focus-visible:ring-ring/50 cursor-pointer rounded-sm font-medium underline underline-offset-2 outline-none focus-visible:ring-[3px]"
+          >
+            {t("retry")}
+          </button>
+        </>
+      )}
     </span>
   );
 }
@@ -77,9 +94,9 @@ export default function FieldInput({
   const utils = api.useUtils();
 
   const updateMutation = api.instance.updateValue.useMutation({
-    onError: () => {
+    onError: (error) => {
       setSaveState("error");
-      showErrorToast(t);
+      showErrorToast(t, error);
     },
     onSuccess: () => {
       setSaveState("saved");
@@ -108,7 +125,8 @@ export default function FieldInput({
 
   React.useEffect(() => {
     return () => {
-      debouncedUpdate.cancel();
+      // leaving the page right after typing must not lose the value
+      debouncedUpdate.flush();
     };
   }, [debouncedUpdate]);
 
@@ -205,8 +223,8 @@ export default function FieldInput({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <Label htmlFor={id} className="gap-1.5">
-          {field.label}
+        <Label htmlFor={id} className="min-w-0 gap-1.5">
+          <span className="min-w-0 wrap-anywhere">{field.label}</span>
           {missing && (
             <>
               <span
@@ -218,7 +236,10 @@ export default function FieldInput({
           )}
         </Label>
         <span aria-live="polite">
-          <SaveIndicator state={saveState} />
+          <SaveIndicator
+            state={saveState}
+            onRetry={() => change(value, true)}
+          />
         </span>
       </div>
       {control}

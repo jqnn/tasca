@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 import { SidebarComponent } from "~/components/navigation/sidebar/sidebar";
 import { api } from "~/trpc/server";
+import { orNull } from "~/app/dashboard/teams/[id]/team-data";
 import { getDemoConfig } from "~/server/demo/config";
 import { getLocale } from "next-intl/server";
 import { db } from "~/server/db";
@@ -24,7 +25,7 @@ export default async function DashboardLayout({
 
   // Loaded on the server (with the request cookies) instead of via a client suspense query,
   // which would run during SSR without cookies. Fails if the user no longer exists.
-  const role = await api.user.getRole().catch(() => null);
+  const role = await orNull(api.user.getRole());
   if (!role) {
     redirect("/logout");
   }

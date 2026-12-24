@@ -9,6 +9,7 @@ import {
   IconFileImport,
   IconPlayerPause,
   IconPlayerPlay,
+  IconTemplate,
 } from "@tabler/icons-react";
 
 import { api, type RouterOutputs } from "~/trpc/react";
@@ -30,7 +31,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import Spinner from "~/components/ui/spinner";
 import { useTeam } from "~/context/TeamProvider";
 import { notFound, useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -98,14 +98,14 @@ export default function TeamTemplatesTable() {
   const team = useTeam();
   const teamId = team.team.id;
   const utils = api.useUtils();
-  const { data, status } = api.template.findAll.useQuery({
+  const templates = api.template.findAll.useQuery({
     teamId: teamId,
     includeInactive: true,
   });
+  const { data } = templates;
   // deactivated templates after the active ones
   const rows = React.useMemo(
-    () =>
-      data ? [...data].sort((a, b) => Number(b.active) - Number(a.active)) : [],
+    () => data && [...data].sort((a, b) => Number(b.active) - Number(a.active)),
     [data],
   );
   const [showModal, setShowModal] = React.useState<boolean>(false);
@@ -154,18 +154,20 @@ export default function TeamTemplatesTable() {
     return notFound();
   }
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
-
   return (
     <DataTable
       data={rows}
+      query={templates}
+      errorTitle={t("team.loadError.templates")}
       columns={columns}
       title={t("team.navigation.templates")}
       description={t("team.templates.description")}
       buttonText={t("team.templates.new")}
-      emptyText={t("team.templates.empty")}
+      empty={{
+        icon: <IconTemplate />,
+        title: t("team.templates.empty.title"),
+        description: t("team.templates.empty.description"),
+      }}
       onButtonClick={() => setShowModal(true)}
       headerActions={
         <Button variant="outline" onClick={() => setShowImport(true)}>

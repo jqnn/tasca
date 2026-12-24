@@ -34,9 +34,9 @@ export function useInstanceStepStatus(task: {
   const [status, setStatus] = useSyncedStatus<StepStatus>(task.status);
 
   const { mutate } = api.instance.updateStepStatus.useMutation({
-    onError: () => {
+    onError: (error) => {
       setStatus(task.status);
-      showErrorToast(t);
+      showErrorToast(t, error);
     },
     onSuccess: (data) => {
       setStatus(data.status);
@@ -65,9 +65,9 @@ export function useProjectTaskCheck(task: {
   const [status, setStatus] = useSyncedStatus<InstanceStatus>(task.status);
 
   const { mutate } = api.teamProjects.updateState.useMutation({
-    onError: () => {
+    onError: (error) => {
       setStatus(task.status);
-      showErrorToast(t);
+      showErrorToast(t, error);
     },
     onSuccess: (data) => {
       setStatus(data.status);

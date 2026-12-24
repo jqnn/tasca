@@ -1,7 +1,10 @@
 {
   "search": {
     "placeholder": "Suche...",
-    "results": "{count, plural, =0 {Keine Ergebnisse} one {# Ergebnis} other {# Ergebnisse}} verfügbar."
+    "results": "{count, plural, =0 {Keine Ergebnisse} one {# Ergebnis} other {# Ergebnisse}} verfügbar.",
+    "noResults": "Keine Ergebnisse für „{query}“.",
+    "searching": "Suche läuft…",
+    "failed": "Die Suche hat nicht geklappt."
   },
   "tableActions": {
     "edit": "Bearbeiten",
@@ -34,8 +37,12 @@
     "scope": "Anzeigen",
     "noMatches": {
       "title": "Keine Treffer",
-      "description": "Nichts passt zu „{query}“. Prüfe die Schreibweise oder suche nach etwas anderem."
-    }
+      "description": "Nichts passt zu „{query}“. Prüfe die Schreibweise oder suche nach etwas anderem.",
+      "filtered": "Nichts passt zu den gesetzten Filtern.",
+      "clear": "Suche löschen",
+      "reset": "Filter zurücksetzen"
+    },
+    "showCompleted": "Abgeschlossene anzeigen"
   },
   "progress": {
     "tasks": "{done} von {total} Aufgaben erledigt"
@@ -52,7 +59,8 @@
     "error": "Nicht gespeichert",
     "required": "Noch leer",
     "choose": "Auswählen…",
-    "clear": "{label} leeren"
+    "clear": "{label} leeren",
+    "retry": "Erneut versuchen"
   },
   "globalSearch": {
     "open": "Suchen",
@@ -60,13 +68,15 @@
     "description": "Durchsucht Prozesse, Projektaufgaben, Projekte, Vorlagen und Teams in all deinen Teams.",
     "placeholder": "Prozesse, Aufgaben, Projekte durchsuchen …",
     "hint": "Gib mindestens {min} Zeichen ein. Prozesse werden auch über die Werte ihrer Angaben gefunden.",
-    "empty": "Nichts gefunden.",
+    "empty": "Nichts gefunden für „{query}“.",
     "results": "Suchergebnisse",
     "processes": "Prozesse",
     "tasks": "Projektaufgaben",
     "projects": "Projekte",
     "templates": "Vorlagen",
     "teams": "Teams",
-    "team": "Team"
+    "team": "Team",
+    "clear": "Suche löschen",
+    "failed": "Die Suche hat nicht geklappt"
   }
 }

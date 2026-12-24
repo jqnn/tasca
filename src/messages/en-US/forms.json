@@ -1,9 +1,11 @@
 {
-  "submitting": "Saving...",
   "required": "required",
   "select": {
     "placeholder": "Select an option",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "error": "Could not be loaded",
+    "errorHint": "The options could not be loaded.",
+    "empty": "Nothing to choose from yet"
   },
   "yes": "Yes",
   "no": "No",

@@ -4,7 +4,11 @@ import type { db as appDb } from "~/server/db";
 const listDirectoryUsers = vi.hoisted(() => vi.fn());
 vi.mock("~/server/auth/directory", () => ({ listDirectoryUsers }));
 
-import { runDirectorySync } from "~/server/directory-sync";
+import {
+  directorySyncProgress,
+  isDirectorySyncRunning,
+  runDirectorySync,
+} from "~/server/directory-sync";
 
 const LDAP = { id: 2, description: "Corp LDAP", type: "LDAP" };
 
@@ -185,5 +189,101 @@ describe("runDirectorySync", () => {
 
     expect(result?.methods[0]?.error).toBe("No controller reachable.");
     expect(db.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("runDirectorySync for a single directory", () => {
+  const AD = { id: 5, description: "Corp AD", type: "AD" };
+  const counts = { found: 0, created: 0, updated: 0, missing: 0, skipped: 0 };
+  const previous = {
+    startedAt: "2026-01-01T00:00:00.000Z",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    trigger: "schedule",
+    methods: [
+      { ...counts, authMethodId: 2, description: "Corp LDAP", error: "down" },
+      { ...counts, authMethodId: 5, description: "Corp AD", error: null },
+    ],
+  };
+
+  function setup({ last }: { last: unknown }) {
+    const { db } = createDb([]);
+    db.authMethod.findMany.mockResolvedValue([LDAP, AD]);
+    return {
+      ...db,
+      setting: {
+        ...db.setting,
+        findUnique: vi.fn(async () =>
+          last ? { key: "state.directorySync", value: last } : null,
+        ),
+      },
+    };
+  }
+
+  it("keeps the other results and the time of the last full sync", async () => {
+    const db = setup({ last: previous });
+
+    const result = await runDirectorySync(db as unknown as typeof appDb, {
+      trigger: "manual",
+      authMethodId: LDAP.id,
+    });
+
+    expect(listDirectoryUsers).toHaveBeenCalledTimes(1);
+    expect(listDirectoryUsers).toHaveBeenCalledWith(LDAP);
+    expect(result).toMatchObject({
+      startedAt: previous.startedAt,
+      finishedAt: previous.finishedAt,
+      trigger: "schedule",
+    });
+    expect(result?.methods[0]).toMatchObject({ authMethodId: 2, error: null });
+    expect(result?.methods[0]?.retriedAt).toEqual(expect.any(String));
+    expect(result?.methods[1]).toEqual(previous.methods[1]);
+  });
+
+  it("adds a directory the last sync did not know", async () => {
+    const db = setup({
+      last: { ...previous, methods: [previous.methods[0]] },
+    });
+
+    const result = await runDirectorySync(db as unknown as typeof appDb, {
+      trigger: "manual",
+      authMethodId: AD.id,
+    });
+
+    expect(result?.methods.map((method) => method.authMethodId)).toEqual([
+      2, 5,
+    ]);
+    expect(result?.methods[0]?.error).toBe("down");
+  });
+
+  it("syncs all directories when there is no earlier result", async () => {
+    const db = setup({ last: null });
+
+    const result = await runDirectorySync(db as unknown as typeof appDb, {
+      trigger: "manual",
+      authMethodId: LDAP.id,
+    });
+
+    expect(listDirectoryUsers).toHaveBeenCalledTimes(2);
+    expect(result?.methods).toHaveLength(2);
+  });
+
+  it("tells which directory it is busy with, and stops when done", async () => {
+    const db = setup({ last: null });
+    const seen: unknown[] = [];
+    listDirectoryUsers.mockImplementation(async () => {
+      seen.push(directorySyncProgress());
+      return [];
+    });
+
+    await runDirectorySync(db as unknown as typeof appDb, {
+      trigger: "manual",
+    });
+
+    expect(seen).toEqual([
+      { current: 1, total: 2, description: "Corp LDAP" },
+      { current: 2, total: 2, description: "Corp AD" },
+    ]);
+    expect(directorySyncProgress()).toBeNull();
+    expect(isDirectorySyncRunning()).toBe(false);
   });
 });
