@@ -91,7 +91,9 @@ RUN rm -rf node_modules/sharp node_modules/@img \
 # runner: plain Alpine + the Node binary and the app
 # ---------------------------------------------------------------------------
 FROM alpine:${ALPINE_VERSION} AS runner
-RUN apk add --no-cache libstdc++ openssl \
+# The upgrade brings in security fixes that are newer than the base image.
+RUN apk upgrade --no-cache \
+  && apk add --no-cache libstdc++ openssl \
   && addgroup -g 1000 node \
   && adduser -u 1000 -G node -s /bin/sh -D node
 

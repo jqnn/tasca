@@ -295,7 +295,7 @@ bun run dev            # http://localhost:3000, applies migrations on start
 
 ### Continuous integration
 
-Every pull request and every push to `main` and `development` runs [CI](.github/workflows/ci.yaml): type-check, lint, Prettier (non-blocking), tests and a production build. The [Docker build](.github/workflows/build.yaml) builds the image natively for `amd64` and `arm64` and publishes it to GHCR on pushes to `main` and `development`.
+Every pull request and every push to `main` and `development` runs [CI](.github/workflows/ci.yaml): type-check, lint, Prettier (non-blocking), tests, a production build and a vulnerability scan of the Docker image. CodeQL analyses the code, and Dependabot keeps dependencies up to date. The [Docker build](.github/workflows/build.yaml) builds the image natively for `amd64` and `arm64` and publishes it to GHCR on pushes to `main` and `development`.
 
 ## Project structure
 
@@ -330,7 +330,7 @@ Contributions are welcome. Please:
 
 ## Security
 
-Please **do not** report security vulnerabilities through public GitHub issues. Email them to [contact@alytic.de](mailto:contact@alytic.de) instead and include steps to reproduce, the affected version or image tag, and the expected impact. You will receive an acknowledgement before any details are made public.
+Please **do not** report security vulnerabilities through public GitHub issues. [SECURITY.md](SECURITY.md) describes how to report them privately and what to expect.
 
 ## License
 
