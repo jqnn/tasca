@@ -74,5 +74,6 @@
     "empty": "Nothing is assigned to you right now.",
     "process": "Process",
     "task": "Project task"
-  }
+  },
+  "loadError": "Your overview could not be loaded"
 }

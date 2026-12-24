@@ -43,6 +43,10 @@
     "sent": {
       "title": "Einladung",
       "message": "Die Einladung wurde versendet."
+    },
+    "empty": {
+      "title": "Keine offenen Einladungen",
+      "description": "Lade jemanden ein. Bis zum Beitritt erscheint die Person hier."
     }
   },
   "filter": {
@@ -96,8 +100,13 @@
     "description": "Checklisten, die gerade abgearbeitet werden.",
     "noDetails": "Noch keine Angaben",
     "empty": {
-      "title": "Keine offenen Prozesse",
+      "title": "Noch keine Prozesse",
       "description": "Starte einen Prozess aus einer Vorlage und hake die Aufgaben Schritt für Schritt ab."
+    },
+    "noneOpen": "Keine offenen Prozesse",
+    "allDone": {
+      "title": "Alle Prozesse erledigt",
+      "description": "Gut gemacht: In diesem Team ist gerade nichts offen."
     }
   },
   "projects": {
@@ -105,8 +114,13 @@
     "description": "Einmalige Vorhaben, deren Aufgaben im Team verteilt werden.",
     "noTasks": "Noch keine Aufgaben",
     "empty": {
-      "title": "Keine offenen Projekte",
+      "title": "Noch keine Projekte",
       "description": "Lege ein Projekt an, um Aufgaben im Team zu verteilen."
+    },
+    "noneOpen": "Keine offenen Projekte",
+    "allDone": {
+      "title": "Alle Projekte erledigt",
+      "description": "Gut gemacht: Jedes Projekt in diesem Team ist abgeschlossen."
     }
   },
   "process": {
@@ -152,7 +166,8 @@
       "hidden": "{count, plural, one {# Schritt entfällt} other {# Schritte entfallen}} aufgrund der Angaben oben.",
       "condition": "Nur wenn {field}: {values}"
     },
-    "or": " oder "
+    "or": " oder ",
+    "noTasks": "Dieser Prozess hat keine Aufgaben."
   },
   "project": {
     "addTask": "Aufgabe hinzufügen",
@@ -175,8 +190,6 @@
     "allStatuses": "Alle Status",
     "allEditors": "Alle Bearbeiter",
     "mine": "Mir zugewiesen",
-    "noMatchingTasks": "Keine Aufgabe passt zu Suche und Filtern.",
-    "resetFilters": "Filter zurücksetzen",
     "task": {
       "createdAt": "Erstellt am {date}",
       "saved": {
@@ -250,7 +263,8 @@
       "deleting": {
         "title": "Wird gelöscht",
         "message": "Die Zeitbuchung wird gelöscht …"
-      }
+      },
+      "missingDate": "Wähle den Tag, an dem gearbeitet wurde."
     },
     "comments": {
       "title": "Kommentare",
@@ -266,7 +280,10 @@
   "templates": {
     "new": "Neue Vorlage",
     "description": "Vorlagen legen fest, welche Angaben und Aufgaben ein Prozess hat.",
-    "empty": "Noch keine Vorlagen. Lege die erste an, damit dein Team Prozesse starten kann.",
+    "empty": {
+      "title": "Noch keine Vorlagen",
+      "description": "Lege die erste an, damit dein Team Prozesse starten kann."
+    },
     "needsSignature": "Prozesse aus dieser Vorlage werden unterschrieben.",
     "addField": "Feld hinzufügen",
     "edit": "Vorlage bearbeiten",
@@ -303,6 +320,14 @@
         "title": "Aktiviert",
         "message": "Aus der Vorlage lassen sich wieder Prozesse starten."
       }
+    },
+    "noFields": {
+      "title": "Noch keine Felder",
+      "description": "Felder sind die Angaben, die zu jedem Prozess ausgefüllt werden, z. B. ein Name oder ein Datum."
+    },
+    "noTasks": {
+      "title": "Noch keine Aufgaben",
+      "description": "Aufgaben sind die Schritte, die in jedem Prozess nacheinander abgehakt werden."
     }
   },
   "members": {
@@ -475,6 +500,23 @@
       "minutes": "Minuten",
       "hours": "Stunden",
       "note": "Notiz"
-    }
+    },
+    "openProjects": "Zu den Projekten",
+    "filtersError": "Projekte und Personen für die Filter konnten nicht geladen werden."
+  },
+  "loadError": {
+    "overview": "Die Teamübersicht konnte nicht geladen werden",
+    "processes": "Die Prozesse konnten nicht geladen werden",
+    "moreProcesses": "Weitere Prozesse konnten nicht geladen werden",
+    "projects": "Die Projekte konnten nicht geladen werden",
+    "templates": "Die Vorlagen konnten nicht geladen werden",
+    "schedules": "Die Wiederholungen konnten nicht geladen werden",
+    "members": "Die Mitglieder konnten nicht geladen werden",
+    "invites": "Die Einladungen konnten nicht geladen werden",
+    "webhooks": "Die Webhooks konnten nicht geladen werden",
+    "time": "Die Zeiten konnten nicht geladen werden",
+    "comments": "Die Kommentare konnten nicht geladen werden",
+    "timeEntries": "Die Zeitbuchungen konnten nicht geladen werden",
+    "teams": "Deine Teams konnten nicht geladen werden"
   }
 }

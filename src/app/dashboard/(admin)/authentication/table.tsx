@@ -9,7 +9,7 @@ import { DataTable } from "~/components/table/data-table";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { textColumn, dataColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
-import Spinner from "~/components/ui/spinner";
+import { IconKey } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 
 type AuthMethodRow = RouterOutputs["authMethod"]["findAll"][number];
@@ -24,7 +24,7 @@ export default function AuthenticationMethodsTable({
   const utils = api.useUtils();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
-  const { data, status } = api.authMethod.findAll.useQuery();
+  const authMethods = api.authMethod.findAll.useQuery();
   const deleteMutation = api.authMethod.delete.useMutation();
 
   const columns = React.useMemo<ColumnDef<AuthMethodRow>[]>(
@@ -42,13 +42,16 @@ export default function AuthenticationMethodsTable({
     [t],
   );
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
-
   return (
     <DataTable
-      data={data}
+      data={authMethods.data}
+      query={authMethods}
+      errorTitle={t("user.admin.authMethodsLoadError")}
+      empty={{
+        icon: <IconKey />,
+        title: t("user.admin.authMethodsEmpty.title"),
+        description: t("user.admin.authMethodsEmpty.description"),
+      }}
       columns={columns}
       title={t("common.sidebar.authMethods")}
       description={

@@ -5,7 +5,7 @@ import { type ColumnDef } from "@tanstack/react-table";
 
 import { api, type RouterOutputs } from "~/trpc/react";
 import { DataTable } from "~/components/table/data-table";
-import Spinner from "~/components/ui/spinner";
+import { IconMailForward } from "@tabler/icons-react";
 import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
 import { textColumn } from "~/components/table/table";
@@ -22,7 +22,7 @@ export default function TeamInvitesTable() {
   const team = useTeam();
   const teamId = team.team.id;
   const utils = api.useUtils();
-  const { data, status } = api.teamInvites.findTeams.useQuery({
+  const invites = api.teamInvites.findTeams.useQuery({
     id: teamId,
   });
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
@@ -51,13 +51,16 @@ export default function TeamInvitesTable() {
     return notFound();
   }
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
-
   return (
     <DataTable
-      data={data}
+      data={invites.data}
+      query={invites}
+      errorTitle={t("team.loadError.invites")}
+      empty={{
+        icon: <IconMailForward />,
+        title: t("team.invite.empty.title"),
+        description: t("team.invite.empty.description"),
+      }}
       columns={columns}
       buttonText={t("team.invite.text")}
       onButtonClick={() => setShowModal(true)}

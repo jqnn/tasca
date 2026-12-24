@@ -36,6 +36,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
+import { QueryView } from "~/components/query-view";
 import { EmptyState } from "~/components/ui/empty-state";
 import { showErrorToast, showToast } from "~/lib/utils";
 import { stringList } from "~/lib/process-fields";
@@ -89,7 +90,7 @@ function Secret({ secret }: { secret: string }) {
           void navigator.clipboard
             .writeText(secret)
             .then(() => showToast(t("team.webhooks.secretCopied")))
-            .catch(() => showErrorToast(t))
+            .catch(() => showToast(t("api.created.copyFailed")))
         }
       >
         <IconCopy aria-hidden="true" />
@@ -113,7 +114,7 @@ function LastDelivery({ webhook }: { webhook: WebhookRow }) {
     timeStyle: "short",
   });
   return webhook.lastError ? (
-    <span className="text-destructive">
+    <span className="text-destructive wrap-anywhere">
       {t("team.webhooks.lastFailed", { time, error: webhook.lastError })}
     </span>
   ) : (
@@ -134,17 +135,22 @@ function WebhookCard({
   onEdit: () => void;
   onDelete: () => void;
   onRotate: () => void;
-  onChanged: () => void;
+  onChanged: () => Promise<unknown>;
 }) {
   const t = useTranslations();
   const toggleId = React.useId();
   const update = api.webhook.update.useMutation({
+    // pending until the list is up to date, so the switch does not jump back
     onSuccess: onChanged,
-    onError: () => showErrorToast(t),
+    onError: (error) => showErrorToast(t, error),
   });
+  // show the new state right away; it falls back when saving fails
+  const active = update.isPending
+    ? (update.variables.active ?? webhook.active)
+    : webhook.active;
   const test = api.webhook.test.useMutation({
     onSuccess: (result) => {
-      onChanged();
+      void onChanged();
       showToast(
         result.error
           ? t("team.webhooks.testFailed")
@@ -153,7 +159,7 @@ function WebhookCard({
           t("team.webhooks.testStatus", { status: result.status ?? 0 }),
       );
     },
-    onError: (error) => showToast(t("team.webhooks.testFailed"), error.message),
+    onError: (error) => showErrorToast(t, error),
   });
   const events = stringList(webhook.events).filter(isKnownEvent);
 
@@ -171,20 +177,18 @@ function WebhookCard({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <label htmlFor={toggleId} className="text-muted-foreground text-xs">
-            {webhook.active
-              ? t("team.webhooks.active")
-              : t("team.webhooks.paused")}
+            {active ? t("team.webhooks.active") : t("team.webhooks.paused")}
           </label>
           <Switch
             id={toggleId}
-            checked={webhook.active}
+            checked={active}
             disabled={update.isPending}
-            onCheckedChange={(active) =>
+            onCheckedChange={(next) =>
               update.mutate({
                 id: webhook.id,
                 url: webhook.url,
                 events,
-                active,
+                active: next,
               })
             }
           />
@@ -194,6 +198,7 @@ function WebhookCard({
                 type="button"
                 variant="ghost"
                 size="icon"
+                loading={test.isPending}
                 aria-label={t("team.webhooks.actions")}
               >
                 <IconDots aria-hidden="true" />
@@ -255,50 +260,74 @@ function WebhookCard({
   );
 }
 
+/** Same rows and heights as `WebhookCard`. */
+export function WebhookSkeleton() {
+  return (
+    <li className="bg-card flex flex-col gap-3 rounded-xl border p-4">
+      <div className="flex h-9 items-center justify-between gap-3">
+        <Skeleton className="h-4 w-72 max-w-full" />
+        <Skeleton className="h-5 w-20 shrink-0" />
+      </div>
+      <Skeleton className="h-5 w-56 max-w-full" />
+      <div className="flex h-7 items-center">
+        <Skeleton className="h-4 w-64 max-w-full" />
+      </div>
+      <Skeleton className="h-4 w-48 max-w-full" />
+    </li>
+  );
+}
+
 type Confirm = { kind: "delete" | "rotate"; webhook: WebhookRow };
 
 /** Webhooks of a team: where tasca sends the team's events. */
 export default function TeamWebhooks({ teamId }: { teamId: number }) {
   const t = useTranslations();
   const utils = api.useUtils();
-  const { data } = api.webhook.findAll.useQuery({ id: teamId });
+  const query = api.webhook.findAll.useQuery({ id: teamId });
+  const data = query.data;
   const [editing, setEditing] = React.useState<WebhookRow | "new" | null>(null);
   const [confirm, setConfirm] = React.useState<Confirm | null>(null);
-  const refresh = () => void utils.webhook.findAll.invalidate({ id: teamId });
+  const refresh = () => utils.webhook.findAll.invalidate({ id: teamId });
 
   const remove = api.webhook.delete.useMutation({
-    onSuccess: refresh,
-    onError: () => showErrorToast(t),
+    onSuccess: async () => {
+      await refresh();
+      setConfirm(null);
+    },
+    onError: (error) => showErrorToast(t, error),
   });
   const rotate = api.webhook.rotateSecret.useMutation({
-    onSuccess: () => {
-      refresh();
+    onSuccess: async () => {
+      await refresh();
+      setConfirm(null);
       showToast(t("team.webhooks.rotated"));
     },
-    onError: () => showErrorToast(t),
+    onError: (error) => showErrorToast(t, error),
   });
 
   const full = (data?.webhooks.length ?? 0) >= WEBHOOKS_PER_TEAM_MAX;
+
+  const addButton = (
+    <Button
+      onClick={() => setEditing("new")}
+      disabled={!data || full}
+      title={
+        full
+          ? t("team.webhooks.limit", { max: WEBHOOKS_PER_TEAM_MAX })
+          : undefined
+      }
+    >
+      <IconPlus aria-hidden="true" />
+      {t("team.webhooks.add")}
+    </Button>
+  );
 
   return (
     <>
       <PageHeader
         title={t("team.webhooks.title")}
         description={t("team.webhooks.description")}
-        actions={
-          <Button
-            onClick={() => setEditing("new")}
-            disabled={!data || full}
-            title={
-              full
-                ? t("team.webhooks.limit", { max: WEBHOOKS_PER_TEAM_MAX })
-                : undefined
-            }
-          >
-            <IconPlus aria-hidden="true" />
-            {t("team.webhooks.add")}
-          </Button>
-        }
+        actions={addButton}
       />
 
       {data && !data.enabled && (
@@ -310,31 +339,40 @@ export default function TeamWebhooks({ teamId }: { teamId: number }) {
         </p>
       )}
 
-      {!data ? (
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <Skeleton className="h-32 w-full rounded-xl" />
-        </div>
-      ) : data.webhooks.length === 0 ? (
-        <EmptyState
-          icon={<IconWebhook />}
-          title={t("team.webhooks.emptyTitle")}
-          description={t("team.webhooks.empty")}
-        />
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {data.webhooks.map((webhook) => (
-            <WebhookCard
-              key={webhook.id}
-              webhook={webhook}
-              onEdit={() => setEditing(webhook)}
-              onDelete={() => setConfirm({ kind: "delete", webhook })}
-              onRotate={() => setConfirm({ kind: "rotate", webhook })}
-              onChanged={refresh}
+      <QueryView
+        query={query}
+        errorTitle={t("team.loadError.webhooks")}
+        loading={
+          <ul className="flex flex-col gap-3" aria-busy="true">
+            <WebhookSkeleton />
+            <WebhookSkeleton />
+          </ul>
+        }
+      >
+        {({ webhooks }) =>
+          webhooks.length === 0 ? (
+            <EmptyState
+              icon={<IconWebhook />}
+              title={t("team.webhooks.emptyTitle")}
+              description={t("team.webhooks.empty")}
+              action={addButton}
             />
-          ))}
-        </ul>
-      )}
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {webhooks.map((webhook) => (
+                <WebhookCard
+                  key={webhook.id}
+                  webhook={webhook}
+                  onEdit={() => setEditing(webhook)}
+                  onDelete={() => setConfirm({ kind: "delete", webhook })}
+                  onRotate={() => setConfirm({ kind: "rotate", webhook })}
+                  onChanged={refresh}
+                />
+              ))}
+            </ul>
+          )
+        }
+      </QueryView>
 
       <section className="text-muted-foreground mt-8 flex flex-col gap-2 text-sm">
         <h2 className="text-foreground font-medium">
@@ -361,7 +399,7 @@ X-Tasca-Signature: sha256=<HMAC-SHA256(secret, body)>
           setOpen={(open) => {
             if (!open) setEditing(null);
           }}
-          onSaved={refresh}
+          onSaved={() => void refresh()}
         />
       )}
 
@@ -389,14 +427,17 @@ X-Tasca-Signature: sha256=<HMAC-SHA256(secret, body)>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
+              variant={confirm?.kind === "rotate" ? "default" : "destructive"}
+              loading={rotate.isPending || remove.isPending}
+              onClick={(event) => {
+                // stays open until the server has answered
+                event.preventDefault();
                 if (!confirm) return;
                 if (confirm.kind === "rotate") {
                   rotate.mutate({ id: confirm.webhook.id });
                 } else {
                   remove.mutate({ id: confirm.webhook.id });
                 }
-                setConfirm(null);
               }}
             >
               {confirm?.kind === "rotate"

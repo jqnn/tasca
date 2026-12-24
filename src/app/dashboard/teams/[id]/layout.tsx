@@ -57,15 +57,12 @@ export default async function TeamLayout({
     <TeamProvider team={team} userRole={role}>
       <SiteHeader below={<TeamTabs teamId={team.id} />}>
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
-          <SiteTitle
-            title={title}
-            as="p"
-            className="min-w-0 shrink-0 basis-auto"
-          />
+          <SiteTitle title={title} as="p" className="min-w-0 basis-auto" />
           {description && (
             <SiteDescription
               description={description}
-              className="hidden min-w-0 sm:block"
+              // gives way before the title does
+              className="hidden min-w-0 shrink-[999] sm:block"
             />
           )}
         </div>

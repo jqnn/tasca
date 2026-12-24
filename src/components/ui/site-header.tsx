@@ -108,7 +108,7 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-64">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-balance break-words">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-balance wrap-anywhere">
             {title}
           </h1>
           {description && (
@@ -118,7 +118,7 @@ export function PageHeader({
           )}
         </div>
         {actions && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
             {actions}
           </div>
         )}

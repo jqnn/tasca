@@ -12,6 +12,7 @@ import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TableActions from "~/components/table/table-actions";
 import CreateTemplateTaskDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-task";
 import { useTranslations } from "next-intl";
+import { IconListCheck } from "@tabler/icons-react";
 import { stringList } from "~/lib/process-fields";
 
 export default function TemplateTaskTable({
@@ -35,21 +36,14 @@ export default function TemplateTaskTable({
   const deleteMutation = api.templateTask.delete.useMutation();
 
   const updateTaskOrder = api.templateTask.updateOrder.useMutation({
-    onMutate: () => {
-      showToast(
-        t("common.table.save-order.loading.title"),
-        t("common.table.save-order.loading.message"),
-      );
-    },
     onSuccess: () => {
+      void utils.template.find.invalidate({ id: templateId });
       showToast(
         t("common.table.save-order.success.title"),
         t("common.table.save-order.success.message"),
       );
     },
-    onError: () => {
-      showErrorToast(t);
-    },
+    onError: (error) => showErrorToast(t, error),
   });
 
   const columns = React.useMemo<ColumnDef<TemplateTask>[]>(
@@ -93,11 +87,13 @@ export default function TemplateTaskTable({
         columns={columns}
         buttonText={t("team.project.addTask")}
         onButtonClick={() => setCreateOpen(true)}
-        onSaveButtonClick={(data) => {
-          updateTaskOrder.mutate({
-            templateId: templateId,
-            tasks: data,
-          });
+        onSaveButtonClick={(data) =>
+          updateTaskOrder.mutateAsync({ templateId, tasks: data })
+        }
+        empty={{
+          icon: <IconListCheck />,
+          title: t("team.templates.noTasks.title"),
+          description: t("team.templates.noTasks.description"),
         }}
       >
         {createOpen && (

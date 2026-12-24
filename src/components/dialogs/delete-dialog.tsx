@@ -12,7 +12,6 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { showErrorToast, showToast } from "~/lib/utils";
-import { isDemoRestrictedError } from "~/lib/demo";
 import { useTranslations } from "next-intl";
 import { messageKey } from "~/lib/i18n";
 import {
@@ -20,8 +19,6 @@ import {
   type MutationMessages,
 } from "~/types/dialog-types";
 import { api } from "~/trpc/react";
-import { buttonVariants } from "~/components/ui/button";
-import { Loader2Icon } from "lucide-react";
 
 /**
  * Generic confirmation dialog for destructive mutations.
@@ -55,7 +52,7 @@ export function ConfirmDeleteDialog<TInput>({
 
   const handleConfirm = () => {
     if (!data) {
-      showErrorToast(t);
+      showErrorToast(t, null);
       setOpen(false);
       return;
     }
@@ -79,10 +76,7 @@ export function ConfirmDeleteDialog<TInput>({
         );
       },
       onError: (error) => {
-        showErrorToast(
-          t,
-          isDemoRestrictedError(error) ? "demo.restricted" : undefined,
-        );
+        showErrorToast(t, error);
       },
     });
   };
@@ -101,17 +95,14 @@ export function ConfirmDeleteDialog<TInput>({
         <AlertDialogFooter>
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
-            disabled={mutation.isPending}
-            className={buttonVariants({ variant: "destructive" })}
+            variant="destructive"
+            loading={mutation.isPending}
             onClick={(event) => {
               // keep the dialog open until the mutation has settled
               event.preventDefault();
               handleConfirm();
             }}
           >
-            {mutation.isPending && (
-              <Loader2Icon className="animate-spin" aria-hidden="true" />
-            )}
             {confirmLabel ?? t("common.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>

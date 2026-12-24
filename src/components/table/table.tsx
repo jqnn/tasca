@@ -111,6 +111,34 @@ interface RowData {
   id: number;
 }
 
+/** Texts up to this length (dates, types, most names) stay on one line. */
+const SHORT_TEXT = 28;
+
+/** Long names and descriptions take two lines instead of the whole table. */
+function cellTextProps(content: ReactNode) {
+  if (typeof content !== "string" || content.length <= SHORT_TEXT) return {};
+  return {
+    title: content,
+    className: "line-clamp-2 max-w-80 min-w-48 whitespace-normal wrap-anywhere",
+  };
+}
+
+/** Text of a table cell; see `cellTextProps`. */
+function CellText({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const text = cellTextProps(children);
+  return (
+    <div title={text.title} className={cn(text.className, className)}>
+      {children}
+    </div>
+  );
+}
+
 function textColumn<TData extends RowData, TKey extends keyof TData>(
   accessorKey: TKey,
   headerText: string,
@@ -133,13 +161,17 @@ function textColumn<TData extends RowData, TKey extends keyof TData>(
         return (
           <Link
             href={href.replaceAll(":id", String(id))}
-            className="hover:text-primary focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+            title={cellTextProps(formattedValue).title}
+            className={cn(
+              "hover:text-primary focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]",
+              cellTextProps(formattedValue).className,
+            )}
           >
             {formattedValue}
           </Link>
         );
       } else {
-        return <div>{formattedValue}</div>;
+        return <CellText>{formattedValue}</CellText>;
       }
     },
   };
@@ -163,13 +195,17 @@ function dataColumn<TData extends RowData>(
         return (
           <Link
             href={href.replaceAll(":id", String(id))}
-            className="hover:text-primary focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+            title={cellTextProps(formattedValue).title}
+            className={cn(
+              "hover:text-primary focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]",
+              cellTextProps(formattedValue).className,
+            )}
           >
             {formattedValue}
           </Link>
         );
       } else {
-        return <div>{formattedValue}</div>;
+        return <CellText>{formattedValue}</CellText>;
       }
     },
   };
@@ -184,6 +220,7 @@ export {
   TableRow,
   TableCell,
   TableCaption,
+  CellText,
   textColumn,
   dataColumn,
 };

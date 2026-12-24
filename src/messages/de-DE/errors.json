@@ -5,12 +5,29 @@
     "title": "Seite nicht gefunden"
   },
   "unexpected": {
-    "title": "Unerwarteter Fehler",
-    "message": "Bitte versuche es später erneut oder kontaktiere einen Administrator.",
-    "retry": "Erneut versuchen"
+    "title": "Diese Seite konnte nicht geladen werden"
   },
   "rateLimited": {
     "title": "Zu viele Anfragen",
     "message": "Bitte warte einen Moment und versuche es dann erneut."
+  },
+  "retry": "Erneut versuchen",
+  "id": "Fehler-ID",
+  "copyId": "Fehler-ID kopieren",
+  "idHint": "Klappt es weiterhin nicht? Schick diese ID an deinen Administrator.",
+  "stale": "Das konnte nicht aktualisiert werden. Du siehst den zuletzt geladenen Stand.",
+  "action": {
+    "title": "Das hat nicht geklappt"
+  },
+  "cause": {
+    "offline": "Du bist offline. Prüfe deine Internetverbindung und versuche es noch einmal.",
+    "network": "Der Server ist gerade nicht erreichbar. Prüfe deine Verbindung oder versuche es gleich noch einmal.",
+    "rateLimited": "Das waren zu viele Anfragen auf einmal. Warte einen Moment und versuche es noch einmal.",
+    "session": "Du bist nicht mehr angemeldet. Lade die Seite neu und melde dich wieder an.",
+    "forbidden": "Dafür fehlt dir die Berechtigung. Frage einen Teambesitzer oder Administrator.",
+    "notFound": "Das gibt es nicht mehr. Vielleicht hat es jemand gelöscht.",
+    "invalid": "Der Server hat das nicht angenommen. Prüfe deine Eingaben und versuche es noch einmal.",
+    "demo": "Diese Aktion ist in der Demo deaktiviert.",
+    "server": "Der Fehler liegt bei uns, nicht bei dir. Versuche es gleich noch einmal."
   }
 }

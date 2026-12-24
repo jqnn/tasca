@@ -4,10 +4,28 @@ import Link from "next/link";
 import { IconChevronRight } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import type { RouterOutputs } from "~/trpc/react";
+import { Skeleton } from "~/components/ui/skeleton";
 import { TickStrip } from "~/components/ui/tick-strip";
 import { StatusBadge } from "~/components/ui/status-badge";
 
 export type ProjectListItem = RouterOutputs["teamProjects"]["findAll"][number];
+
+/** Same grid and line heights as `ProjectRow`. */
+export function ProjectRowSkeleton() {
+  return (
+    <li className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,13rem)_1rem]">
+      <div className="min-w-0">
+        <div className="flex h-6 items-center">
+          <Skeleton className="h-4 w-44 max-w-full" />
+        </div>
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-3.5 w-64 max-w-full" />
+        </div>
+      </div>
+      <Skeleton className="h-2 w-full" />
+    </li>
+  );
+}
 
 /** One project in the list, with its task progress. */
 export function ProjectRow({ project }: { project: ProjectListItem }) {
@@ -25,7 +43,12 @@ export function ProjectRow({ project }: { project: ProjectListItem }) {
       >
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate font-medium">{project.name}</p>
+            <p
+              className="line-clamp-2 font-medium wrap-anywhere"
+              title={project.name}
+            >
+              {project.name}
+            </p>
             {project.status === "COMPLETED" && (
               <StatusBadge status={project.status} />
             )}

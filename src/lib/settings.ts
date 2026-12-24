@@ -120,6 +120,16 @@ export type DirectorySyncMethodResult = {
   /** Directory accounts whose user name belongs to another auth method or is invalid. */
   skipped: number;
   error: string | null;
+  /** Set when this directory alone was synced again after the last full sync. */
+  retriedAt?: string;
+};
+
+/** Which directory a running sync is busy with. */
+export type DirectorySyncProgress = {
+  /** 1-based position of the current directory. */
+  current: number;
+  total: number;
+  description: string;
 };
 
 export type DirectorySyncResult = {

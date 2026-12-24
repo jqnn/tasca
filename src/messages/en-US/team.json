@@ -43,6 +43,10 @@
     "sent": {
       "title": "Invitation",
       "message": "The invitation has been sent."
+    },
+    "empty": {
+      "title": "No open invitations",
+      "description": "Invite someone; they show up here until they join the team."
     }
   },
   "filter": {
@@ -96,8 +100,13 @@
     "description": "Checklists that are being worked through.",
     "noDetails": "No details yet",
     "empty": {
-      "title": "No open processes",
+      "title": "No processes yet",
       "description": "Start a process from a template and tick off its tasks one by one."
+    },
+    "noneOpen": "No open processes",
+    "allDone": {
+      "title": "All processes done",
+      "description": "Nice work: nothing is open in this team right now."
     }
   },
   "projects": {
@@ -105,8 +114,13 @@
     "description": "One-off undertakings whose tasks are shared out in the team.",
     "noTasks": "No tasks yet",
     "empty": {
-      "title": "No open projects",
+      "title": "No projects yet",
       "description": "Create a project to share out tasks in the team."
+    },
+    "noneOpen": "No open projects",
+    "allDone": {
+      "title": "All projects done",
+      "description": "Nice work: every project in this team is completed."
     }
   },
   "process": {
@@ -152,7 +166,8 @@
       "hidden": "{count, plural, one {# step does not apply} other {# steps do not apply}} because of the details above.",
       "condition": "Only if {field} is {values}"
     },
-    "or": " or "
+    "or": " or ",
+    "noTasks": "This process has no tasks."
   },
   "project": {
     "addTask": "Add task",
@@ -175,8 +190,6 @@
     "allStatuses": "All statuses",
     "allEditors": "All assignees",
     "mine": "Assigned to me",
-    "noMatchingTasks": "No task matches the search and filters.",
-    "resetFilters": "Reset filters",
     "task": {
       "createdAt": "Created on {date}",
       "saved": {
@@ -250,7 +263,8 @@
       "deleting": {
         "title": "Deleting",
         "message": "The time entry is being deleted…"
-      }
+      },
+      "missingDate": "Choose the day the work was done."
     },
     "comments": {
       "title": "Comments",
@@ -266,7 +280,10 @@
   "templates": {
     "new": "New template",
     "description": "Templates define which details and tasks a process has.",
-    "empty": "No templates yet. Create the first one so your team can start processes.",
+    "empty": {
+      "title": "No templates yet",
+      "description": "Create the first one so your team can start processes."
+    },
     "needsSignature": "Processes from this template are signed.",
     "addField": "Add field",
     "edit": "Edit template",
@@ -303,6 +320,14 @@
         "title": "Activated",
         "message": "Processes can be started from the template again."
       }
+    },
+    "noFields": {
+      "title": "No fields yet",
+      "description": "Fields are the details filled in for every process, e.g. a name or a date."
+    },
+    "noTasks": {
+      "title": "No tasks yet",
+      "description": "Tasks are the steps ticked off one by one in every process."
     }
   },
   "members": {
@@ -475,6 +500,23 @@
       "minutes": "Minutes",
       "hours": "Hours",
       "note": "Note"
-    }
+    },
+    "openProjects": "Go to the projects",
+    "filtersError": "Projects and people for the filters could not be loaded."
+  },
+  "loadError": {
+    "overview": "The team overview could not be loaded",
+    "processes": "The processes could not be loaded",
+    "moreProcesses": "More processes could not be loaded",
+    "projects": "The projects could not be loaded",
+    "templates": "The templates could not be loaded",
+    "schedules": "The schedules could not be loaded",
+    "members": "The members could not be loaded",
+    "invites": "The invitations could not be loaded",
+    "webhooks": "The webhooks could not be loaded",
+    "time": "The time report could not be loaded",
+    "comments": "The comments could not be loaded",
+    "timeEntries": "The time entries could not be loaded",
+    "teams": "Your teams could not be loaded"
   }
 }

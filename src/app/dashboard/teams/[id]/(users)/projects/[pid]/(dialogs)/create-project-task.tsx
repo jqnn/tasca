@@ -6,10 +6,7 @@ import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
 import { projectTaskFormSchema } from "~/components/forms/schemas";
 import { firstStatus } from "~/lib/project-status";
 import { ProjectTaskFields } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-fields";
-import type {
-  Members,
-  ProjectStatusRow,
-} from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/types";
+import type { ProjectStatusRow } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/types";
 
 export default function CreateProjectTaskDialog({
   open,
@@ -17,7 +14,6 @@ export default function CreateProjectTaskDialog({
   onCreate,
   projectId,
   statuses,
-  members,
   initialStatusId,
 }: {
   open: boolean;
@@ -25,7 +21,6 @@ export default function CreateProjectTaskDialog({
   onCreate?: (projectTask: ProjectTask) => void | null;
   projectId: number;
   statuses: ProjectStatusRow[];
-  members: Members | undefined;
   /** Preselected status, e.g. the one the list is filtered by. */
   initialStatusId?: number;
 }) {
@@ -59,11 +54,7 @@ export default function CreateProjectTaskDialog({
       }}
     >
       {({ control }) => (
-        <ProjectTaskFields
-          control={control}
-          statuses={statuses}
-          members={members}
-        />
+        <ProjectTaskFields control={control} statuses={statuses} />
       )}
     </FormDialog>
   );

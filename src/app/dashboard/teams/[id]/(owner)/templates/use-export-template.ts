@@ -22,7 +22,7 @@ export function useExportTemplate() {
             "application/json",
           ),
         )
-        .catch(() => showErrorToast(t));
+        .catch((error: unknown) => showErrorToast(t, error));
     },
     [t, utils],
   );

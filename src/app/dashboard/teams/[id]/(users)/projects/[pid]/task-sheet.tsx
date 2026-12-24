@@ -1,12 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
 import { useFormatter, useTranslations } from "next-intl";
-import { Loader2Icon } from "lucide-react";
 import { IconTrash } from "@tabler/icons-react";
-import type { z } from "zod";
 import { api } from "~/trpc/react";
 import {
   Sheet,
@@ -18,20 +14,23 @@ import {
 } from "~/components/ui/sheet";
 import { Button } from "~/components/ui/button";
 import { Form } from "~/components/ui/form";
-import { createZodErrorMap } from "~/components/forms/error-map";
+import { useAppForm } from "~/components/forms/use-app-form";
+import {
+  FormError,
+  type SubmitError,
+  submitErrorOf,
+} from "~/components/forms/form-error";
 import {
   type ProjectTaskFormInput,
   projectTaskFormSchema,
 } from "~/components/forms/schemas";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { dateToIsoDate } from "~/lib/validators/project";
-import { isDemoRestrictedError } from "~/lib/demo";
 import { showToast } from "~/lib/utils";
 import { ProjectTaskFields } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-fields";
 import { TaskTimeEntries } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-time-entries";
 import { TaskComments } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-comments";
 import type {
-  Members,
   ProjectStatusRow,
   ProjectTaskRow,
 } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/types";
@@ -53,13 +52,11 @@ function formValuesOf(task: ProjectTaskRow): ProjectTaskFormInput {
 export function TaskSheet({
   task,
   statuses,
-  members,
   editable,
   onOpenChange,
 }: {
   task: ProjectTaskRow | null;
   statuses: ProjectStatusRow[];
-  members: Members | undefined;
   editable: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -82,7 +79,6 @@ export function TaskSheet({
             key={task.id}
             task={task}
             statuses={statuses}
-            members={members}
             editable={editable}
             onClose={() => onOpenChange(false)}
           />
@@ -98,33 +94,29 @@ export function TaskSheet({
 function TaskSheetForm({
   task,
   statuses,
-  members,
   editable,
   onClose,
 }: {
   task: ProjectTaskRow;
   statuses: ProjectStatusRow[];
-  members: Members | undefined;
   editable: boolean;
   onClose: () => void;
 }) {
   const t = useTranslations();
   const format = useFormatter();
   const utils = api.useUtils();
-  const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
+  const [submitError, setSubmitError] = React.useState<SubmitError | null>(
+    null,
+  );
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   // the footer's save button sits outside the form, next to the time entries
   const formId = React.useId();
 
-  const form = useForm<
-    ProjectTaskFormInput,
-    unknown,
-    z.output<typeof projectTaskFormSchema>
-  >({
-    resolver: zodResolver(projectTaskFormSchema, { error: errorMap }),
+  const form = useAppForm({
+    schema: projectTaskFormSchema,
     defaultValues: formValuesOf(task),
   });
-  const { isSubmitting, isDirty, errors } = form.formState;
+  const { isSubmitting, isDirty } = form.formState;
 
   // pick up changes made elsewhere (e.g. the checkbox in the list) as long as
   // nothing was edited here
@@ -138,6 +130,7 @@ function TaskSheetForm({
   const deleteMutation = api.teamProjects.deleteTask.useMutation();
 
   const handleSubmit = form.handleSubmit(async (values) => {
+    setSubmitError(null);
     try {
       await updateMutation.mutateAsync({ id: task.id, ...values });
       form.reset(form.getValues());
@@ -146,11 +139,7 @@ function TaskSheetForm({
         t("team.project.task.saved.message"),
       );
     } catch (error) {
-      form.setError("root", {
-        message: isDemoRestrictedError(error)
-          ? t("demo.restricted")
-          : t("errors.unexpected.message"),
-      });
+      setSubmitError(submitErrorOf(t, error));
     } finally {
       await utils.teamProjects.find.invalidate({ id: task.projectId });
     }
@@ -159,7 +148,7 @@ function TaskSheetForm({
   return (
     <>
       <SheetHeader className="border-b pr-12">
-        <SheetTitle className="font-display text-lg break-words">
+        <SheetTitle className="font-display text-lg wrap-anywhere">
           {task.task}
         </SheetTitle>
         <SheetDescription>
@@ -177,15 +166,12 @@ function TaskSheetForm({
           onSubmit={(event) => void handleSubmit(event)}
           className="grid gap-4 p-4"
         >
+          <FormError error={submitError} />
           <ProjectTaskFields
             control={form.control}
             statuses={statuses}
-            members={members}
             disabled={!editable}
           />
-          <p role="alert" className="text-destructive text-sm empty:hidden">
-            {errors.root?.message}
-          </p>
         </form>
       </Form>
 
@@ -214,11 +200,9 @@ function TaskSheetForm({
           <Button
             type="submit"
             form={formId}
-            disabled={isSubmitting || !isDirty}
+            disabled={!isDirty}
+            loading={isSubmitting}
           >
-            {isSubmitting && (
-              <Loader2Icon className="animate-spin" aria-hidden="true" />
-            )}
             {t("common.save")}
           </Button>
         </SheetFooter>

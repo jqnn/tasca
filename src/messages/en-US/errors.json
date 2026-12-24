@@ -5,12 +5,29 @@
     "title": "Page not found"
   },
   "unexpected": {
-    "title": "Unexpected Error",
-    "message": "Please try again later or contact an administrator.",
-    "retry": "Try again"
+    "title": "This page could not be loaded"
   },
   "rateLimited": {
     "title": "Too many requests",
     "message": "Please wait a moment and try again."
+  },
+  "retry": "Try again",
+  "id": "Error ID",
+  "copyId": "Copy error ID",
+  "idHint": "Still not working? Send this ID to your administrator.",
+  "stale": "This could not be refreshed. You are seeing the last loaded version.",
+  "action": {
+    "title": "That did not work"
+  },
+  "cause": {
+    "offline": "You are offline. Check your internet connection and try again.",
+    "network": "The server cannot be reached right now. Check your connection or try again in a moment.",
+    "rateLimited": "Those were too many requests at once. Wait a moment and try again.",
+    "session": "You are no longer signed in. Reload the page and sign in again.",
+    "forbidden": "You do not have permission for this. Ask a team owner or administrator.",
+    "notFound": "This no longer exists. Someone may have deleted it.",
+    "invalid": "The server did not accept this. Check your input and try again.",
+    "demo": "This action is disabled in the demo.",
+    "server": "Something went wrong on our side, not yours. Try again in a moment."
   }
 }

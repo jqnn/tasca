@@ -98,7 +98,7 @@ function CardBody({
           type="button"
           onClick={onOpen}
           className={cn(
-            "focus-visible:ring-ring/50 min-w-0 flex-1 rounded-sm text-left text-sm font-medium break-words outline-none hover:underline focus-visible:ring-[3px]",
+            "focus-visible:ring-ring/50 line-clamp-2 min-w-0 flex-1 rounded-sm text-left text-sm font-medium wrap-anywhere outline-none hover:underline focus-visible:ring-[3px]",
             done && "text-muted-foreground line-through decoration-1",
           )}
         >
@@ -107,7 +107,7 @@ function CardBody({
         {handle}
       </div>
       {firstLine && (
-        <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
+        <p className="text-muted-foreground mt-1 line-clamp-2 text-xs wrap-anywhere">
           {firstLine}
         </p>
       )}

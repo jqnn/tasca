@@ -37,7 +37,13 @@ export default function GlobalError({
         <h1 style={{ fontSize: "1.5rem", fontWeight: 700 }}>
           {messages.unexpected.title}
         </h1>
-        <p style={{ opacity: 0.75 }}>{messages.unexpected.message}</p>
+        <p style={{ opacity: 0.75 }}>{messages.cause.server}</p>
+        {error.digest && (
+          <p style={{ fontSize: "0.75rem" }}>
+            {messages.id}{" "}
+            <code style={{ userSelect: "all" }}>{error.digest}</code>
+          </p>
+        )}
         <button
           type="button"
           onClick={reset}
@@ -49,7 +55,7 @@ export default function GlobalError({
             cursor: "pointer",
           }}
         >
-          {messages.unexpected.retry}
+          {messages.retry}
         </button>
       </body>
     </html>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { IconChevronRight, IconRepeat } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import type { ProcessListItem } from "~/types/api";
+import { Skeleton } from "~/components/ui/skeleton";
 import { TickStrip } from "~/components/ui/tick-strip";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { processProgress } from "~/lib/process-fields";
@@ -28,6 +29,24 @@ export function processCreator(process: ProcessListItem) {
     : null;
 }
 
+/** Same grid and line heights as `ProcessRow`. */
+export function ProcessRowSkeleton() {
+  return (
+    <li className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_9rem_minmax(8rem,13rem)_1rem]">
+      <div className="min-w-0">
+        <div className="flex h-6 items-center">
+          <Skeleton className="h-4 w-44 max-w-full" />
+        </div>
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-3.5 w-28" />
+        </div>
+      </div>
+      <Skeleton className="hidden h-4 w-24 sm:block" />
+      <Skeleton className="h-2 w-full" />
+    </li>
+  );
+}
+
 /** One process in the register: what, who, and how far along. */
 export function ProcessRow({ process }: { process: ProcessListItem }) {
   const t = useTranslations();
@@ -44,7 +63,7 @@ export function ProcessRow({ process }: { process: ProcessListItem }) {
       >
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate font-medium">
+            <p className="line-clamp-2 font-medium wrap-anywhere">
               {identity ? identity.value : process.template.name}
             </p>
             {process.scheduleId !== null && (

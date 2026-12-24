@@ -6,10 +6,10 @@ import { type ColumnDef } from "@tanstack/react-table";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { TeamRole } from "@prisma/client";
 import { DataTable } from "~/components/table/data-table";
-import Spinner from "~/components/ui/spinner";
+import { CellText } from "~/components/table/table";
 import { useTeam } from "~/context/TeamProvider";
 import { notFound } from "next/navigation";
-import { IconTrash } from "@tabler/icons-react";
+import { IconTrash, IconUsers } from "@tabler/icons-react";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import {
   Select,
@@ -31,7 +31,7 @@ export default function TeamMembersTable() {
   const team = useTeam();
   const teamId = team.team.id;
   const utils = api.useUtils();
-  const { data, status } = api.teamMember.findAll.useQuery({
+  const members = api.teamMember.findAll.useQuery({
     id: teamId,
   });
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
@@ -56,8 +56,8 @@ export default function TeamMembersTable() {
         t("team.update-member-role.success.message"),
       );
     },
-    onError: (_error, variables) => {
-      showErrorToast(t);
+    onError: (error, variables) => {
+      showErrorToast(t, error);
       void utils.teamMember.findAll.invalidate({ id: variables.teamId });
     },
   });
@@ -69,9 +69,9 @@ export default function TeamMembersTable() {
         accessorKey: "userId",
         header: () => <div>{t("common.user")}</div>,
         cell: ({ row }) => (
-          <div className="font-medium">
+          <CellText className="font-medium">
             {row.original.user.displayName ?? row.original.user.userName}
-          </div>
+          </CellText>
         ),
       },
       {
@@ -163,12 +163,19 @@ export default function TeamMembersTable() {
     return notFound();
   }
 
-  if (status !== "success") {
-    return <Spinner />;
-  }
-
   return (
-    <DataTable data={data} columns={columns}>
+    <DataTable
+      data={members.data}
+      query={members}
+      errorTitle={t("team.loadError.members")}
+      columns={columns}
+      // a team always has its owner; only for completeness
+      empty={{
+        icon: <IconUsers />,
+        title: t("team.navigation.members"),
+        description: t("team.members.description"),
+      }}
+    >
       {deleteId !== null && (
         <ConfirmDeleteDialog
           open={true}

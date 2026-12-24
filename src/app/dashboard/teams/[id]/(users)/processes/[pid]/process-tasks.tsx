@@ -17,7 +17,11 @@ import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/trpc/react";
 import { isStepVisible } from "~/lib/process-fields";
 import { STEP_NOTE_MAX } from "~/lib/validators/limits";
-import { showErrorToast } from "~/lib/utils";
+import {
+  FormError,
+  type SubmitError,
+  submitErrorOf,
+} from "~/components/forms/form-error";
 import { personName as nameOf } from "~/components/instance/process-people";
 
 /** Inline editor of a step's note. */
@@ -31,12 +35,13 @@ function NoteEditor({
   const t = useTranslations();
   const utils = api.useUtils();
   const [note, setNote] = React.useState(step.note ?? "");
+  const [error, setError] = React.useState<SubmitError | null>(null);
   const mutation = api.instance.updateStepNote.useMutation({
     onSuccess: () => {
       void utils.instance.find.invalidate({ id: step.instanceId });
       onClose();
     },
-    onError: () => showErrorToast(t),
+    onError: (failure) => setError(submitErrorOf(t, failure)),
   });
 
   return (
@@ -44,9 +49,11 @@ function NoteEditor({
       className="flex flex-col gap-2 pt-1"
       onSubmit={(event) => {
         event.preventDefault();
+        setError(null);
         mutation.mutate({ id: step.id, note });
       }}
     >
+      <FormError error={error} />
       <Textarea
         autoFocus
         value={note}
@@ -63,7 +70,7 @@ function NoteEditor({
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>
           {t("common.cancel")}
         </Button>
-        <Button type="submit" size="sm" disabled={mutation.isPending}>
+        <Button type="submit" size="sm" loading={mutation.isPending}>
           {t("team.process.step.saveNote")}
         </Button>
       </div>
@@ -129,7 +136,7 @@ function ProcessStep({
       <span className="sr-only">
         {t("team.process.step.note", { step: step.title })}:{" "}
       </span>
-      {step.note}
+      <span className="min-w-0 wrap-anywhere">{step.note}</span>
     </p>
   ) : null;
 
@@ -207,7 +214,12 @@ export default function ProcessTasksTable({
 
   return (
     <div className="flex flex-col gap-2">
-      <ol className="divide-y overflow-hidden rounded-lg border">
+      {visible.length === 0 && (
+        <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-8 text-center text-sm">
+          {t("team.process.noTasks")}
+        </p>
+      )}
+      <ol className="divide-y overflow-hidden rounded-lg border empty:hidden">
         {visible.map((step, index) => (
           <ProcessStep
             key={step.id}

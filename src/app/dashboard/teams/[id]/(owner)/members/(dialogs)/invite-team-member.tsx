@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { keepPreviousData } from "@tanstack/react-query";
 import { api } from "~/trpc/react";
 import { useTeam } from "~/context/TeamProvider";
+import { isConflictError } from "~/lib/errors";
 import { showToast } from "~/lib/utils";
-import { FormDialog, FormSubmitError } from "~/components/forms/form-dialog";
+import { FormDialog } from "~/components/forms/form-dialog";
 import { SearchField } from "~/components/forms/search-field";
 import { inviteTeamMemberFormSchema } from "~/components/forms/schemas";
 
@@ -28,13 +29,14 @@ export default function InviteTeamMemberDialog({
     const timeout = setTimeout(() => setDebouncedQuery(query), 250);
     return () => clearTimeout(timeout);
   }, [query]);
-  const { data: users } = api.user.search.useQuery(
+  const search = api.user.search.useQuery(
     { query: debouncedQuery },
     {
       enabled: debouncedQuery.length >= MIN_QUERY_LENGTH,
       placeholderData: keepPreviousData,
     },
   );
+  const users = search.data;
   const existsMutation = api.teamMember.isMemberMutation.useMutation();
   const inviteMutation = api.teamInvites.create.useMutation();
 
@@ -77,8 +79,12 @@ export default function InviteTeamMemberDialog({
             userId: userId,
             teamId: team.team.id,
           });
-        } catch {
-          throw new FormSubmitError(t("team.invite.already-invited"));
+        } catch (error) {
+          if (!isConflictError(error)) throw error;
+          form.setError("userId", {
+            message: t("team.invite.already-invited"),
+          });
+          return;
         }
 
         showToast(t("team.invite.sent.title"), t("team.invite.sent.message"));
@@ -93,6 +99,17 @@ export default function InviteTeamMemberDialog({
           items={items}
           onQueryChange={setQuery}
           filter={false}
+          status={
+            search.isError
+              ? "error"
+              : // still typing, or the shown users belong to the last query
+                query !== debouncedQuery ||
+                  search.isPending ||
+                  search.isPlaceholderData
+                ? "loading"
+                : "ready"
+          }
+          onRetry={() => void search.refetch()}
         />
       )}
     </FormDialog>

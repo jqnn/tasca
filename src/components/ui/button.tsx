@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2Icon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 
@@ -40,22 +41,59 @@ function Button({
   variant,
   size,
   asChild = false,
+  loading = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
+    /**
+     * Shows a spinner in place of the label and ignores further clicks. The
+     * hidden label keeps its space, so the button does not change its width.
+     * Not supported together with `asChild`.
+     */
+    loading?: boolean;
   }) {
-  const Comp = asChild ? Slot : "button";
+  if (asChild) {
+    return (
+      <Slot
+        data-slot="button"
+        className={cn(
+          "hover:cursor-pointer",
+          buttonVariants({ variant, size, className }),
+        )}
+        {...props}
+      >
+        {children}
+      </Slot>
+    );
+  }
 
   return (
-    <Comp
+    <button
       data-slot="button"
       className={cn(
         "hover:cursor-pointer",
         buttonVariants({ variant, size, className }),
+        // the fill hides the text, but keeps `currentColor` for the spinner
+        loading &&
+          "relative [-webkit-text-fill-color:transparent] disabled:opacity-80 [&>svg]:opacity-0",
       )}
+      disabled={disabled === true || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {children}
+      {loading && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 grid place-items-center"
+        >
+          <Loader2Icon className="animate-spin" />
+        </span>
+      )}
+    </button>
   );
 }
 

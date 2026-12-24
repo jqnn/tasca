@@ -23,7 +23,8 @@ export default function CreateUserDialog({
   const t = useTranslations();
   const existsMutation = api.user.exists.useMutation();
   const createMutation = api.user.create.useMutation();
-  const { data: authMethods, status } = api.authMethod.findAll.useQuery();
+  const authMethodsQuery = api.authMethod.findAll.useQuery();
+  const authMethods = authMethodsQuery.data;
   const { data: settings } = api.settings.get.useQuery();
 
   const isLocalMethod = React.useCallback(
@@ -53,7 +54,7 @@ export default function CreateUserDialog({
         password: "",
         email: "",
       }}
-      submitDisabled={status !== "success"}
+      submitDisabled={!authMethods}
       onSubmit={async (values, form) => {
         const exists = await existsMutation.mutateAsync({
           userName: values.userName,
@@ -111,7 +112,7 @@ export default function CreateUserDialog({
             label={t("forms.user.authMethod")}
             placeholder={t("forms.user.authMethodPlaceholder")}
             required
-            loading={status === "pending"}
+            query={authMethodsQuery}
             options={(authMethods ?? []).map((method) => ({
               value: method.id.toString(),
               label: method.description,

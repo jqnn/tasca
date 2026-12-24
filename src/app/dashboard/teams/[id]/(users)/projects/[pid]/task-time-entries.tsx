@@ -2,13 +2,23 @@
 
 import * as React from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Loader2Icon } from "lucide-react";
-import { IconClockPlus, IconPencil, IconTrash } from "@tabler/icons-react";
+import {
+  IconAlertCircle,
+  IconClockPlus,
+  IconPencil,
+  IconTrash,
+} from "@tabler/icons-react";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
+import { QueryView } from "~/components/query-view";
+import {
+  FormError,
+  type SubmitError,
+  submitErrorOf,
+} from "~/components/forms/form-error";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { localIsoDate } from "~/lib/project-status";
 import {
@@ -19,7 +29,6 @@ import {
 } from "~/lib/time-entry";
 import { dateToIsoDate } from "~/lib/validators/project";
 import { TIME_ENTRY_NOTE_MAX } from "~/lib/validators/limits";
-import { isDemoRestrictedError } from "~/lib/demo";
 import { cn } from "~/lib/utils";
 import { EditorAvatar } from "~/app/dashboard/teams/[id]/(users)/projects/[pid]/task-parts";
 import {
@@ -51,9 +60,8 @@ export function TaskTimeEntries({
   const [editingId, setEditingId] = React.useState<number | null>(null);
   const [deleting, setDeleting] = React.useState<TimeEntry | null>(null);
 
-  const { data: entries } = api.teamProjects.findTimeEntries.useQuery({
-    id: task.id,
-  });
+  const query = api.teamProjects.findTimeEntries.useQuery({ id: task.id });
+  const entries = query.data;
 
   const refresh = () =>
     Promise.all([
@@ -98,45 +106,49 @@ export function TaskTimeEntries({
         />
       )}
 
-      {!entries ? (
-        <div className="grid gap-2" aria-busy="true">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
-      ) : entries.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          {t("team.project.time.empty")}
-        </p>
-      ) : (
-        <ul className="divide-y rounded-lg border">
-          {entries.map((entry) =>
-            editingId === entry.id ? (
-              <li key={entry.id} className="p-3">
-                <TimeEntryForm
-                  initial={entry}
-                  submitLabel={t("common.save")}
-                  onCancel={() => setEditingId(null)}
-                  onSubmit={async (values) => {
-                    await updateMutation.mutateAsync({
-                      id: entry.id,
-                      ...values,
-                    });
-                    await refresh();
-                    setEditingId(null);
-                  }}
-                />
-              </li>
-            ) : (
-              <TimeEntryRow
-                key={entry.id}
-                entry={entry}
-                onEdit={() => setEditingId(entry.id)}
-                onDelete={() => setDeleting(entry)}
-              />
-            ),
-          )}
-        </ul>
-      )}
+      <QueryView
+        query={query}
+        errorTitle={t("team.loadError.timeEntries")}
+        size="compact"
+        loading={<TimeEntrySkeleton />}
+      >
+        {(loaded) =>
+          loaded.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {t("team.project.time.empty")}
+            </p>
+          ) : (
+            <ul className="divide-y rounded-lg border">
+              {loaded.map((entry) =>
+                editingId === entry.id ? (
+                  <li key={entry.id} className="p-3">
+                    <TimeEntryForm
+                      initial={entry}
+                      submitLabel={t("common.save")}
+                      onCancel={() => setEditingId(null)}
+                      onSubmit={async (values) => {
+                        await updateMutation.mutateAsync({
+                          id: entry.id,
+                          ...values,
+                        });
+                        await refresh();
+                        setEditingId(null);
+                      }}
+                    />
+                  </li>
+                ) : (
+                  <TimeEntryRow
+                    key={entry.id}
+                    entry={entry}
+                    onEdit={() => setEditingId(entry.id)}
+                    onDelete={() => setDeleting(entry)}
+                  />
+                ),
+              )}
+            </ul>
+          )
+        }
+      </QueryView>
 
       {deleting && (
         <ConfirmDeleteDialog
@@ -154,6 +166,20 @@ export function TaskTimeEntries({
         />
       )}
     </section>
+  );
+}
+
+function TimeEntrySkeleton() {
+  return (
+    <div className="divide-y rounded-lg border" aria-busy="true">
+      {[0, 1].map((index) => (
+        <div key={index} className="flex h-11 items-center gap-3 p-3">
+          <Skeleton className="size-6 shrink-0 rounded-full" />
+          <Skeleton className="h-4 w-40 max-w-full" />
+          <Skeleton className="ml-auto h-4 w-12" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -180,11 +206,13 @@ function TimeEntryRow({
       <EditorAvatar name={name} className="mt-0.5 size-6" />
       <div className="min-w-0 flex-1">
         <p className="text-sm">
-          <span className="font-medium">{name ?? t("common.unknown")}</span>
+          <span className="font-medium wrap-anywhere">
+            {name ?? t("common.unknown")}
+          </span>
           <span className="text-muted-foreground"> · {date}</span>
         </p>
         {entry.note && (
-          <p className="text-muted-foreground text-sm break-words">
+          <p className="text-muted-foreground text-sm wrap-anywhere">
             {entry.note}
           </p>
         )}
@@ -244,6 +272,7 @@ function TimeEntryForm({
   const t = useTranslations();
   const id = React.useId();
   const durationRef = React.useRef<HTMLInputElement>(null);
+  const dateRef = React.useRef<HTMLInputElement>(null);
   const [duration, setDuration] = React.useState(
     initial ? formatDurationInput(initial.minutes) : "",
   );
@@ -252,7 +281,8 @@ function TimeEntryForm({
   );
   const [note, setNote] = React.useState(initial?.note ?? "");
   const [durationError, setDurationError] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [dateError, setDateError] = React.useState(false);
+  const [error, setError] = React.useState<SubmitError | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
   // editing an entry starts in its duration
@@ -270,7 +300,11 @@ function TimeEntryForm({
       durationRef.current?.focus();
       return;
     }
-    if (date === "") return;
+    if (date === "") {
+      setDateError(true);
+      dateRef.current?.focus();
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -281,11 +315,7 @@ function TimeEntryForm({
         durationRef.current?.focus();
       }
     } catch (caught) {
-      setError(
-        isDemoRestrictedError(caught)
-          ? t("demo.restricted")
-          : t("errors.unexpected.message"),
-      );
+      setError(submitErrorOf(t, caught));
     } finally {
       setSubmitting(false);
     }
@@ -303,6 +333,7 @@ function TimeEntryForm({
         !editing && "bg-muted/40 rounded-lg border p-3",
       )}
     >
+      <FormError error={error} />
       <div className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-duration`} className="text-xs">
@@ -313,9 +344,18 @@ function TimeEntryForm({
             id={`${id}-duration`}
             value={duration}
             onChange={(event) => {
-              setDuration(event.target.value);
-              setDurationError(false);
+              const { value } = event.target;
+              setDuration(value);
+              // checked on leaving the field; gone as soon as it is right
+              if (durationError && parseDuration(value) !== null) {
+                setDurationError(false);
+              }
             }}
+            onBlur={() =>
+              setDurationError(
+                duration.trim() !== "" && parseDuration(duration) === null,
+              )
+            }
             placeholder={t("team.project.time.durationPlaceholder")}
             inputMode="decimal"
             autoComplete="off"
@@ -330,25 +370,44 @@ function TimeEntryForm({
             {t("team.project.time.date")}
           </Label>
           <Input
+            ref={dateRef}
             id={`${id}-date`}
             type="date"
             value={date}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => {
+              setDate(event.target.value);
+              if (event.target.value !== "") setDateError(false);
+            }}
+            onBlur={() => setDateError(date === "")}
             required
+            aria-invalid={dateError || undefined}
+            aria-describedby={dateError ? `${id}-date-error` : undefined}
           />
         </div>
       </div>
       <p
         id={hintId}
         className={cn(
-          "-mt-1 text-xs",
+          "-mt-1 flex gap-1.5 text-xs",
           durationError ? "text-destructive" : "text-muted-foreground",
         )}
       >
+        {durationError && (
+          <IconAlertCircle aria-hidden="true" className="size-4 shrink-0" />
+        )}
         {durationError
           ? t("team.project.time.invalidDuration")
           : t("team.project.time.durationHint")}
       </p>
+      {dateError && (
+        <p
+          id={`${id}-date-error`}
+          className="text-destructive -mt-1 flex gap-1.5 text-xs"
+        >
+          <IconAlertCircle aria-hidden="true" className="size-4 shrink-0" />
+          {t("team.project.time.missingDate")}
+        </p>
+      )}
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-note`} className="text-xs">
           {t("team.project.time.note")}
@@ -362,9 +421,6 @@ function TimeEntryForm({
           autoComplete="off"
         />
       </div>
-      <p role="alert" className="text-destructive text-sm empty:hidden">
-        {error}
-      </p>
       <div className="flex justify-end gap-2">
         {onCancel && (
           <Button type="button" variant="outline" size="sm" onClick={onCancel}>
@@ -374,13 +430,10 @@ function TimeEntryForm({
         <Button
           type="submit"
           size="sm"
-          disabled={submitting || duration.trim() === "" || date === ""}
+          disabled={duration.trim() === ""}
+          loading={submitting}
         >
-          {submitting ? (
-            <Loader2Icon className="animate-spin" aria-hidden="true" />
-          ) : (
-            submitIcon
-          )}
+          {submitIcon}
           {submitLabel}
         </Button>
       </div>

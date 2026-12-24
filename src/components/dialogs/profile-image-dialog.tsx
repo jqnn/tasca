@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2Icon } from "lucide-react";
+import { IconAlertCircle } from "@tabler/icons-react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import {
@@ -16,7 +16,6 @@ import {
 } from "~/components/ui/dialog";
 import { UserAvatar } from "~/components/user-avatar";
 import { toAvatarDataUrl } from "~/lib/avatar";
-import { isDemoRestrictedError } from "~/lib/demo";
 import { showErrorToast, showToast } from "~/lib/utils";
 
 /** Lets the signed-in user upload, replace or remove their profile picture. */
@@ -52,11 +51,7 @@ export function ProfileImageDialog({
       // reloads the session, so the sidebar shows the new picture
       router.refresh();
     },
-    onError: (failure) =>
-      showErrorToast(
-        t,
-        isDemoRestrictedError(failure) ? "demo.restricted" : undefined,
-      ),
+    onError: (failure) => showErrorToast(t, failure),
   });
 
   const shown = draft === undefined ? image : draft;
@@ -139,23 +134,27 @@ export function ProfileImageDialog({
         <p
           id={errorId}
           role="alert"
-          className="text-destructive text-sm empty:hidden"
+          className="text-destructive flex gap-1.5 text-sm empty:hidden"
         >
-          {error}
+          {error && (
+            <>
+              <IconAlertCircle
+                aria-hidden="true"
+                className="mt-px size-4 shrink-0"
+              />
+              {error}
+            </>
+          )}
         </p>
 
         <DialogFooter>
           <Button
             type="button"
-            disabled={draft === undefined || mutation.isPending}
+            disabled={draft === undefined}
+            loading={mutation.isPending}
             onClick={() => mutation.mutate({ image: draft ?? null })}
           >
-            {mutation.isPending && (
-              <Loader2Icon className="animate-spin" aria-hidden="true" />
-            )}
-            {mutation.isPending
-              ? t("user.profileImage.saving")
-              : t("user.profileImage.save")}
+            {t("user.profileImage.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

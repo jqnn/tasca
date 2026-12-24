@@ -1,14 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  type DefaultValues,
-  type FieldValues,
-  useForm,
-  type UseFormReturn,
+import type {
+  DefaultValues,
+  FieldValues,
+  UseFormReturn,
 } from "react-hook-form";
 import type { z } from "zod";
 import { Button } from "~/components/ui/button";
@@ -21,13 +18,17 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Form } from "~/components/ui/form";
-import { createZodErrorMap } from "~/components/forms/error-map";
-import { isDemoRestrictedError } from "~/lib/demo";
+import {
+  FormError,
+  type SubmitError,
+  submitErrorOf,
+} from "~/components/forms/form-error";
+import { useAppForm } from "~/components/forms/use-app-form";
 import { cn } from "~/lib/utils";
 
 /**
  * Throw from `onSubmit` to show a specific (already translated) message as
- * the form's root error. Any other thrown error shows a generic message.
+ * the form's error. Any other thrown error is explained by its cause.
  */
 export class FormSubmitError extends Error {
   constructor(message: string) {
@@ -53,8 +54,8 @@ export interface FormDialogProps<TInput extends FieldValues, TOutput> {
   submitLabel: string;
   /**
    * Called with the parsed values. Await the mutation here: the submit button
-   * shows a pending state until the promise settles. Throwing sets a root
-   * error; use `form.setError(field, …)` for field-specific server errors.
+   * shows a pending state until the promise settles. Throwing shows
+   * an error above the fields; use `form.setError(field, …)` for field-specific server errors.
    */
   onSubmit: (
     values: TOutput,
@@ -69,8 +70,8 @@ export interface FormDialogProps<TInput extends FieldValues, TOutput> {
 
 /**
  * Generic create/edit dialog: shadcn `Dialog` + `Form` (react-hook-form) with
- * zod validation, translated field errors, a root error for failed
- * submissions and a pending submit button.
+ * zod validation, translated field errors, an error box for failed submissions
+ * and a pending submit button. What the user typed stays when saving fails.
  */
 export function FormDialog<TInput extends FieldValues, TOutput>({
   open,
@@ -86,34 +87,33 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
   children,
 }: FormDialogProps<TInput, TOutput>) {
   const t = useTranslations();
-  const rootErrorId = React.useId();
-  const errorMap = React.useMemo(() => createZodErrorMap(t), [t]);
+  const errorId = React.useId();
+  const [submitError, setSubmitError] = React.useState<SubmitError | null>(
+    null,
+  );
 
-  const form = useForm<TInput, unknown, TOutput>({
-    resolver: zodResolver(schema, { error: errorMap }),
-    defaultValues,
-  });
-  const { isSubmitting, errors } = form.formState;
-  const rootError = errors.root?.message;
+  const form = useAppForm<TInput, TOutput>({ schema, defaultValues });
+  const { isSubmitting } = form.formState;
 
   const handleSubmit = form.handleSubmit(async (values) => {
+    setSubmitError(null);
     try {
       await onSubmit(values, form);
     } catch (error) {
-      form.setError("root", {
-        message:
-          error instanceof FormSubmitError
-            ? error.message
-            : isDemoRestrictedError(error)
-              ? t("demo.restricted")
-              : t("errors.unexpected.message"),
-      });
+      setSubmitError(
+        error instanceof FormSubmitError
+          ? { message: error.message, id: null }
+          : submitErrorOf(t, error),
+      );
     }
   });
 
   const handleOpenChange = (next: boolean) => {
     if (!next && isSubmitting) return;
-    if (!next) form.reset();
+    if (!next) {
+      form.reset();
+      setSubmitError(null);
+    }
     setOpen(next);
   };
 
@@ -129,25 +129,19 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
           <form
             noValidate
             aria-busy={isSubmitting}
-            aria-describedby={rootError ? rootErrorId : undefined}
+            aria-describedby={submitError ? errorId : undefined}
             onSubmit={(event) => void handleSubmit(event)}
           >
+            <FormError id={errorId} error={submitError} className="pt-4" />
             <div className="grid w-full gap-4 py-4">{children(form)}</div>
 
-            <p
-              id={rootErrorId}
-              role="alert"
-              className="text-destructive pb-4 text-sm empty:hidden"
-            >
-              {rootError}
-            </p>
-
             <DialogFooter>
-              <Button type="submit" disabled={isSubmitting || submitDisabled}>
-                {isSubmitting && (
-                  <Loader2Icon className="animate-spin" aria-hidden="true" />
-                )}
-                {isSubmitting ? t("forms.submitting") : submitLabel}
+              <Button
+                type="submit"
+                loading={isSubmitting}
+                disabled={submitDisabled}
+              >
+                {submitLabel}
               </Button>
             </DialogFooter>
           </form>

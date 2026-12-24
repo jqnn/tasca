@@ -12,6 +12,7 @@ import React, {
 } from "react";
 import { useTranslations } from "next-intl";
 import { Input } from "./ui/input";
+import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { cn } from "~/lib/utils";
 
@@ -36,6 +37,12 @@ interface SearchDropdownProps<TData extends Item> {
    * `data` already is the server's answer for the current query.
    */
   filter?: boolean;
+  /**
+   * State of loading `data`, so the list can say that it is still searching
+   * or that it failed instead of claiming there are no results.
+   */
+  status?: "ready" | "loading" | "error";
+  onRetry?: () => void;
   /** Extra ARIA state forwarded to the input (e.g. from a form field). */
   inputProps?: Pick<
     ComponentProps<"input">,
@@ -57,9 +64,12 @@ export default function SearchDropdown<TData extends Item>({
   minQueryLength = 2,
   onQueryChange,
   filter = true,
+  status = "ready",
+  onRetry,
   inputProps,
 }: SearchDropdownProps<TData>) {
   const t = useTranslations("components.search");
+  const tErrors = useTranslations("errors");
   const baseId = useId();
   const inputId = id ?? `${baseId}-input`;
   const labelId = `${baseId}-label`;
@@ -69,6 +79,7 @@ export default function SearchDropdown<TData extends Item>({
 
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const query = search.trim().toLowerCase();
@@ -82,6 +93,18 @@ export default function SearchDropdown<TData extends Item>({
     [data, query, minQueryLength, filter],
   );
   const expanded = open && results.length > 0;
+  // not after choosing an item: the text then is its name
+  const showMessage =
+    open &&
+    query.length >= minQueryLength &&
+    results.length === 0 &&
+    query !== chosen.trim().toLowerCase();
+  const message =
+    status === "loading"
+      ? t("searching")
+      : status === "error"
+        ? t("failed")
+        : t("noResults", { query: search.trim() });
   const activeDescendant =
     expanded && activeIndex >= 0 && activeIndex < results.length
       ? optionId(activeIndex)
@@ -101,6 +124,7 @@ export default function SearchDropdown<TData extends Item>({
   const handleSelect = (item: Item) => {
     setSelected(item);
     setSearch(item.name);
+    setChosen(item.name);
     setOpen(false);
     setActiveIndex(-1);
   };
@@ -199,7 +223,7 @@ export default function SearchDropdown<TData extends Item>({
             onMouseMove={() => setActiveIndex(index)}
             onClick={() => handleSelect(item)}
             className={cn(
-              "cursor-pointer px-4 py-2",
+              "cursor-pointer px-4 py-2 wrap-anywhere",
               index === activeIndex && "bg-secondary",
             )}
           >
@@ -208,10 +232,31 @@ export default function SearchDropdown<TData extends Item>({
         ))}
       </ul>
 
+      {showMessage && (
+        <div className="bg-popover text-muted-foreground absolute z-10 mt-1 flex w-full flex-wrap items-center gap-x-2 rounded-lg border px-4 py-2 text-sm shadow">
+          <span className="min-w-0 wrap-anywhere">{message}</span>
+          {status === "error" && onRetry && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-6 px-0"
+              // keep focus in the input, or the list closes before the click
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onRetry}
+            >
+              {tErrors("retry")}
+            </Button>
+          )}
+        </div>
+      )}
+
       <div aria-live="polite" role="status" className="sr-only">
-        {open && query.length >= minQueryLength
-          ? t("results", { count: results.length })
-          : ""}
+        {showMessage
+          ? message
+          : expanded
+            ? t("results", { count: results.length })
+            : ""}
       </div>
     </div>
   );

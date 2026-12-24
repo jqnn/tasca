@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { auth } from "~/server/auth";
 import { redirect } from "next/navigation";
 import { api } from "~/trpc/server";
+import { orNull } from "~/app/dashboard/teams/[id]/team-data";
 
 export default async function AdminLayout({
   children,
@@ -11,7 +12,7 @@ export default async function AdminLayout({
     redirect("/");
   }
 
-  const role = await api.user.getRole().catch(() => null);
+  const role = await orNull(api.user.getRole());
   if (role != "ADMINISTRATOR") {
     redirect("/");
   }

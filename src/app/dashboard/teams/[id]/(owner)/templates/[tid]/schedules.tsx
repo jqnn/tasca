@@ -9,7 +9,6 @@ import { api } from "~/trpc/react";
 import { DataTable } from "~/components/table/data-table";
 import TableActions from "~/components/table/table-actions";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
-import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { StatusBadge } from "~/components/ui/status-badge";
@@ -77,8 +76,8 @@ export default function TemplateSchedules({
   const format = useFormatter();
   const scheduleText = useScheduleText();
   const utils = api.useUtils();
-  const { data: schedules = [], isLoading } =
-    api.processSchedule.findByTemplate.useQuery({ templateId });
+  const query = api.processSchedule.findByTemplate.useQuery({ templateId });
+  const schedules = query.data;
 
   const [dialog, setDialog] = React.useState<{
     schedule: ProcessSchedule | null;
@@ -92,7 +91,7 @@ export default function TemplateSchedules({
 
   const deleteMutation = api.processSchedule.delete.useMutation();
   const setActive = api.processSchedule.setActive.useMutation({
-    onSuccess: (schedule) => {
+    onSuccess: async (schedule) => {
       showToast(
         t(
           schedule.active
@@ -100,10 +99,21 @@ export default function TemplateSchedules({
             : "team.schedules.toggled.paused",
         ),
       );
-      void refresh();
+      // still pending until the list is up to date, see `isActive`
+      await refresh();
     },
-    onError: () => showErrorToast(t),
+    onError: (error) => showErrorToast(t, error),
   });
+
+  // show the new state right away; it falls back when saving fails
+  const { mutate: toggle, isPending: toggling, variables } = setActive;
+  const isActive = React.useCallback(
+    (schedule: ProcessSchedule) =>
+      toggling && variables.id === schedule.id
+        ? variables.active
+        : schedule.active,
+    [toggling, variables],
+  );
 
   const day = React.useCallback(
     (date: Date) =>
@@ -173,20 +183,20 @@ export default function TemplateSchedules({
         header: t("team.schedules.active"),
         cell: ({ row }) => (
           <Switch
-            checked={row.original.active}
-            disabled={setActive.isPending}
+            checked={isActive(row.original)}
+            disabled={toggling}
             aria-label={t(
-              row.original.active
+              isActive(row.original)
                 ? "team.schedules.pause"
                 : "team.schedules.activate",
             )}
             title={t(
-              row.original.active
+              isActive(row.original)
                 ? "team.schedules.pause"
                 : "team.schedules.activate",
             )}
             onCheckedChange={(active) =>
-              setActive.mutate({ id: row.original.id, active })
+              toggle({ id: row.original.id, active })
             }
           />
         ),
@@ -195,7 +205,7 @@ export default function TemplateSchedules({
         t("common.table.actions"),
         (id) =>
           setDialog({
-            schedule: schedules.find((schedule) => schedule.id === id) ?? null,
+            schedule: schedules?.find((schedule) => schedule.id === id) ?? null,
           }),
         (id) => setDeleteId(id),
         null,
@@ -205,7 +215,17 @@ export default function TemplateSchedules({
         },
       ),
     ],
-    [t, day, format, scheduleText, schedules, setActive, teamId],
+    [
+      t,
+      day,
+      format,
+      scheduleText,
+      schedules,
+      toggle,
+      toggling,
+      isActive,
+      teamId,
+    ],
   );
 
   const dialogs = (
@@ -255,7 +275,7 @@ export default function TemplateSchedules({
             </p>
           )}
         </div>
-        {active && schedules.length > 0 && (
+        {active && schedules && schedules.length > 0 && (
           <Button onClick={() => setDialog({ schedule: null })}>
             <IconRepeat aria-hidden="true" />
             {t("team.schedules.new")}
@@ -263,22 +283,22 @@ export default function TemplateSchedules({
         )}
       </div>
 
-      {!isLoading && schedules.length === 0 ? (
-        <EmptyState
-          icon={<IconRepeat />}
-          title={t("team.schedules.emptyTitle")}
-          description={t("team.schedules.empty")}
-          action={
-            active ? (
-              <Button onClick={() => setDialog({ schedule: null })}>
-                {t("team.schedules.new")}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <DataTable data={schedules} columns={columns} />
-      )}
+      <DataTable
+        data={schedules}
+        query={query}
+        errorTitle={t("team.loadError.schedules")}
+        columns={columns}
+        empty={{
+          icon: <IconRepeat />,
+          title: t("team.schedules.emptyTitle"),
+          description: t("team.schedules.empty"),
+          action: active ? (
+            <Button onClick={() => setDialog({ schedule: null })}>
+              {t("team.schedules.new")}
+            </Button>
+          ) : undefined,
+        }}
+      />
 
       {dialogs}
     </div>
