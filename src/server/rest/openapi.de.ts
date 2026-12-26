@@ -527,7 +527,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     },
     UpdateProcess: {
       description:
-        "Nur die gesendeten Felder ändern sich. Bearbeiter und Fälligkeitsdatum lassen sich nur ändern, solange der Prozess offen ist (oder zusammen mit `status: OPEN`).",
+        "Nur die gesendeten Felder ändern sich. Bearbeiter und Fälligkeitsdatum lassen sich nur ändern, solange der Prozess offen ist (oder zusammen mit `status: OPEN`). Scheitert eine der Änderungen, wird keine gespeichert.",
       properties: {
         cancelReason:
           "Warum der Prozess abgebrochen wird. Pflicht mit `status: CANCELLED`, sonst nicht erlaubt.",

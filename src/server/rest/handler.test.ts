@@ -679,6 +679,131 @@ describe("REST API", () => {
       expect(db.instanceTemplate.update.mock.calls).toHaveLength(0);
     });
 
+    describe("changing the status together with the assignee", () => {
+      /**
+       * Lets `$transaction` act like the database: the process updates made
+       * in a transaction that throws are rolled back, the others are kept.
+       */
+      function committedUpdates() {
+        const committed: unknown[] = [];
+        db.$transaction.mockImplementation(
+          async (run: (tx: MockDb) => Promise<unknown>) => {
+            const before = db.instanceTemplate.update.mock.calls.length;
+            const result = await run(db);
+            committed.push(
+              ...db.instanceTemplate.update.mock.calls
+                .slice(before)
+                .map(([args]) => args),
+            );
+            return result;
+          },
+        );
+        return committed;
+      }
+
+      /** Makes user 6 no member of the team; everyone else is one. */
+      function withNonMember() {
+        db.teamMember.findUnique.mockImplementation((({
+          where,
+        }: {
+          where: { userId_teamId: { userId: number } };
+        }) =>
+          Promise.resolve(
+            where.userId_teamId.userId === 6 ? null : { role: "MEMBER" },
+          )) as never);
+      }
+
+      const completedRow = {
+        ...processRow,
+        status: "COMPLETED",
+        closedAt: new Date("2026-12-13T08:00:00Z"),
+        closedBy: publicUser,
+      };
+      const doneRow = {
+        ...processRow,
+        InstanceTask: [{ ...stepRow, status: "COMPLETED" }],
+      };
+
+      it("keeps the assignee when the process cannot be completed", async () => {
+        const committed = committedUpdates();
+        db.instanceTemplate.update.mockResolvedValue({
+          ...processRow,
+          assigneeId: 5,
+        } as never);
+
+        const response = await request("PATCH", "/processes/57", {
+          body: { status: "COMPLETED", assigneeId: 5 },
+        });
+
+        expect(response.status).toBe(409);
+        expect(committed).toEqual([]);
+        expect(db.auditLog.create.mock.calls).toHaveLength(0);
+      });
+
+      it("keeps a closed process closed when the assignee is invalid", async () => {
+        const committed = committedUpdates();
+        withNonMember();
+        db.instanceTemplate.findUnique.mockResolvedValue(completedRow as never);
+        db.instanceTemplate.update.mockResolvedValue(processRow as never);
+
+        const response = await request("PATCH", "/processes/57", {
+          body: { status: "OPEN", assigneeId: 6 },
+        });
+
+        expect(response.status).toBe(400);
+        expect((await json(response)).error?.message).toBe("Invalid assignee.");
+        expect(committed).toEqual([]);
+        expect(db.auditLog.create.mock.calls).toHaveLength(0);
+      });
+
+      it("assigns and completes in one transaction", async () => {
+        const committed = committedUpdates();
+        db.instanceTemplate.findUnique.mockResolvedValue(doneRow as never);
+        db.instanceTemplate.update
+          .mockResolvedValueOnce({ ...doneRow, assigneeId: 5 } as never)
+          .mockResolvedValueOnce({ ...doneRow, status: "COMPLETED" } as never);
+
+        const response = await request("PATCH", "/processes/57", {
+          body: { status: "COMPLETED", assigneeId: 5 },
+        });
+
+        expect(response.status).toBe(200);
+        expect(db.$transaction.mock.calls).toHaveLength(1);
+        expect(committed).toMatchObject([
+          { where: { id: 57 }, data: { assigneeId: 5 } },
+          { where: { id: 57 }, data: { status: "COMPLETED", closedById: 4 } },
+        ]);
+        expect(db.auditLog.create.mock.calls[0]?.[0]).toMatchObject({
+          data: { action: "PROCESS_COMPLETED", targetId: 57 },
+        });
+      });
+
+      it("reopens and assigns in one transaction", async () => {
+        const committed = committedUpdates();
+        // closed until it is reopened
+        db.instanceTemplate.findUnique
+          .mockResolvedValueOnce(completedRow as never)
+          .mockResolvedValueOnce(completedRow as never);
+        db.instanceTemplate.update
+          .mockResolvedValueOnce(processRow as never)
+          .mockResolvedValueOnce({ ...processRow, assigneeId: 5 } as never);
+
+        const response = await request("PATCH", "/processes/57", {
+          body: { status: "OPEN", assigneeId: 5 },
+        });
+
+        expect(response.status).toBe(200);
+        expect(db.$transaction.mock.calls).toHaveLength(1);
+        expect(committed).toMatchObject([
+          { where: { id: 57 }, data: { status: "OPEN", closedById: null } },
+          { where: { id: 57 }, data: { assigneeId: 5 } },
+        ]);
+        expect(db.auditLog.create.mock.calls[0]?.[0]).toMatchObject({
+          data: { action: "PROCESS_REOPENED", targetId: 57 },
+        });
+      });
+    });
+
     it("reads and changes who takes care of a task", async () => {
       db.instanceTask.update.mockResolvedValue({
         ...stepRow,

@@ -20,7 +20,9 @@ import {
   processHistoryInput,
   updateInstanceDetailsInput,
   type UpdateInstanceDetailsInput,
+  updateInstanceInput,
   updateInstanceStateInput,
+  type UpdateInstanceStateInput,
   updateInstanceTaskNoteInput,
   updateInstanceTaskStateInput,
   updateInstanceTaskStatusInput,
@@ -231,6 +233,138 @@ const STATUS_EVENTS = {
     webhook: Exclude<WebhookEvent, "ping">;
   }
 >;
+
+/** Sets the assignee or the due date of an open process, with its history. */
+async function changeDetails(
+  ctx: Ctx,
+  tx: Tx,
+  input: UpdateInstanceDetailsInput,
+) {
+  const previous = await tx.instanceTemplate.findUnique({
+    where: { id: input.id },
+    select: { status: true, ...detailsSelect },
+  });
+  assertOpen(previous);
+  const updated = await tx.instanceTemplate.update({
+    where: { id: input.id },
+    data: detailsData(input),
+    include: { assignee: { select: publicUserSelect } },
+  });
+  await recordDetails(
+    tx,
+    { instanceId: input.id, userId: ctx.user.id },
+    previous,
+    updated,
+  );
+  return { updated, previous };
+}
+
+/** Tells a new assignee about the process, once `changeDetails` is saved. */
+function reportDetails(
+  ctx: Ctx,
+  { updated, previous }: Awaited<ReturnType<typeof changeDetails>>,
+) {
+  if (
+    updated.assigneeId !== null &&
+    updated.assigneeId !== previous.assigneeId
+  ) {
+    void notifyProcessAssigned(ctx.db, {
+      instanceId: updated.id,
+      actorId: ctx.user.id,
+    });
+  }
+}
+
+/**
+ * Moves a process to a status, with its history. Only an open process can be
+ * completed (once it is complete) or cancelled.
+ */
+async function changeStatus(ctx: Ctx, tx: Tx, input: UpdateInstanceStateInput) {
+  const instance = await tx.instanceTemplate.findUnique({
+    where: { id: input.id },
+    select: {
+      status: true,
+      InstanceTask: {
+        select: { status: true, ...stepConditionSelect },
+      },
+      InstanceField: {
+        select: { id: true, value: true, required: true },
+      },
+    },
+  });
+  if (!instance) {
+    throw new TRPCError({ code: "NOT_FOUND" });
+  }
+
+  const include = { template: { select: { name: true } } } as const;
+  // keeps when and by whom it was closed when nothing changes
+  if (
+    input.value === instance.status &&
+    input.value !== ProcessStatus.CANCELLED
+  ) {
+    const current = await tx.instanceTemplate.findUniqueOrThrow({
+      where: { id: input.id },
+      include,
+    });
+    return { updated: current, changed: false };
+  }
+  if (input.value !== ProcessStatus.OPEN) assertOpen(instance);
+
+  if (input.value === ProcessStatus.COMPLETED) {
+    // counted: the signature itself can be large
+    const unsigned = await tx.signature.count({
+      where: { instanceId: input.id, signature: null },
+    });
+    if (!isProcessComplete(completionGaps(instance, unsigned > 0))) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "All steps must be completed (or marked as not applicable), all required fields filled and a required signature given before the process can be completed.",
+      });
+    }
+  }
+
+  const closed = input.value !== ProcessStatus.OPEN;
+  const updated = await tx.instanceTemplate.update({
+    where: { id: input.id },
+    data: {
+      status: input.value,
+      closedAt: closed ? new Date() : null,
+      closedById: closed ? ctx.user.id : null,
+      cancelReason:
+        input.value === ProcessStatus.CANCELLED ? input.reason : null,
+    },
+    include,
+  });
+  await recordProcessEvent(tx, {
+    instanceId: input.id,
+    userId: ctx.user.id,
+    type: STATUS_EVENTS[input.value].history,
+    newValue: updated.cancelReason,
+  });
+  return { updated, changed: true };
+}
+
+/** Audits a status change and sends its webhook, once `changeStatus` is saved. */
+async function reportStatus(
+  ctx: Ctx & Parameters<typeof actorOf>[0],
+  status: ProcessStatus,
+  { updated, changed }: Awaited<ReturnType<typeof changeStatus>>,
+) {
+  if (!changed) return;
+  const event = STATUS_EVENTS[status];
+  await audit(ctx.db, {
+    action: event.audit,
+    actor: actorOf(ctx),
+    target: { id: updated.id, name: updated.template.name },
+    team: { id: updated.teamId },
+  });
+  emitWebhookEvent(ctx.db, event.webhook, {
+    teamId: updated.teamId,
+    actorId: ctx.user.id,
+    data: processEventData(updated),
+  });
+}
 
 export const instanceRouter = createTRPCRouter({
   /** Processes of a team that match the filter, a page at a time. */
@@ -450,35 +584,11 @@ export const instanceRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const teamId = await assertResourceRole(ctx, "instance", input.id);
       await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
-      const { updated, previous } = await ctx.db.$transaction(async (tx) => {
-        const previous = await tx.instanceTemplate.findUnique({
-          where: { id: input.id },
-          select: { status: true, ...detailsSelect },
-        });
-        assertOpen(previous);
-        const updated = await tx.instanceTemplate.update({
-          where: { id: input.id },
-          data: detailsData(input),
-          include: { assignee: { select: publicUserSelect } },
-        });
-        await recordDetails(
-          tx,
-          { instanceId: input.id, userId: ctx.user.id },
-          previous,
-          updated,
-        );
-        return { updated, previous };
-      });
-      if (
-        updated.assigneeId !== null &&
-        updated.assigneeId !== previous.assigneeId
-      ) {
-        void notifyProcessAssigned(ctx.db, {
-          instanceId: updated.id,
-          actorId: ctx.user.id,
-        });
-      }
-      return updated;
+      const change = await ctx.db.$transaction((tx) =>
+        changeDetails(ctx, tx, input),
+      );
+      reportDetails(ctx, change);
+      return change.updated;
     }),
 
   /**
@@ -489,87 +599,49 @@ export const instanceRouter = createTRPCRouter({
     .input(updateInstanceStateInput)
     .mutation(async ({ ctx, input }) => {
       await assertResourceRole(ctx, "instance", input.id);
-      const { updated, changed } = await ctx.db.$transaction(async (tx) => {
-        const instance = await tx.instanceTemplate.findUnique({
-          where: { id: input.id },
-          select: {
-            status: true,
-            InstanceTask: {
-              select: { status: true, ...stepConditionSelect },
-            },
-            InstanceField: {
-              select: { id: true, value: true, required: true },
-            },
-          },
-        });
-        if (!instance) {
-          throw new TRPCError({ code: "NOT_FOUND" });
-        }
+      const change = await ctx.db.$transaction((tx) =>
+        changeStatus(ctx, tx, input),
+      );
+      await reportStatus(ctx, input.value, change);
+      return change.updated;
+    }),
 
-        const include = { template: { select: { name: true } } } as const;
-        // keeps when and by whom it was closed when nothing changes
-        if (
-          input.value === instance.status &&
-          input.value !== ProcessStatus.CANCELLED
-        ) {
-          const current = await tx.instanceTemplate.findUniqueOrThrow({
-            where: { id: input.id },
-            include,
-          });
-          return { updated: current, changed: false };
-        }
-        if (input.value !== ProcessStatus.OPEN) assertOpen(instance);
-
-        if (input.value === ProcessStatus.COMPLETED) {
-          // counted: the signature itself can be large
-          const unsigned = await tx.signature.count({
-            where: { instanceId: input.id, signature: null },
-          });
-          if (!isProcessComplete(completionGaps(instance, unsigned > 0))) {
-            throw new TRPCError({
-              code: "PRECONDITION_FAILED",
-              message:
-                "All steps must be completed (or marked as not applicable), all required fields filled and a required signature given before the process can be completed.",
-            });
-          }
-        }
-
-        const closed = input.value !== ProcessStatus.OPEN;
-        const updated = await tx.instanceTemplate.update({
-          where: { id: input.id },
-          data: {
-            status: input.value,
-            closedAt: closed ? new Date() : null,
-            closedById: closed ? ctx.user.id : null,
-            cancelReason:
-              input.value === ProcessStatus.CANCELLED ? input.reason : null,
-          },
-          include,
-        });
-        await recordProcessEvent(tx, {
-          instanceId: input.id,
-          userId: ctx.user.id,
-          type: STATUS_EVENTS[input.value].history,
-          newValue: updated.cancelReason,
-        });
-        return { updated, changed: true };
-      });
-
-      if (changed) {
-        const event = STATUS_EVENTS[input.value];
-        await audit(ctx.db, {
-          action: event.audit,
-          actor: actorOf(ctx),
-          target: { id: updated.id, name: updated.template.name },
-          team: { id: updated.teamId },
-        });
-        emitWebhookEvent(ctx.db, event.webhook, {
-          teamId: updated.teamId,
-          actorId: ctx.user.id,
-          data: processEventData(updated),
-        });
+  /**
+   * Changes the status, the assignee and the due date of a process together:
+   * all of it or, when one part fails, none. Assignee and due date need an
+   * open process, so `status: OPEN` reopens it before they change, while
+   * completing or cancelling comes after them.
+   */
+  update: protectedProcedure
+    .input(updateInstanceInput)
+    .mutation(async ({ ctx, input }) => {
+      const { id, status, reason, ...details } = input;
+      const teamId = await assertResourceRole(ctx, "instance", id);
+      const changesDetails =
+        details.assigneeId !== undefined || details.dueDate !== undefined;
+      if (changesDetails) {
+        await assertTeamMemberUser(ctx.db, details.assigneeId, teamId);
       }
-      return updated;
+      const reopens = status === ProcessStatus.OPEN;
+      const { reopened, detailsChange, closed } = await ctx.db.$transaction(
+        async (tx) => {
+          const reopened = reopens
+            ? await changeStatus(ctx, tx, { id, value: status })
+            : undefined;
+          const detailsChange = changesDetails
+            ? await changeDetails(ctx, tx, { id, ...details })
+            : undefined;
+          const closed =
+            status !== undefined && !reopens
+              ? await changeStatus(ctx, tx, { id, value: status, reason })
+              : undefined;
+          return { reopened, detailsChange, closed };
+        },
+      );
+      // only once all of it is saved
+      if (reopened) await reportStatus(ctx, ProcessStatus.OPEN, reopened);
+      if (detailsChange) reportDetails(ctx, detailsChange);
+      if (closed && status) await reportStatus(ctx, status, closed);
     }),
 
   /**

@@ -75,6 +75,7 @@ export const updateInstanceStateInput = z
       });
     }
   });
+export type UpdateInstanceStateInput = z.infer<typeof updateInstanceStateInput>;
 
 /** Pages of a process' history, newest first; `cursor` is the last id seen. */
 export const processHistoryInput = z.object({
@@ -100,6 +101,35 @@ export const updateInstanceDetailsInput = z
 export type UpdateInstanceDetailsInput = z.infer<
   typeof updateInstanceDetailsInput
 >;
+
+/**
+ * Status, assignee and due date of a process, changed together: all or
+ * nothing. Changes only the given fields; `reason` says why it is cancelled.
+ */
+export const updateInstanceInput = z
+  .object({
+    id,
+    status: z.nativeEnum(ProcessStatus).optional(),
+    reason: cancelReason.optional(),
+    assigneeId: id.nullable().optional(),
+    dueDate: isoDate.nullable().optional(),
+  })
+  .refine(
+    (value) =>
+      value.status !== undefined ||
+      value.assigneeId !== undefined ||
+      value.dueDate !== undefined,
+    "Nothing to change",
+  )
+  .superRefine((input, ctx) => {
+    if (input.status === ProcessStatus.CANCELLED && !input.reason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "Required to cancel a process",
+      });
+    }
+  });
 
 export const updateInstanceValueInput = z.object({
   id,

@@ -1641,7 +1641,7 @@ Ein Prozess lässt sich nur abschließen, wenn jede zutreffende Aufgabe erledigt
 
 **Request-Body** (`UpdateProcess`)
 
-Nur die gesendeten Felder ändern sich. Bearbeiter und Fälligkeitsdatum lassen sich nur ändern, solange der Prozess offen ist (oder zusammen mit `status: OPEN`).
+Nur die gesendeten Felder ändern sich. Bearbeiter und Fälligkeitsdatum lassen sich nur ändern, solange der Prozess offen ist (oder zusammen mit `status: OPEN`). Scheitert eine der Änderungen, wird keine gespeichert.
 
 | Feld | Typ | Pflicht | Beschreibung |
 | --- | --- | --- | --- |
