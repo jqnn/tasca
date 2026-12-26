@@ -337,6 +337,62 @@ describe("processSchedule.setActive", () => {
     );
   });
 
+  describe("a paused daily schedule", () => {
+    async function resume(nextRunOn: string) {
+      mock.db
+        .processSchedule!.findUnique!.mockResolvedValueOnce({
+          template: { teamId: 7 },
+        })
+        .mockResolvedValueOnce({
+          id: 4,
+          active: false,
+          frequency: "DAILY",
+          interval: 1,
+          weekday: null,
+          dayOfMonth: null,
+          month: null,
+          startDate: day("2026-12-01"),
+          nextRunOn: day(nextRunOn),
+        });
+
+      await createTestCaller(mock).processSchedule.setActive({
+        id: 4,
+        active: true,
+      });
+    }
+
+    it("does not run again on a day it already ran", async () => {
+      // today's process was started, so the next run had moved to tomorrow
+      await resume("2026-12-14");
+
+      expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { active: true, nextRunOn: day("2026-12-14") },
+        }),
+      );
+    });
+
+    it("skips the days it was paused", async () => {
+      await resume("2026-12-10");
+
+      expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { active: true, nextRunOn: day("2026-12-13") },
+        }),
+      );
+    });
+
+    it("still runs today when today's process was not started", async () => {
+      await resume("2026-12-13");
+
+      expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { active: true, nextRunOn: day("2026-12-13") },
+        }),
+      );
+    });
+  });
+
   it("keeps the next run when pausing", async () => {
     mock.db
       .processSchedule!.findUnique!.mockResolvedValueOnce({
