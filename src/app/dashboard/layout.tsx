@@ -7,7 +7,7 @@ import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 import { SidebarComponent } from "~/components/navigation/sidebar/sidebar";
 import { api } from "~/trpc/server";
 import { orNull } from "~/app/dashboard/teams/[id]/team-data";
-import { getDemoConfig } from "~/server/demo/config";
+import { getDemoConfig, PROTECTED_DEMO_USER_NAMES } from "~/server/demo/config";
 import { getLocale } from "next-intl/server";
 import { db } from "~/server/db";
 
@@ -25,8 +25,14 @@ export default async function DashboardLayout({
 
   // Loaded on the server (with the request cookies) instead of via a client suspense query,
   // which would run during SSR without cookies. Fails if the user no longer exists.
-  const role = await orNull(api.user.getRole());
-  if (!role) {
+  const [role, account] = await Promise.all([
+    orNull(api.user.getRole()),
+    db.user.findUnique({
+      where: { id: Number(session.user.id) },
+      select: { userName: true, authMethod: { select: { type: true } } },
+    }),
+  ]);
+  if (!role || !account) {
     redirect("/logout");
   }
 
@@ -43,6 +49,8 @@ export default async function DashboardLayout({
     .catch(() => undefined);
 
   const demo = getDemoConfig();
+  const protectedInDemo =
+    demo.enabled && PROTECTED_DEMO_USER_NAMES.includes(account.userName);
 
   return (
     <SessionProvider session={session}>
@@ -50,6 +58,13 @@ export default async function DashboardLayout({
         <SidebarComponent
           variant="inset"
           role={role}
+          password={
+            account.authMethod.type !== "LOCAL"
+              ? "none"
+              : protectedInDemo
+                ? "locked"
+                : "changeable"
+          }
           demo={
             demo.enabled
               ? { resetIntervalMinutes: demo.resetIntervalMinutes }

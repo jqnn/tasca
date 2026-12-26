@@ -1,6 +1,7 @@
 /**
  * Time report helpers: periods, totals and the CSV export. Client-safe.
  */
+import { csvFile, csvNumber } from "~/lib/csv";
 import { localIsoDate } from "~/lib/project-status";
 
 export const TIME_REPORT_PERIODS = [
@@ -14,7 +15,7 @@ export type TimeReportPeriod = (typeof TIME_REPORT_PERIODS)[number];
 
 /** First and last day (`YYYY-MM-DD`, local) of a period around `today`. */
 export function periodRange(
-  period: TimeReportPeriod,
+  period: TimeReportPeriod | "lastYear",
   today = new Date(),
 ): { from: string; to: string } {
   const year = today.getFullYear();
@@ -42,6 +43,8 @@ export function periodRange(
       return { from: day(year, month - 1, 1), to: day(year, month, 0) };
     case "thisYear":
       return { from: day(year, 0, 1), to: day(year, 11, 31) };
+    case "lastYear":
+      return { from: day(year - 1, 0, 1), to: day(year - 1, 11, 31) };
   }
 }
 
@@ -117,17 +120,7 @@ export function sumTimeReport(
   };
 }
 
-function csvCell(value: string, separator: string) {
-  return /["\r\n]/.test(value) || value.includes(separator)
-    ? `"${value.replaceAll('"', '""')}"`
-    : value;
-}
-
-/**
- * The entries as CSV. German uses `;` and a decimal comma, like spreadsheet
- * programs there expect; other languages use `,` and a decimal point. Starts
- * with a byte order mark so spreadsheets read it as UTF-8.
- */
+/** The entries as a CSV file. */
 export function timeReportCsv(
   entries: readonly ReportEntry[],
   options: {
@@ -144,13 +137,7 @@ export function timeReportCsv(
     unknownUser: string;
   },
 ) {
-  const german = options.locale.toLowerCase().startsWith("de");
-  const separator = german ? ";" : ",";
-  const decimal = (value: number) => {
-    const text = value.toFixed(2);
-    return german ? text.replace(".", ",") : text;
-  };
-  const { headers } = options;
+  const { headers, locale } = options;
   const rows = [
     [
       headers.date,
@@ -169,11 +156,9 @@ export function timeReportCsv(
       entry.task.project.name,
       entry.task.task,
       String(entry.minutes),
-      decimal(entry.minutes / 60),
+      csvNumber((entry.minutes / 60).toFixed(2), locale),
       entry.note ?? "",
     ]),
   ];
-  return `﻿${rows
-    .map((row) => row.map((cell) => csvCell(cell, separator)).join(separator))
-    .join("\r\n")}\r\n`;
+  return csvFile(rows, locale);
 }

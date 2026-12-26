@@ -240,13 +240,30 @@ export const API_TRANSLATION_DE: ApiTranslation = {
         "Sortiert nach Id, einschließlich deaktivierter Vorlagen (`active` ist false), aus denen sich kein Prozess starten lässt.",
       response: "Die Vorlagen.",
     },
+    getTemplate: {
+      summary: "Vorlage abrufen",
+      description:
+        "Enthält ihre Aufgaben und Felder mit deren Ids, z. B. um beim Starten eines Prozesses Startwerte mitzugeben. Erfordert die Teamrolle ADMINISTRATOR oder OWNER.",
+      response: "Die Vorlage.",
+    },
     listProcesses: {
       summary: "Prozesse eines Teams auflisten",
       description:
-        "Sortiert nach Id und seitenweise: Übergib den zurückgegebenen `nextCursor` als `cursor`, um die nächste Seite zu laden. Auf der letzten Seite ist `nextCursor` `null`.",
+        "Standardmäßig nur offene Prozesse, sortiert nach Id. Die Filter lassen sich kombinieren. Seitenweise: Übergib den zurückgegebenen `nextCursor` als `cursor`, um die nächste Seite zu laden. Auf der letzten Seite ist `nextCursor` `null`.",
       response: "Eine Seite mit Prozessen.",
       parameters: {
-        includeCompleted: "Auch abgeschlossene Prozesse zurückgeben.",
+        includeCompleted:
+          "Auch abgeschlossene und abgebrochene Prozesse zurückgeben. Zusammen mit `status` ohne Wirkung.",
+        status: "Nur Prozesse mit diesem Status.",
+        templateId: "Nur Prozesse, die aus dieser Vorlage gestartet wurden.",
+        assigneeId:
+          "Nur Prozesse dieses Bearbeiters, oder `none` für Prozesse ohne Bearbeiter.",
+        startedFrom:
+          "Nur Prozesse, die an diesem Tag oder später gestartet wurden (YYYY-MM-DD, in der Zeitzone des Servers).",
+        startedTo:
+          "Nur Prozesse, die an diesem Tag oder früher gestartet wurden (YYYY-MM-DD, in der Zeitzone des Servers).",
+        query:
+          "Nur Prozesse, in denen jedes Wort vorkommt: im Namen der Vorlage, in einem Feldwert oder im Namen des Bearbeiters oder der Person, die den Prozess gestartet hat.",
         limit: "Seitengröße.",
         cursor: "`nextCursor` der vorherigen Seite.",
       },
@@ -254,7 +271,7 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     createProcess: {
       summary: "Prozess starten",
       description:
-        "Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen und allen Feldern leer. Ist die Vorlage deaktiviert, schlägt das mit 409 fehl.",
+        "Legt einen Prozess aus einer Vorlage des Teams an, mit allen Aufgaben offen. Ein Feld startet mit seinem Wert in `values`, sonst mit dem Standardwert der Vorlage, sonst leer. Ist die Vorlage deaktiviert, schlägt das mit 409 fehl.",
       response: "Der gestartete Prozess.",
     },
     getProcess: {
@@ -264,15 +281,25 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       response: "Der Prozess.",
     },
     updateProcess: {
-      summary: "Prozess ändern, abschließen oder wieder öffnen",
+      summary: "Prozess ändern, abschließen, abbrechen oder wieder öffnen",
       description:
-        "Ein Prozess lässt sich nur abschließen, wenn jede zutreffende Aufgabe erledigt oder als nicht zutreffend markiert ist und alle Felder ausgefüllt sind (sonst 409). Ein abgeschlossener Prozess ist schreibgeschützt, bis er wieder geöffnet wird.",
+        "Ein Prozess lässt sich nur abschließen, wenn jede zutreffende Aufgabe erledigt oder als nicht zutreffend markiert ist, alle Pflichtfelder ausgefüllt sind und eine nötige Unterschrift geleistet ist (sonst 409). Ein offener Prozess lässt sich auch abbrechen, mit einem `cancelReason`. Ein abgeschlossener oder abgebrochener Prozess ist schreibgeschützt, bis er wieder geöffnet wird.",
       response: "Der geänderte Prozess.",
+    },
+    listProcessHistory: {
+      summary: "Verlauf eines Prozesses auflisten",
+      description:
+        "Neueste Einträge zuerst und seitenweise wie die Liste der Prozesse: wer den Prozess gestartet, abgeschlossen, abgebrochen oder unterschrieben hat und wer welchen Wert, welche Aufgabe, welchen Bearbeiter oder welche Fälligkeit geändert hat. Änderungen desselben Werts durch denselben Benutzer innerhalb weniger Minuten sind ein Eintrag.",
+      response: "Eine Seite mit Einträgen.",
+      parameters: {
+        limit: "Seitengröße.",
+        cursor: "`nextCursor` der vorherigen Seite.",
+      },
     },
     updateProcessTask: {
       summary: "Prozessaufgabe ändern",
       description:
-        "Erledigt eine Aufgabe oder öffnet sie wieder, markiert sie als nicht zutreffend oder ändert ihre Notiz.",
+        "Erledigt eine Aufgabe oder öffnet sie wieder, markiert sie als nicht zutreffend oder ändert ihre Notiz, ihren Bearbeiter oder ihre Fälligkeit.",
       response: "Die geänderte Aufgabe.",
       parameters: { taskId: "Id der Prozessaufgabe." },
     },
@@ -291,6 +318,25 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       properties: {
         active:
           "Deaktivierte Vorlagen (false) starten keine neuen Prozesse, Wiederholungen oder Projekte; ihre bestehenden Prozesse bleiben erhalten.",
+      },
+    },
+    TemplateTask: {
+      properties: {
+        description:
+          "Anleitung, mit Zeilenumbrüchen. Kann Links und Befehle in Backticks enthalten, die die Weboberfläche formatiert.",
+        condition:
+          "Die Aufgabe trifft nur zu, solange das SELECT-Feld `fieldId` einen der `values` hat; `null`, wenn sie immer zutrifft.",
+        assignee: "Wer sich in neuen Prozessen um die Aufgabe kümmert.",
+        dueAfterDays:
+          "Fälligkeit der Aufgabe in neuen Prozessen, in Tagen nach deren Start.",
+      },
+    },
+    TemplateField: {
+      properties: {
+        options: "Nur SELECT: die Auswahlmöglichkeiten.",
+        required:
+          "Ob das Feld ausgefüllt sein muss, bevor ein Prozess abgeschlossen werden kann.",
+        defaultValue: "Wert, mit dem das Feld in neuen Prozessen startet.",
       },
     },
     Me: { properties: { role: "Globale Rolle." } },
@@ -328,6 +374,8 @@ export const API_TRANSLATION_DE: ApiTranslation = {
     },
     Process: {
       properties: {
+        closedAt: "Wann der Prozess abgeschlossen oder abgebrochen wurde.",
+        cancelReason: "Warum der Prozess abgebrochen wurde; sonst `null`.",
         scheduleId:
           "Die Wiederholung, die den Prozess gestartet hat; `null`, wenn er von Hand gestartet wurde.",
         assignee: "Teammitglied, das für den Prozess verantwortlich ist.",
@@ -354,6 +402,8 @@ export const API_TRANSLATION_DE: ApiTranslation = {
         assignee: "Bearbeiter der Prozesse, die die Wiederholung startet.",
         dueAfterDays:
           "Fälligkeit der Prozesse, die die Wiederholung startet, in Tagen nach ihrem Start.",
+        values:
+          "Was in den gestarteten Prozessen schon ausgefüllt ist; andere Felder starten mit dem Standardwert der Vorlage.",
       },
     },
     CreateSchedule: {
@@ -373,6 +423,8 @@ export const API_TRANSLATION_DE: ApiTranslation = {
           "Ein Mitglied des Teams der Vorlage; Bearbeiter der Prozesse, die die Wiederholung startet.",
         dueAfterDays:
           "Fälligkeit der Prozesse, die die Wiederholung startet, in Tagen nach ihrem Start.",
+        values:
+          "Was in den gestarteten Prozessen schon ausgefüllt ist, nach Vorlagenfeld (Ids wie in `GET /templates/{templateId}`), z. B. immer derselbe Server. Andere Felder starten mit dem Standardwert der Vorlage. Ersetzt alle Werte; eine leere Liste entfernt sie.",
       },
     },
     UpdateSchedule: {
@@ -389,18 +441,30 @@ export const API_TRANSLATION_DE: ApiTranslation = {
           "Ein Mitglied des Teams der Vorlage; Bearbeiter der Prozesse, die die Wiederholung startet.",
         dueAfterDays:
           "Fälligkeit der Prozesse, die die Wiederholung startet, in Tagen nach ihrem Start.",
+        values:
+          "Was in den gestarteten Prozessen schon ausgefüllt ist, nach Vorlagenfeld (Ids wie in `GET /templates/{templateId}`), z. B. immer derselbe Server. Andere Felder starten mit dem Standardwert der Vorlage. Ersetzt alle Werte; eine leere Liste entfernt sie.",
       },
     },
     ProcessDetail: {
       properties: {
+        closedBy: "Wer den Prozess abgeschlossen oder abgebrochen hat.",
         signature:
           "Unterschriften lassen sich nur in der Weboberfläche leisten; das Bild wird nicht ausgegeben.",
+        signerName: "Name, den die unterschreibende Person angegeben hat.",
+        signedBy: "Benutzer, dessen Konto zum Unterschreiben verwendet wurde.",
+        changedAfterSigning:
+          "Wann nach der Unterschrift zuletzt ein Feldwert geändert wurde; `null`, wenn keiner geändert wurde.",
         templateChanged:
           "Die Vorlage wurde geändert, seit der Prozess gestartet wurde. Ein Prozess behält die Felder und Aufgaben, mit denen er gestartet wurde; in der Weboberfläche lässt er sich auf den aktuellen Stand der Vorlage bringen.",
       },
     },
     ProcessTask: {
       properties: {
+        description:
+          "Anleitung, mit Zeilenumbrüchen. Kann Links und Befehle in Backticks enthalten, die die Weboberfläche formatiert.",
+        assignee:
+          "Teammitglied, das sich um die Aufgabe kümmert; bei `null` übernimmt das der Bearbeiter des Prozesses.",
+        dueDate: "Tag, bis zu dem die Aufgabe erledigt sein soll.",
         status: "SKIPPED = als nicht zutreffend markiert.",
         applicable:
           "`false` bei einer bedingten Aufgabe, deren Bedingung (ein Wert eines Auswahlfelds) nicht erfüllt ist. Solche Aufgaben verhindern nicht, dass der Prozess abgeschlossen wird.",
@@ -412,6 +476,20 @@ export const API_TRANSLATION_DE: ApiTranslation = {
       properties: {
         value: "Leer, bis das Feld ausgefüllt ist.",
         options: "Nur SELECT: die Auswahlmöglichkeiten.",
+        required:
+          "Ob das Feld ausgefüllt sein muss, bevor der Prozess abgeschlossen werden kann.",
+      },
+    },
+    ProcessEvent: {
+      properties: {
+        user: "Wer es war; `null` bei einer Wiederholung oder wenn es nicht bekannt ist.",
+        targetId: "Id der Aufgabe oder des Felds, um das es geht.",
+        targetName:
+          "Titel der Aufgabe oder Bezeichnung des Felds zu diesem Zeitpunkt.",
+        oldValue:
+          "Was ein Wert, eine Notiz, ein Bearbeiter (mit Namen) oder eine Fälligkeit vorher war; `null`, wenn es leer war.",
+        newValue:
+          "Was daraus wurde. Bei SIGNED der Name der unterschreibenden Person, bei CANCELLED der Grund.",
       },
     },
     CreateTask: {
@@ -443,23 +521,29 @@ export const API_TRANSLATION_DE: ApiTranslation = {
         templateId: "Eine Vorlage desselben Teams.",
         assigneeId: "Ein Mitglied des Teams.",
         dueDate: "Kalendertag, YYYY-MM-DD.",
+        values:
+          "Startwerte nach Vorlagenfeld (Ids wie in `GET /templates/{templateId}`). Andere Felder starten mit dem Standardwert der Vorlage.",
       },
     },
     UpdateProcess: {
       description:
         "Nur die gesendeten Felder ändern sich. Bearbeiter und Fälligkeitsdatum lassen sich nur ändern, solange der Prozess offen ist (oder zusammen mit `status: OPEN`).",
       properties: {
+        cancelReason:
+          "Warum der Prozess abgebrochen wird. Pflicht mit `status: CANCELLED`, sonst nicht erlaubt.",
         assigneeId: "Ein Mitglied des Teams; `null` entfernt den Bearbeiter.",
         dueDate: "Kalendertag, YYYY-MM-DD; `null` entfernt ihn.",
       },
     },
     UpdateProcessTask: {
       description:
-        "Sende `completed` oder `status` (nicht beides), eine `note` oder beides.",
+        "Nur die gesendeten Felder ändern sich. Sende `completed` oder `status`, nicht beides.",
       properties: {
         completed: "`true` erledigt die Aufgabe, `false` öffnet sie wieder.",
         status: "SKIPPED markiert die Aufgabe als nicht zutreffend.",
         note: "`null` oder ein leerer Text entfernt die Notiz.",
+        assigneeId: "Ein Mitglied des Teams; `null` entfernt den Bearbeiter.",
+        dueDate: "Kalendertag, YYYY-MM-DD; `null` entfernt ihn.",
       },
     },
     Error: {

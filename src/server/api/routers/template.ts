@@ -47,7 +47,8 @@ export const templateRouter = createTRPCRouter({
     return ctx.db.template.findUnique({
       where: { id: input.id },
       include: {
-        TemplateTask: true,
+        createdBy: { select: publicUserSelect },
+        TemplateTask: { include: { assignee: { select: publicUserSelect } } },
         TemplateField: true,
       },
     });

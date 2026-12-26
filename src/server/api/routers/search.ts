@@ -6,17 +6,13 @@ import {
 } from "~/server/api/trpc";
 import { searchInput } from "~/lib/validators";
 import {
+  everyWord,
   processSearchSummary,
   SEARCH_RESULTS_PER_KIND,
   searchWords,
 } from "~/lib/search";
 
 const teamSelect = { select: { name: true, personal: true } } as const;
-
-/** Every word has to occur in at least one of the given text columns. */
-function everyWord<T>(words: string[], match: (word: string) => T[]) {
-  return words.map((word) => ({ OR: match(word) }));
-}
 
 export const searchRouter = createTRPCRouter({
   /**

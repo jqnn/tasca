@@ -368,6 +368,11 @@ function Attention({ stats }: { stats: Stats }) {
   if (stats.users.byRole.ADMINISTRATOR === 1) {
     issues.push(t("admin.health.singleAdmin"));
   }
+  if (stats.teams.withoutOwner > 0) {
+    issues.push(
+      t("admin.health.withoutOwner", { count: stats.teams.withoutOwner }),
+    );
+  }
   if (stats.processes.stale > 0) {
     issues.push(
       t("admin.health.stale", {

@@ -1,10 +1,13 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import type { TemplateField, TemplateTask } from "@prisma/client";
-import { api } from "~/trpc/react";
+import { api, type RouterOutputs } from "~/trpc/react";
 import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
 import { TextField } from "~/components/forms/text-field";
+import { TextareaField } from "~/components/forms/textarea-field";
 import { SelectField } from "~/components/forms/select-field";
+import { NumberField } from "~/components/forms/number-field";
+import { MemberSelectField } from "~/components/forms/member-select-field";
 import {
   createTemplateTaskFormSchema,
   type TemplateTaskFormInput,
@@ -17,8 +20,35 @@ import {
   FormLabel,
   FormMessage,
 } from "~/components/ui/form";
+import { StepText } from "~/components/instance/step-text";
 import { stringList } from "~/lib/process-fields";
-import { TASK_MAX } from "~/lib/validators/limits";
+import { hasStepTextMarks } from "~/lib/step-text";
+import {
+  DUE_AFTER_DAYS_MAX,
+  STEP_DESCRIPTION_MAX,
+  TASK_MAX,
+} from "~/lib/validators/limits";
+
+/** A step of a template with the person who takes care of it. */
+export type TemplateStep = NonNullable<
+  RouterOutputs["template"]["find"]
+>["TemplateTask"][number];
+
+/** How the instructions will look, once there is more to them than text. */
+function InstructionsPreview({ text }: { text: string }) {
+  const t = useTranslations("forms.templateTask");
+  // typing stays fluent in long instructions
+  const shown = React.useDeferredValue(text);
+  if (!hasStepTextMarks(shown)) return null;
+  return (
+    <div className="grid gap-1.5">
+      <p className="text-sm font-medium">{t("preview")}</p>
+      <div className="max-h-60 overflow-y-auto rounded-md border p-3">
+        <StepText text={shown} />
+      </div>
+    </div>
+  );
+}
 
 /**
  * Creates a template step, or edits `task` when given. A step can depend on
@@ -27,6 +57,7 @@ import { TASK_MAX } from "~/lib/validators/limits";
  */
 export default function CreateTemplateTaskDialog({
   templateId,
+  teamId,
   order,
   task,
   fields,
@@ -35,8 +66,9 @@ export default function CreateTemplateTaskDialog({
   onCreate,
 }: {
   templateId: number;
+  teamId: number;
   order: number;
-  task?: TemplateTask | null;
+  task?: TemplateStep | null;
   /** The template's fields; choice lists can be conditions. */
   fields: TemplateField[];
   open: boolean;
@@ -57,6 +89,8 @@ export default function CreateTemplateTaskDialog({
     conditionFieldId:
       task?.conditionFieldId != null ? String(task.conditionFieldId) : "none",
     conditionValues: stringList(task?.conditionValues),
+    assigneeId: task?.assigneeId != null ? String(task.assigneeId) : "none",
+    dueAfterDays: task?.dueAfterDays ?? undefined,
   };
 
   return (
@@ -76,6 +110,7 @@ export default function CreateTemplateTaskDialog({
       submitLabel={editing ? t("common.save") : t("common.add")}
       schema={createTemplateTaskFormSchema}
       defaultValues={defaultValues}
+      contentClassName="sm:max-w-lg"
       onSubmit={async (values, form) => {
         const saved = task
           ? await updateMutation.mutateAsync({ ...values, id: task.id })
@@ -102,13 +137,34 @@ export default function CreateTemplateTaskDialog({
               required
               maxLength={TASK_MAX}
             />
-            <TextField
+            <TextareaField
               control={control}
               name="description"
-              label={t("common.description")}
+              label={t("forms.templateTask.instructions")}
+              description={t("forms.templateTask.instructionsHint")}
               required
-              maxLength={1000}
+              maxLength={STEP_DESCRIPTION_MAX}
+              className="max-h-80 min-h-28"
             />
+            <InstructionsPreview text={watch("description")} />
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <MemberSelectField
+                control={control}
+                name="assigneeId"
+                label={t("forms.templateTask.assignee")}
+                description={t("forms.templateTask.assigneeHint")}
+                teamId={teamId}
+                current={task?.assignee}
+              />
+              <NumberField
+                control={control}
+                name="dueAfterDays"
+                label={t("forms.templateTask.dueAfterDays")}
+                description={t("forms.templateTask.dueAfterDaysHint")}
+                min={0}
+                max={DUE_AFTER_DAYS_MAX}
+              />
+            </div>
             {choiceFields.length === 0 ? (
               <p className="text-muted-foreground text-xs">
                 {t("forms.templateTask.noChoiceFields")}

@@ -122,6 +122,7 @@ export default function TemplateDetail({
         <TabsContent value="tasks">
           <TemplateTaskTable
             templateId={template.id}
+            teamId={template.teamId}
             tasks={template.TemplateTask ?? []}
             fields={template.TemplateField ?? []}
           />
@@ -130,6 +131,7 @@ export default function TemplateDetail({
           <TemplateSchedules
             templateId={template.id}
             teamId={template.teamId}
+            fields={template.TemplateField ?? []}
             active={template.active}
           />
         </TabsContent>

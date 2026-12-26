@@ -1,8 +1,4 @@
-import {
-  createTRPCRouter,
-  protectedProcedure,
-  publicUserSelect,
-} from "~/server/api/trpc";
+import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { processListInclude } from "~/server/api/routers/instances";
 import {
   OVERVIEW_COMPLETED_DAYS,
@@ -10,11 +6,14 @@ import {
 } from "~/lib/team-overview";
 import {
   countBy,
+  groupMySteps,
   HOME_LIST_LIMIT,
   mergeMyWork,
   MY_WORK_LIMIT,
   summarizeTeams,
 } from "~/lib/home-overview";
+import { isStepVisible } from "~/lib/process-fields";
+import { teamOwnerInclude, withOwner } from "~/server/team-ownership";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -35,7 +34,7 @@ export const homeRouter = createTRPCRouter({
             id: true,
             name: true,
             personal: true,
-            createdBy: { select: publicUserSelect },
+            ...teamOwnerInclude,
           },
         },
       },
@@ -70,6 +69,7 @@ export const homeRouter = createTRPCRouter({
       unassignedTasks,
       myTasks,
       assignedProcesses,
+      assignedSteps,
       myProcessCount,
       myProcesses,
       inviteCount,
@@ -134,6 +134,35 @@ export const homeRouter = createTRPCRouter({
           team: { select: { name: true, personal: true } },
         },
       }),
+      ctx.db.instanceTask.findMany({
+        where: { status: "OPEN", assigneeId: userId, instance: openProcess },
+        orderBy: [
+          { dueDate: { sort: "asc", nulls: "last" } },
+          { order: "asc" },
+          { id: "asc" },
+        ],
+        select: {
+          id: true,
+          title: true,
+          dueDate: true,
+          conditionFieldId: true,
+          conditionValues: true,
+          instance: {
+            select: {
+              id: true,
+              teamId: true,
+              assigneeId: true,
+              dueDate: true,
+              createdAt: true,
+              team: { select: { name: true, personal: true } },
+              template: { select: { name: true } },
+              InstanceField: {
+                select: { id: true, value: true, label: true, order: true },
+              },
+            },
+          },
+        },
+      }),
       ctx.db.instanceTemplate.count({ where: myOpenProcess }),
       ctx.db.instanceTemplate.findMany({
         where: myOpenProcess,
@@ -157,17 +186,26 @@ export const homeRouter = createTRPCRouter({
     const toMap = (rows: { teamId: number; _count: { _all: number } }[]) =>
       new Map(rows.map((row) => [row.teamId, row._count._all]));
 
-    const teams = summarizeTeams(memberships, {
-      openProcesses: toMap(openProcessesByTeam),
-      openProjects: toMap(openProjectsByTeam),
-      myWork: countBy(
-        [
-          ...myTaskTeams.map((task) => task.project.teamId),
-          ...assignedProcessTeams.map((process) => process.teamId),
-        ],
-        (teamId) => teamId,
+    const mySteps = groupMySteps(
+      assignedSteps.filter((step) =>
+        isStepVisible(step, step.instance.InstanceField),
       ),
-    });
+      userId,
+    );
+    const myWorkTeams = [
+      ...myTaskTeams.map((task) => task.project.teamId),
+      ...assignedProcessTeams.map((process) => process.teamId),
+      ...mySteps.map(({ step }) => step.instance.teamId),
+    ];
+
+    const teams = summarizeTeams(
+      memberships.map(({ role, team }) => ({ role, team: withOwner(team) })),
+      {
+        openProcesses: toMap(openProcessesByTeam),
+        openProjects: toMap(openProjectsByTeam),
+        myWork: countBy(myWorkTeams, (teamId) => teamId),
+      },
+    );
 
     const sum = (key: "openProcesses" | "openProjects") =>
       teams.reduce((total, team) => total + team[key], 0);
@@ -175,7 +213,7 @@ export const homeRouter = createTRPCRouter({
     return {
       role: ctx.user.role,
       counts: {
-        myWork: myTaskTeams.length + assignedProcessTeams.length,
+        myWork: myWorkTeams.length,
         openProcesses: sum("openProcesses"),
         staleProcesses,
         completedProcesses,
@@ -185,7 +223,11 @@ export const homeRouter = createTRPCRouter({
         invites: inviteCount,
       },
       teams,
-      myWork: mergeMyWork(assignedProcesses, myTasks),
+      myWork: mergeMyWork({
+        processes: assignedProcesses,
+        steps: mySteps,
+        tasks: myTasks,
+      }),
       myProcesses,
       invites,
     };

@@ -70,20 +70,43 @@ describe("demo data", () => {
   const checkProcesses = (
     templates: readonly DemoTemplate[],
     processes: readonly DemoProcess[],
+    members: readonly string[],
   ) => {
+    for (const { fields, tasks, schedules = [] } of templates) {
+      for (const { assignee } of [...tasks, ...schedules]) {
+        if (assignee) expect(members).toContain(assignee);
+      }
+      for (const schedule of schedules) {
+        expect(schedule.values).toHaveLength(fields.length);
+        // otherwise its next process would start right after the reset
+        expect(schedule.lastRunDaysAgo).toBeLessThanOrEqual(27);
+      }
+    }
     for (const process of processes) {
       const template = templates.find((t) => t.key === process.template);
       expect(template, process.template).toBeDefined();
       expect(process.values).toHaveLength(template!.fields.length);
       expect(process.done).toBeLessThanOrEqual(template!.tasks.length);
       expect(users.has(process.createdBy)).toBe(true);
+      if (process.assignee) expect(members).toContain(process.assignee);
+      if (process.schedule !== undefined) {
+        const schedule = template!.schedules?.[process.schedule];
+        expect(schedule?.lastRunDaysAgo).toBe(process.startedDaysAgo);
+      }
 
-      // completed processes must satisfy the same rule as the app
+      const closed = process.closedDaysAgo ?? process.cancelled?.daysAgo;
+      if (closed !== undefined) {
+        expect(closed).toBeLessThanOrEqual(process.startedDaysAgo);
+      }
+      // completed processes must satisfy the same rules as in the app
       if (process.closedDaysAgo !== undefined) {
+        expect(process.cancelled).toBeUndefined();
         expect(process.done).toBe(template!.tasks.length);
-        expect(process.values.every((value) => value !== "")).toBe(true);
-        expect(process.closedDaysAgo).toBeLessThanOrEqual(
-          process.startedDaysAgo,
+        template!.fields.forEach((field, index) => {
+          if (!field.optional) expect(process.values[index]).not.toBe("");
+        });
+        expect(process.signedBy !== undefined).toBe(
+          template!.needsSignature === true,
         );
       }
     }
@@ -96,12 +119,12 @@ describe("demo data", () => {
   });
 
   it("references existing templates and users", () => {
-    checkProcesses(DEMO_PERSONAL_TEMPLATES, DEMO_PERSONAL_PROCESSES);
+    checkProcesses(DEMO_PERSONAL_TEMPLATES, DEMO_PERSONAL_PROCESSES, ["demo"]);
 
     for (const team of DEMO_TEAMS) {
-      checkProcesses(team.templates ?? [], team.processes ?? []);
-
       const members = [team.owner, ...team.members.map((m) => m.user)];
+      checkProcesses(team.templates ?? [], team.processes ?? [], members);
+
       expect(new Set(members).size).toBe(members.length);
       for (const invite of team.invites ?? []) {
         expect(members).not.toContain(invite);
@@ -126,7 +149,7 @@ describe("createDemoSignature", () => {
 
     const png = Buffer.from(signature.split(",")[1]!, "base64");
     expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
-    expect(png.readUInt32BE(16)).toBe(800); // width
-    expect(png.readUInt32BE(20)).toBe(400); // height
+    expect(png.readUInt32BE(16)).toBe(560); // width
+    expect(png.readUInt32BE(20)).toBe(176); // height
   });
 });

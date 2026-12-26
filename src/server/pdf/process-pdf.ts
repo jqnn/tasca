@@ -35,6 +35,8 @@ export type ProcessReport = {
     /** PNG; `null` when not signed yet. */
     image: Buffer | null;
     emptyText: string;
+    /** Below the signature: who signed and when, and what to know about it. */
+    notes: string[];
   } | null;
   /** Footer of each page, e.g. "Created with tasca … · Page 1 of 2". */
   footer: (page: number, pages: number) => string;
@@ -185,8 +187,12 @@ class Layout {
     this.y -= 4;
   }
 
-  heading(text: string) {
-    this.ensure(40);
+  /**
+   * A section heading. It never ends a page: `next` is the height of what
+   * has to follow it there, by default the first lines of the section.
+   */
+  heading(text: string, next = 40) {
+    this.ensure(40 + next);
     this.gap(14);
     this.text(text, { size: 13, font: this.bold });
     this.rule();
@@ -323,13 +329,16 @@ export async function renderProcessPdf(report: ProcessReport) {
   }
 
   if (report.signature) {
-    layout.heading(report.signature.title);
     if (report.signature.image) {
       const image = await doc.embedPng(report.signature.image);
       const scale = Math.min(260 / image.width, 110 / image.height, 1);
       const width = image.width * scale;
       const height = image.height * scale;
-      layout.ensure(height + 20);
+      // stays together with what is said about it, up to two lines per note
+      layout.heading(
+        report.signature.title,
+        height + 14 + report.signature.notes.length * 2 * 9 * 1.35,
+      );
       layout.gap(height + 6);
       layout.page.drawImage(image, {
         x: MARGIN.x,
@@ -345,7 +354,11 @@ export async function renderProcessPdf(report: ProcessReport) {
       });
       layout.gap(8);
     } else {
+      layout.heading(report.signature.title);
       layout.text(report.signature.emptyText, { color: MUTED });
+    }
+    for (const note of report.signature.notes) {
+      layout.text(note, { size: 9, color: MUTED });
     }
   }
 

@@ -4,15 +4,19 @@ import * as React from "react";
 import Link from "next/link";
 import { type ColumnDef } from "@tanstack/react-table";
 import { useFormatter, useTranslations } from "next-intl";
+import type { TemplateField } from "@prisma/client";
 import { IconRepeat } from "@tabler/icons-react";
 import { api } from "~/trpc/react";
 import { DataTable } from "~/components/table/data-table";
+import { CellText } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { StatusBadge } from "~/components/ui/status-badge";
+import { isIsoDate } from "~/lib/process-fields";
 import { showErrorToast, showToast } from "~/lib/utils";
+import { isoDateToDate } from "~/lib/validators/project";
 import ScheduleDialog, {
   type ProcessSchedule,
   useCalendarNames,
@@ -65,10 +69,12 @@ export function useScheduleText() {
 export default function TemplateSchedules({
   templateId,
   teamId,
+  fields,
   active,
 }: {
   templateId: number;
   teamId: number;
+  fields: TemplateField[];
   /** Deactivated templates get no new schedules; existing ones wait. */
   active: boolean;
 }) {
@@ -78,6 +84,10 @@ export default function TemplateSchedules({
   const utils = api.useUtils();
   const query = api.processSchedule.findByTemplate.useQuery({ templateId });
   const schedules = query.data;
+  const sortedFields = React.useMemo(
+    () => [...fields].sort((a, b) => a.order - b.order),
+    [fields],
+  );
 
   const [dialog, setDialog] = React.useState<{
     schedule: ProcessSchedule | null;
@@ -128,6 +138,20 @@ export default function TemplateSchedules({
     [format],
   );
 
+  /** "Server: srv-01, Raum: 2.14", what tells schedules apart. */
+  const fixedValues = React.useCallback(
+    (schedule: ProcessSchedule) =>
+      schedule.FieldValue.map(({ field, fieldId, value }) => {
+        const type = fields.find((field) => field.id === fieldId)?.fieldType;
+        return `${field.label}: ${
+          type === "DATE" && isIsoDate(value)
+            ? day(isoDateToDate(value))
+            : value
+        }`;
+      }).join(", "),
+    [fields, day],
+  );
+
   const columns = React.useMemo<ColumnDef<ProcessSchedule>[]>(
     () => [
       {
@@ -139,6 +163,11 @@ export default function TemplateSchedules({
             <p className="text-muted-foreground text-xs">
               {t("team.schedules.since", { date: day(row.original.startDate) })}
             </p>
+            {row.original.FieldValue.length > 0 && (
+              <CellText className="text-muted-foreground text-xs">
+                {fixedValues(row.original)}
+              </CellText>
+            )}
           </div>
         ),
       },
@@ -218,6 +247,7 @@ export default function TemplateSchedules({
     [
       t,
       day,
+      fixedValues,
       format,
       scheduleText,
       schedules,
@@ -233,6 +263,7 @@ export default function TemplateSchedules({
       {dialog && (
         <ScheduleDialog
           teamId={teamId}
+          fields={sortedFields}
           // a fresh form per schedule
           key={dialog.schedule?.id ?? "new"}
           templateId={templateId}

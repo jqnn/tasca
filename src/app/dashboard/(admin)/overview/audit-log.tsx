@@ -27,11 +27,9 @@ import {
   type AuditCategory,
 } from "~/lib/audit";
 import { messageKey, type Translator } from "~/lib/i18n";
-import { cn } from "~/lib/utils";
+import { cn, pastOrNow } from "~/lib/utils";
+import { AUDIT_PAGE_SIZE } from "~/lib/validators";
 import { Section } from "~/app/dashboard/(admin)/overview/section";
-
-/** Must match the prefetch in the overview page. */
-export const AUDIT_PAGE_SIZE = 25;
 
 type Entry = RouterOutputs["admin"]["auditLog"]["entries"][number];
 type CategoryFilter = AuditCategory | "all";
@@ -172,17 +170,19 @@ export function AuditLog() {
   );
 }
 
-/** "from → to" for role changes; null for other details. */
-function describeChange(t: Translator, details: Entry["details"]) {
+/** "from → to" of a role or an owner; null for other details. */
+function describeChange(t: Translator, { action, details }: Entry) {
   if (!details || typeof details !== "object" || Array.isArray(details)) {
     return null;
   }
   const { from, to } = details as { from?: unknown; to?: unknown };
   if (typeof from !== "string" || typeof to !== "string") return null;
 
-  const label = (role: string) => {
-    const key = messageKey(`common.roles.${role.toLowerCase()}`);
-    return t.has(key) ? t(key) : role;
+  const label = (value: string) => {
+    // the owner is a user name, which may read like a role
+    if (action === "TEAM_OWNER_CHANGED") return value;
+    const key = messageKey(`common.roles.${value.toLowerCase()}`);
+    return t.has(key) ? t(key) : value;
   };
   return t("admin.audit.change", { from: label(from), to: label(to) });
 }
@@ -227,7 +227,7 @@ function AuditRow({ entry }: { entry: Entry }) {
         ),
       })
     : entry.action;
-  const change = describeChange(t, entry.details);
+  const change = describeChange(t, entry);
 
   return (
     <li className="flex items-start gap-3 px-4 py-3">
@@ -267,8 +267,10 @@ function AuditRow({ entry }: { entry: Entry }) {
           timeStyle: "medium",
         })}
         className="text-muted-foreground shrink-0 pt-0.5 text-xs whitespace-nowrap tabular-nums"
+        // "2 minutes ago" can be a minute older by the time the browser renders
+        suppressHydrationWarning
       >
-        {format.relativeTime(entry.createdAt, now)}
+        {format.relativeTime(pastOrNow(entry.createdAt, now), now)}
       </time>
     </li>
   );

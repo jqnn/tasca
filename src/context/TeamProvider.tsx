@@ -5,7 +5,7 @@ import { createContext, type ReactNode, useContext } from "react";
 
 type TeamData = {
   memberCount: number;
-  createdBy: {
+  owner: {
     displayName: string | null;
     id: number;
     userName: string;

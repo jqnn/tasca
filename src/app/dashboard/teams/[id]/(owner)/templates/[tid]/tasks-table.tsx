@@ -3,25 +3,31 @@
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
-import type { TemplateField, TemplateTask } from "@prisma/client";
+import type { TemplateField } from "@prisma/client";
 import { SortableDataTable } from "~/components/table/sortable-table";
 import { api } from "~/trpc/react";
 import { showErrorToast, showToast } from "~/lib/utils";
 import { textColumn } from "~/components/table/table";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import TableActions from "~/components/table/table-actions";
-import CreateTemplateTaskDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-task";
+import CreateTemplateTaskDialog, {
+  type TemplateStep,
+} from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-task";
 import { useTranslations } from "next-intl";
 import { IconListCheck } from "@tabler/icons-react";
+import { personName } from "~/components/instance/process-people";
 import { stringList } from "~/lib/process-fields";
+import { stepTextSummary } from "~/lib/step-text";
 
 export default function TemplateTaskTable({
   templateId,
+  teamId,
   tasks,
   fields,
 }: {
   templateId: number;
-  tasks: TemplateTask[];
+  teamId: number;
+  tasks: TemplateStep[];
   fields: TemplateField[];
 }) {
   const t = useTranslations();
@@ -46,10 +52,41 @@ export default function TemplateTaskTable({
     onError: (error) => showErrorToast(t, error),
   });
 
-  const columns = React.useMemo<ColumnDef<TemplateTask>[]>(
+  const columns = React.useMemo<ColumnDef<TemplateStep>[]>(
     () => [
       textColumn("task", t("team.common.task")),
-      textColumn("description", t("common.description")),
+      textColumn(
+        "description",
+        t("forms.templateTask.instructions"),
+        stepTextSummary,
+      ),
+      {
+        id: "people",
+        header: t("team.templates.people"),
+        cell: ({ row: { original: step } }) => {
+          if (!step.assignee && step.dueAfterDays === null) return null;
+          return (
+            <div>
+              <p>
+                {step.assignee ? (
+                  personName(step.assignee)
+                ) : (
+                  <span className="text-muted-foreground">
+                    {t("team.process.unassigned")}
+                  </span>
+                )}
+              </p>
+              {step.dueAfterDays !== null && (
+                <p className="text-muted-foreground text-xs">
+                  {t("team.templates.dueAfterDays", {
+                    days: step.dueAfterDays,
+                  })}
+                </p>
+              )}
+            </div>
+          );
+        },
+      },
       {
         id: "condition",
         header: t("team.templates.condition"),
@@ -100,6 +137,7 @@ export default function TemplateTaskTable({
           <CreateTemplateTaskDialog
             fields={fields}
             templateId={templateId}
+            teamId={teamId}
             order={tableData.length + 1}
             open={createOpen}
             setOpen={setCreateOpen}
@@ -113,6 +151,7 @@ export default function TemplateTaskTable({
           <CreateTemplateTaskDialog
             fields={fields}
             templateId={templateId}
+            teamId={teamId}
             order={0}
             task={tasks.find((task) => task.id === editId)}
             open={true}

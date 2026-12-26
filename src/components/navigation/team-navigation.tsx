@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "~/context/SessionProvider";
 import { useTranslations } from "next-intl";
 import {
+  IconArrowsExchange,
   IconDots,
   IconLogout,
   IconSettings,
@@ -20,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
+import { TeamOwnerDialog } from "~/components/dialogs/team-owner-dialog";
 import { useTeam } from "~/context/TeamProvider";
 import { cn } from "~/lib/utils";
 
@@ -76,12 +78,50 @@ export function TeamTabs({ teamId }: { teamId: number }) {
   );
 }
 
+/** Lets the owner hand the team over to another member. */
+export function TransferTeamDialog({
+  setOpen,
+}: {
+  setOpen: (open: boolean) => void;
+}) {
+  const t = useTranslations();
+  const router = useRouter();
+  const { team } = useTeam();
+  const utils = api.useUtils();
+  const members = api.teamMember.findAll.useQuery({ id: team.id });
+  const mutation = api.teamMember.transferOwnership.useMutation();
+
+  return (
+    <TeamOwnerDialog
+      title={t("team.owner.transfer.title")}
+      description={t("team.owner.transfer.description")}
+      submitLabel={t("team.owner.transfer.action")}
+      team={team.name}
+      candidates={(members.data ?? [])
+        .filter((member) => member.role !== "OWNER" && member.user.active)
+        .map((member) => member.user)}
+      query={members}
+      setOpen={setOpen}
+      onSubmit={async (userId) => {
+        await mutation.mutateAsync({ teamId: team.id, userId });
+        void utils.teamMember.invalidate();
+        void utils.team.invalidate();
+        // the members page is for the owner only; the new role comes with
+        // the team's layout
+        router.push(`/dashboard/teams/${team.id}/overview`);
+        router.refresh();
+      }}
+    />
+  );
+}
+
 /** Team-level actions (leave or delete), tucked away behind a menu. */
 export function TeamActionsMenu({ teamId }: { teamId: number }) {
   const t = useTranslations();
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
-  const { userRole: role } = useTeam();
+  const [transferOpen, setTransferOpen] = React.useState(false);
+  const { team, userRole: role } = useTeam();
   const { data: session } = useSession();
 
   const deleteMutation = api.team.delete.useMutation();
@@ -117,6 +157,12 @@ export function TeamActionsMenu({ teamId }: { teamId: number }) {
               </Link>
             </DropdownMenuItem>
           )}
+          {isOwner && !team.personal && (
+            <DropdownMenuItem onSelect={() => setTransferOpen(true)}>
+              <IconArrowsExchange aria-hidden="true" />
+              {t("team.owner.transfer.menu")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setConfirmOpen(true)}
@@ -130,6 +176,8 @@ export function TeamActionsMenu({ teamId }: { teamId: number }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {transferOpen && <TransferTeamDialog setOpen={setTransferOpen} />}
 
       {confirmOpen &&
         (isOwner ? (

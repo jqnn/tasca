@@ -2,9 +2,19 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { stringList } from "~/lib/process-fields";
+import {
+  checkFieldValue,
+  initialFieldValue,
+  stringList,
+} from "~/lib/process-fields";
+import { localToday } from "~/lib/process-schedule";
+import type { FieldValues } from "~/lib/validators";
+import type { db as appDb } from "~/server/db";
+import { recordProcessEvent } from "~/server/process-history";
 
 type Tx = Prisma.TransactionClient;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What a process copies from its template. */
 const templateContent = {
@@ -32,6 +42,7 @@ function fieldSnapshot(field: TemplateFieldRow) {
     fieldType: field.fieldType,
     options:
       field.fieldType === "SELECT" ? jsonList(field.options) : Prisma.DbNull,
+    required: field.required,
     order: field.order,
   };
 }
@@ -57,24 +68,103 @@ function stepSnapshot(task: TemplateTaskRow, fieldIds: Map<number, number>) {
   };
 }
 
-/** Creates the process' copies of the given template fields. */
+/**
+ * Creates the process' copies of the given template fields. `values` (by
+ * template field) win over the field's default.
+ */
 async function copyFields(
   tx: Tx,
   instanceId: number,
   fields: TemplateFieldRow[],
   fieldIds: Map<number, number>,
+  values: ReadonlyMap<number, string> = new Map(),
 ) {
   for (const field of fields) {
     const created = await tx.instanceField.create({
       data: {
         instanceId,
         fieldId: field.id,
-        value: "",
+        value:
+          values.get(field.id) ?? initialFieldValue(field, field.defaultValue),
         ...fieldSnapshot(field),
       },
       select: { id: true },
     });
     fieldIds.set(field.id, created.id);
+  }
+}
+
+/**
+ * Creates the process' open copies of the given template steps, with their
+ * assignees (unless they have left the team) and their due dates, counted
+ * from `startedOn`, the day the process was started.
+ */
+async function copySteps(
+  tx: Tx,
+  instance: { id: number; teamId: number },
+  tasks: TemplateTaskRow[],
+  fieldIds: Map<number, number>,
+  startedOn: Date,
+) {
+  if (tasks.length === 0) return;
+  const assigneeIds = [
+    ...new Set(tasks.flatMap((task) => task.assigneeId ?? [])),
+  ];
+  const members =
+    assigneeIds.length > 0
+      ? await tx.teamMember.findMany({
+          where: { teamId: instance.teamId, userId: { in: assigneeIds } },
+          select: { userId: true },
+        })
+      : [];
+  const memberIds = new Set(members.map((member) => member.userId));
+
+  await tx.instanceTask.createMany({
+    data: tasks.map((task) => ({
+      instanceId: instance.id,
+      taskId: task.id,
+      ...stepSnapshot(task, fieldIds),
+      assigneeId:
+        task.assigneeId !== null && memberIds.has(task.assigneeId)
+          ? task.assigneeId
+          : null,
+      dueDate:
+        task.dueAfterDays !== null
+          ? new Date(startedOn.getTime() + task.dueAfterDays * DAY_MS)
+          : null,
+    })),
+  });
+}
+
+/**
+ * Throws BAD_REQUEST unless every value belongs to a field of the template
+ * and suits it.
+ */
+export async function assertTemplateFieldValues(
+  db: Pick<typeof appDb, "templateField">,
+  templateId: number,
+  values: FieldValues | undefined,
+) {
+  if (!values?.length) return;
+  const fields = new Map(
+    (
+      await db.templateField.findMany({
+        where: { templateId },
+        select: { id: true, label: true, fieldType: true, options: true },
+      })
+    ).map((field) => [field.id, field]),
+  );
+  for (const { fieldId, value } of values) {
+    const field = fields.get(fieldId);
+    const problem = field
+      ? checkFieldValue(field, value)
+      : "The field is not part of the template";
+    if (problem) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `${field?.label ?? `Field ${fieldId}`}: ${problem}.`,
+      });
+    }
   }
 }
 
@@ -107,9 +197,10 @@ export async function assertTemplateActive(
 }
 
 /**
- * Starts a process from a template: a copy of every template field (with an
- * empty value) and step (open), and, if needed, an empty signature. Later
- * template changes do not affect the process (see `updateProcessToTemplate`).
+ * Starts a process from a template: a copy of every template field and step
+ * (open), and, if needed, an empty signature. Later template changes do not
+ * affect the process (see `updateProcessToTemplate`). A field starts with its
+ * value in `values`, else the one the schedule fixes, else its default.
  * Run it in a transaction. Returns `null` if the template does not exist (any
  * more), does not belong to `teamId` or is deactivated.
  */
@@ -122,7 +213,10 @@ export async function createProcessFromTemplate(
     scheduleId?: number | null;
     assigneeId?: number | null;
     dueDate?: Date | null;
+    /** Checked by the caller (see {@link assertTemplateFieldValues}). */
+    values?: FieldValues;
   },
+  now = new Date(),
 ) {
   const template = await tx.template.findUnique({
     where: { id: input.templateId },
@@ -130,31 +224,56 @@ export async function createProcessFromTemplate(
   });
   if (template?.teamId !== input.teamId || !template.active) return null;
 
+  const scheduleId = input.scheduleId ?? null;
   const instance = await tx.instanceTemplate.create({
     data: {
       teamId: input.teamId,
       templateId: input.templateId,
       templateVersion: template.version,
       createdById: input.createdById,
-      scheduleId: input.scheduleId ?? null,
+      scheduleId,
       assigneeId: input.assigneeId ?? null,
       dueDate: input.dueDate ?? null,
     },
   });
+  await recordProcessEvent(
+    tx,
+    scheduleId === null
+      ? { instanceId: instance.id, userId: input.createdById, type: "STARTED" }
+      : { instanceId: instance.id, userId: null, type: "SCHEDULED" },
+    now,
+  );
 
-  // created one by one: steps need the ids of the copied condition fields
-  const fieldIds = new Map<number, number>();
-  await copyFields(tx, instance.id, template.TemplateField, fieldIds);
-
-  if (template.TemplateTask.length > 0) {
-    await tx.instanceTask.createMany({
-      data: template.TemplateTask.map((task) => ({
-        instanceId: instance.id,
-        taskId: task.id,
-        ...stepSnapshot(task, fieldIds),
-      })),
+  const values = new Map<number, string>();
+  if (scheduleId !== null) {
+    const fields = new Map(
+      template.TemplateField.map((field) => [field.id, field]),
+    );
+    const fixed = await tx.processScheduleValue.findMany({
+      where: { scheduleId },
     });
+    for (const { fieldId, value } of fixed) {
+      // the field may have changed since the schedule was set up
+      const field = fields.get(fieldId);
+      if (field && initialFieldValue(field, value) !== "") {
+        values.set(fieldId, value);
+      }
+    }
   }
+  for (const { fieldId, value } of input.values ?? []) {
+    values.set(fieldId, value);
+  }
+
+  // before the steps: they need the ids of the copied condition fields
+  const fieldIds = new Map<number, number>();
+  await copyFields(tx, instance.id, template.TemplateField, fieldIds, values);
+  await copySteps(
+    tx,
+    instance,
+    template.TemplateTask,
+    fieldIds,
+    localToday(now),
+  );
 
   if (template.needsSignature) {
     await tx.signature.create({ data: { instanceId: instance.id } });
@@ -167,25 +286,40 @@ export async function createProcessFromTemplate(
  * Brings an open process up to the current state of its template:
  *
  * - fields and steps still in the template get its current label, text,
- *   order, choices and condition; their values, states and notes stay,
- * - fields and steps added to the template since are added (empty / open),
- * - fields and steps removed from the template are removed,
+ *   order, choices and condition; their values, states, notes, assignees and
+ *   due dates stay,
+ * - fields and steps added to the template since are added, like in a new
+ *   process,
+ * - fields and steps removed from the template are removed; the history keeps
+ *   the values they had,
  * - a signature is added or removed as the template now requires.
  *
- * Run it in a transaction. Returns `null` if the template is gone.
+ * Run it in a transaction. `userId` is who asked for the update. Returns
+ * `null` if the template is gone.
  */
-export async function updateProcessToTemplate(tx: Tx, instanceId: number) {
+export async function updateProcessToTemplate(
+  tx: Tx,
+  instanceId: number,
+  userId: number,
+) {
   const instance = await tx.instanceTemplate.findUnique({
     where: { id: instanceId },
     include: {
       template: { include: templateContent },
-      InstanceField: { select: { id: true, fieldId: true } },
+      InstanceField: {
+        select: { id: true, fieldId: true, label: true, value: true },
+      },
       InstanceTask: { select: { id: true, taskId: true } },
       Signature: { select: { id: true } },
     },
   });
   if (!instance) return null;
   const { template } = instance;
+  await recordProcessEvent(tx, {
+    instanceId,
+    userId,
+    type: "TEMPLATE_UPDATED",
+  });
 
   // fields
   const templateFieldIds = new Set(template.TemplateField.map((f) => f.id));
@@ -193,6 +327,16 @@ export async function updateProcessToTemplate(tx: Tx, instanceId: number) {
     (field) => field.fieldId === null || !templateFieldIds.has(field.fieldId),
   );
   if (removedFields.length > 0) {
+    for (const field of removedFields) {
+      if (field.value.trim() === "") continue;
+      await recordProcessEvent(tx, {
+        instanceId,
+        userId,
+        type: "FIELD_REMOVED",
+        target: { id: field.id, name: field.label },
+        oldValue: field.value,
+      });
+    }
     await tx.instanceField.deleteMany({
       where: { id: { in: removedFields.map((field) => field.id) } },
     });
@@ -246,15 +390,26 @@ export async function updateProcessToTemplate(tx: Tx, instanceId: number) {
       data: stepSnapshot(task, fieldIds),
     });
   }
-  if (addedSteps.length > 0) {
-    await tx.instanceTask.createMany({
-      data: addedSteps.map((task) => ({
-        instanceId: instance.id,
-        taskId: task.id,
-        ...stepSnapshot(task, fieldIds),
-      })),
-    });
-  }
+  await copySteps(
+    tx,
+    instance,
+    addedSteps,
+    fieldIds,
+    localToday(instance.createdAt),
+  );
+  const assigned = addedSteps.filter((task) => task.assigneeId !== null);
+  const addedStepIds =
+    assigned.length > 0
+      ? (
+          await tx.instanceTask.findMany({
+            where: {
+              instanceId: instance.id,
+              taskId: { in: assigned.map((task) => task.id) },
+            },
+            select: { id: true },
+          })
+        ).map((step) => step.id)
+      : [];
 
   // signature: an existing one is kept while the template still needs it
   if (template.needsSignature && !instance.Signature) {
@@ -272,6 +427,8 @@ export async function updateProcessToTemplate(tx: Tx, instanceId: number) {
     templateName: template.name,
     added: addedFields.length + addedSteps.length,
     removed: removedFields.length + removedSteps.length,
+    /** New steps that came with an assignee. */
+    addedStepIds,
   };
 }
 

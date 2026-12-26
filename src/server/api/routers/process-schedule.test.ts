@@ -6,6 +6,7 @@ vi.mock("~/server/db", () => ({ db: {} }));
 
 const models = {
   template: ["findUnique"],
+  templateField: ["findMany"],
   processSchedule: ["findUnique", "findMany", "count", "create", "update"],
   auditLog: ["create"],
   team: ["findUnique"],
@@ -77,9 +78,57 @@ describe("processSchedule.create", () => {
           nextRunOn: day("2027-01-01"),
           assigneeId: null,
           dueAfterDays: null,
+          FieldValue: { create: [] },
         },
       }),
     );
+  });
+
+  describe("fixed field values", () => {
+    const daily = {
+      templateId: 11,
+      frequency: "DAILY" as const,
+      interval: 1,
+      startDate: "2026-12-13",
+    };
+
+    beforeEach(() => {
+      mock.db.templateField!.findMany!.mockResolvedValue([
+        { id: 1, label: "Server", fieldType: "TEXT", options: null },
+        { id: 2, label: "Size", fieldType: "NUMBER", options: null },
+      ]);
+    });
+
+    it("stores the ones that are filled", async () => {
+      await createTestCaller(mock).processSchedule.create({
+        ...daily,
+        values: [
+          { fieldId: 1, value: "srv-01" },
+          { fieldId: 2, value: "" },
+        ],
+      });
+
+      expect(mock.db.processSchedule!.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            FieldValue: { create: [{ fieldId: 1, value: "srv-01" }] },
+          }) as unknown,
+        }),
+      );
+    });
+
+    it("rejects values the template's fields do not accept", async () => {
+      for (const values of [
+        [{ fieldId: 2, value: "many" }],
+        // belongs to another template
+        [{ fieldId: 9, value: "srv-01" }],
+      ]) {
+        await expect(
+          createTestCaller(mock).processSchedule.create({ ...daily, values }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      }
+      expect(mock.db.processSchedule!.create).not.toHaveBeenCalled();
+    });
   });
 
   it("stores the assignee and the due date offset", async () => {
@@ -207,6 +256,32 @@ describe("processSchedule.update", () => {
     expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { assigneeId: 5, dueAfterDays: null },
+      }),
+    );
+  });
+
+  it("replaces the fixed values as a whole", async () => {
+    mock.db.templateField!.findMany!.mockResolvedValue([
+      { id: 1, label: "Server", fieldType: "TEXT", options: null },
+    ]);
+
+    await createTestCaller(mock).processSchedule.update({
+      id: 4,
+      frequency: "MONTHLY",
+      interval: 1,
+      dayOfMonth: 1,
+      startDate: "2026-12-13",
+      values: [{ fieldId: 1, value: "srv-02" }],
+    });
+
+    expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          FieldValue: {
+            deleteMany: {},
+            create: [{ fieldId: 1, value: "srv-02" }],
+          },
+        },
       }),
     );
   });

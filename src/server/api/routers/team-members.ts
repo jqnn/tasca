@@ -15,6 +15,7 @@ import {
   updateTeamMemberRoleInput,
 } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
+import { transferTeamOwnership } from "~/server/team-ownership";
 
 export const teamMemberRouter = createTRPCRouter({
   findAll: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
@@ -22,7 +23,8 @@ export const teamMemberRouter = createTRPCRouter({
     return ctx.db.teamMember.findMany({
       where: { teamId: input.id },
       include: {
-        user: { select: publicUserSelect },
+        // only active members can become the owner
+        user: { select: { ...publicUserSelect, active: true } },
       },
     });
   }),
@@ -31,7 +33,8 @@ export const teamMemberRouter = createTRPCRouter({
     .input(teamMemberKeyInput)
     .mutation(async ({ ctx, input }) => {
       // members may leave a team themselves; owners may remove other members.
-      // The owner can never be removed (the team has to be deleted instead).
+      // The owner can never be removed: they hand the team over first (see
+      // `transferOwnership`) or delete it.
       const callerRole = await assertTeamRole(ctx, input.teamId);
       if (input.userId !== ctx.user.id && callerRole !== "OWNER") {
         throw new TRPCError({ code: "FORBIDDEN" });
@@ -65,7 +68,7 @@ export const teamMemberRouter = createTRPCRouter({
     .input(updateTeamMemberRoleInput)
     .mutation(async ({ ctx, input }) => {
       await assertTeamRole(ctx, input.teamId, "OWNER");
-      // ownership cannot be granted or taken away via role updates
+      // ownership only moves with `transferOwnership`
       const targetRole = await getMemberRole(
         ctx.db,
         input.userId,
@@ -93,6 +96,18 @@ export const teamMemberRouter = createTRPCRouter({
         });
       }
       return result;
+    }),
+
+  /**
+   * Hands the team over to another member. The caller, its owner until then,
+   * stays as an administrator and may leave the team afterwards.
+   */
+  transferOwnership: protectedProcedure
+    .input(teamMemberKeyInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertTeamRole(ctx, input.teamId, "OWNER");
+      await transferTeamOwnership(ctx, { ...input, fromUserId: ctx.user.id });
+      return { ownerId: input.userId };
     }),
 
   isMemberMutation: protectedProcedure

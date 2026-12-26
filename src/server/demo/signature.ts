@@ -4,14 +4,16 @@ import { deflateSync } from "node:zlib";
  * Renders a hand-written looking signature as a PNG data URL, so completed
  * sample processes that need a signature are actually signed.
  *
- * The image has the same aspect ratio as the signature pad (which stretches
- * stored signatures to its size) and a transparent background; the ink is a
- * mid blue that stays readable in light and dark mode.
+ * Like a signature from the signature pad, it is cropped to its strokes and
+ * black on a transparent background.
  */
 export function createDemoSignature(seed = 1): string {
-  const width = 800;
-  const height = 400;
-  const ink = [37, 99, 235] as const;
+  const width = 560;
+  const height = 176;
+  /** The part of the pad the strokes below are drawn on. */
+  const left = 104;
+  const top = 184;
+  const ink = [0, 0, 0] as const;
   const pixels = new Uint8Array(width * height * 4);
 
   const stamp = (cx: number, cy: number, radius: number) => {
@@ -49,8 +51,8 @@ export function createDemoSignature(seed = 1): string {
       const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py)));
       for (let i = 1; i <= steps; i++) {
         stamp(
-          px + ((x - px) * i) / steps,
-          py + ((y - py) * i) / steps,
+          px + ((x - px) * i) / steps - left,
+          py + ((y - py) * i) / steps - top,
           pressure(t),
         );
       }

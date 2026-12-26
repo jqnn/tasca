@@ -6,14 +6,15 @@ import { type ColumnDef } from "@tanstack/react-table";
 import type { TemplateField } from "@prisma/client";
 import { SortableDataTable } from "~/components/table/sortable-table";
 import { api } from "~/trpc/react";
-import { textColumn } from "~/components/table/table";
+import { dataColumn, textColumn } from "~/components/table/table";
 import TableActions from "~/components/table/table-actions";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { beautifyFieldType, showErrorToast, showToast } from "~/lib/utils";
 import CreateTemplateFieldDialog from "~/app/dashboard/teams/[id]/(owner)/templates/[tid]/(dialogs)/create-template-field";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { IconForms } from "@tabler/icons-react";
-import { stringList } from "~/lib/process-fields";
+import { isIsoDate, stringList } from "~/lib/process-fields";
+import { isoDateToDate } from "~/lib/validators/project";
 
 export default function TemplateFieldsTable({
   templateId,
@@ -23,6 +24,7 @@ export default function TemplateFieldsTable({
   fields: TemplateField[];
 }) {
   const t = useTranslations();
+  const format = useFormatter();
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
   const [editId, setEditId] = React.useState<number | null>(null);
@@ -47,20 +49,35 @@ export default function TemplateFieldsTable({
   const columns = React.useMemo<ColumnDef<TemplateField>[]>(
     () => [
       textColumn("label", t("team.field.label")),
-      textColumn("placeHolder", t("team.field.placeHolder")),
       textColumn("fieldType", t("common.type"), (type) =>
         beautifyFieldType(t, type),
+      ),
+      textColumn("required", t("team.templates.required"), (required) =>
+        t(required ? "forms.yes" : "forms.no"),
+      ),
+      dataColumn(
+        t("team.templates.defaultValue"),
+        ({ fieldType, defaultValue }) =>
+          defaultValue !== null &&
+          fieldType === "DATE" &&
+          isIsoDate(defaultValue)
+            ? format.dateTime(isoDateToDate(defaultValue), {
+                dateStyle: "medium",
+                timeZone: "UTC",
+              })
+            : defaultValue,
       ),
       textColumn("options", t("team.templates.choices"), (options) =>
         stringList(options).join(", "),
       ),
+      textColumn("placeHolder", t("team.field.placeHolder")),
       TableActions(
         t("common.table.actions"),
         (id) => setEditId(id),
         (id) => setDeleteId(id),
       ),
     ],
-    [t],
+    [t, format],
   );
 
   return (

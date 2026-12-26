@@ -30,6 +30,8 @@ function template(overrides: Partial<Template> = {}): Template {
         placeHolder: "e.g. 5CG",
         fieldType: "TEXT",
         options: null,
+        required: false,
+        defaultValue: null,
         order: 1,
       },
       {
@@ -39,6 +41,8 @@ function template(overrides: Partial<Template> = {}): Template {
         placeHolder: null,
         fieldType: "SELECT",
         options: ["Desktop", "Laptop"],
+        required: true,
+        defaultValue: "Laptop",
         order: 2,
       },
     ],
@@ -51,6 +55,9 @@ function template(overrides: Partial<Template> = {}): Template {
         order: 1,
         conditionFieldId: null,
         conditionValues: null,
+        // belongs to the template's team, so it is not exported
+        assigneeId: 5,
+        dueAfterDays: 3,
       },
       {
         id: 6,
@@ -61,6 +68,8 @@ function template(overrides: Partial<Template> = {}): Template {
         conditionFieldId: 2,
         // "Tablet" is no choice any more
         conditionValues: ["Laptop", "Tablet"],
+        assigneeId: null,
+        dueAfterDays: null,
       },
     ],
     ...overrides,
@@ -84,20 +93,30 @@ describe("templateExportOf", () => {
             placeHolder: "e.g. 5CG",
             type: "TEXT",
             options: null,
+            required: false,
+            defaultValue: null,
           },
           {
             label: "Type",
             placeHolder: null,
             type: "SELECT",
             options: ["Desktop", "Laptop"],
+            required: true,
+            defaultValue: "Laptop",
           },
         ],
         steps: [
-          { title: "Install", description: "", condition: null },
+          {
+            title: "Install",
+            description: "",
+            condition: null,
+            dueAfterDays: 3,
+          },
           {
             title: "Encrypt",
             description: "BitLocker",
             condition: { field: 1, values: ["Laptop"] },
+            dueAfterDays: null,
           },
         ],
       },
@@ -118,11 +137,24 @@ describe("templateExportOf", () => {
             order: 1,
             conditionFieldId: 2,
             conditionValues: ["Tablet"],
+            assigneeId: null,
+            dueAfterDays: null,
           },
         ],
       }),
     );
     expect(data.template.steps[0]?.condition).toBeNull();
+  });
+
+  it("drops a default value the field does not accept any more", () => {
+    const [serial, type] = template().TemplateField;
+    const data = templateExportOf(
+      template({
+        TemplateField: [serial!, { ...type!, defaultValue: "Tablet" }],
+      }),
+    );
+    expect(data.template.fields[1]?.defaultValue).toBeNull();
+    expect(templateExport.safeParse(data).success).toBe(true);
   });
 });
 
@@ -153,6 +185,19 @@ describe("templateDefinition", () => {
       steps: [{ title: "Step", condition: { field: 0, values: ["B"] } }],
     });
     expect(result.success).toBe(false);
+  });
+
+  it("reads files from before there were optional fields and due dates", () => {
+    const definition = templateDefinition.parse({
+      name: "Old",
+      fields: [{ label: "Serial", type: "TEXT" }],
+      steps: [{ title: "Step" }],
+    });
+    expect(definition.fields[0]).toMatchObject({
+      required: true,
+      defaultValue: null,
+    });
+    expect(definition.steps[0]).toMatchObject({ dueAfterDays: null });
   });
 
   it("requires choices for choice fields", () => {
@@ -196,6 +241,8 @@ describe("createTemplateFromDefinition", () => {
         placeHolder: "e.g. 5CG",
         fieldType: "TEXT",
         options: Prisma.DbNull,
+        required: false,
+        defaultValue: null,
         order: 1,
       },
       select: { id: true },
@@ -204,6 +251,8 @@ describe("createTemplateFromDefinition", () => {
       data: expect.objectContaining({
         fieldType: "SELECT",
         options: ["Desktop", "Laptop"],
+        required: true,
+        defaultValue: "Laptop",
         order: 2,
       }) as unknown,
       select: { id: true },
@@ -217,6 +266,7 @@ describe("createTemplateFromDefinition", () => {
           order: 1,
           conditionFieldId: null,
           conditionValues: Prisma.DbNull,
+          dueAfterDays: 3,
         },
         {
           templateId: 90,
@@ -225,6 +275,7 @@ describe("createTemplateFromDefinition", () => {
           order: 2,
           conditionFieldId: 41,
           conditionValues: ["Laptop"],
+          dueAfterDays: null,
         },
       ],
     });

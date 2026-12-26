@@ -106,12 +106,24 @@
     "options": "Auswahlmöglichkeiten",
     "optionsHint": "Eine Auswahlmöglichkeit pro Zeile.",
     "optionsPlaceholder": "Desktop\nLaptop",
-    "duplicateOptions": "Jede Auswahlmöglichkeit darf nur einmal vorkommen."
+    "duplicateOptions": "Jede Auswahlmöglichkeit darf nur einmal vorkommen.",
+    "required": "Pflichtfeld",
+    "requiredHint": "Ein Prozess lässt sich erst abschließen, wenn das Feld ausgefüllt ist.",
+    "defaultValue": "Vorgabewert",
+    "defaultValueHint": "Steht in neuen Prozessen schon drin und lässt sich dort ändern.",
+    "noDefaultValue": "Kein Vorgabewert"
   },
   "templateTask": {
     "title": "Aufgabe hinzufügen",
     "description": "Füge eine neue Aufgabe hinzu.",
     "task": "Aufgabe",
+    "instructions": "Anleitung",
+    "instructionsHint": "Adressen werden zu Links, mit eigenem Text so: [Handbuch](https://…). Ein Befehl zwischen `…` in einer eigenen Zeile bekommt einen Knopf zum Kopieren.",
+    "preview": "Vorschau",
+    "assignee": "Zuständig",
+    "assigneeHint": "Ohne Auswahl kümmert sich, wer für den Prozess zuständig ist.",
+    "dueAfterDays": "Fällig nach (Tagen)",
+    "dueAfterDaysHint": "Optional, ab dem Start des Prozesses gezählt.",
     "editTitle": "Schritt bearbeiten",
     "editDescription": "Laufende Prozesse behalten den alten Schritt, bis sie auf die aktuelle Vorlage aktualisiert werden.",
     "condition": "Gilt",
@@ -149,7 +161,11 @@
     "preview": "Nächste Prozesse",
     "assignee": "Zuständig",
     "dueAfterDays": "Fällig nach (Tagen)",
-    "dueAfterDaysHint": "Optional. 0 = am Starttag fällig."
+    "dueAfterDaysHint": "Optional. 0 = am Starttag fällig.",
+    "values": "Feste Angaben",
+    "valuesHint": "Stehen in jedem Prozess dieser Wiederholung schon drin, z. B. immer derselbe Server.",
+    "valueDefault": "Leer gilt der Vorgabewert „{value}“.",
+    "noValue": "Kein fester Wert"
   },
   "invite": {
     "title": "Einladung",

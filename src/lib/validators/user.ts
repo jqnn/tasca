@@ -9,7 +9,7 @@ import {
   userName,
   userNameLookup,
 } from "./common";
-import { SEARCH_QUERY_MAX, SEARCH_TAKE_MAX } from "./limits";
+import { PASSWORD_MAX, SEARCH_QUERY_MAX, SEARCH_TAKE_MAX } from "./limits";
 
 export const userExistsInput = z.object({ userName: userNameLookup });
 
@@ -39,6 +39,16 @@ export const updateUserEmailInput = z.object({
   id,
   email: email.nullable(),
 });
+
+/** The caller's own password; the current one proves it is really them. */
+export const changePasswordInput = z.object({
+  // not the rules for new passwords: older ones may not follow them
+  currentPassword: z.string().min(1).max(PASSWORD_MAX),
+  newPassword: password,
+});
+
+/** New password an administrator gives a local user. */
+export const resetPasswordInput = z.object({ id, password });
 
 /** The caller's own profile picture; null removes it. */
 export const updateProfileImageInput = z.object({

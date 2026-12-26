@@ -3,7 +3,10 @@ import "server-only";
 import type { db as appDb } from "~/server/db";
 import { audit } from "~/server/audit";
 import { createProcessFromTemplate } from "~/server/processes";
-import { notifyProcessAssigned } from "~/server/notifications";
+import {
+  notifyProcessAssigned,
+  notifyStepsAssigned,
+} from "~/server/notifications";
 import { emitWebhookEvent, processEventData } from "~/server/webhooks";
 import {
   localToday,
@@ -84,17 +87,21 @@ export async function runProcessSchedules(db: Db, now = new Date()) {
             ? schedule.assigneeId
             : null;
 
-        return createProcessFromTemplate(tx, {
-          templateId: schedule.templateId,
-          teamId: schedule.template.teamId,
-          createdById: schedule.createdById,
-          scheduleId: schedule.id,
-          assigneeId,
-          dueDate:
-            schedule.dueAfterDays !== null
-              ? new Date(today.getTime() + schedule.dueAfterDays * DAY_MS)
-              : null,
-        });
+        return createProcessFromTemplate(
+          tx,
+          {
+            templateId: schedule.templateId,
+            teamId: schedule.template.teamId,
+            createdById: schedule.createdById,
+            scheduleId: schedule.id,
+            assigneeId,
+            dueDate:
+              schedule.dueAfterDays !== null
+                ? new Date(today.getTime() + schedule.dueAfterDays * DAY_MS)
+                : null,
+          },
+          now,
+        );
       });
       if (!result) continue;
 
@@ -105,12 +112,11 @@ export async function runProcessSchedules(db: Db, now = new Date()) {
         team: { id: result.instance.teamId },
         details: { scheduleId: schedule.id },
       });
+      const notice = { instanceId: result.instance.id, actorId: null };
       if (result.instance.assigneeId !== null) {
-        await notifyProcessAssigned(db, {
-          instanceId: result.instance.id,
-          actorId: null,
-        });
+        await notifyProcessAssigned(db, notice);
       }
+      await notifyStepsAssigned(db, notice);
       emitWebhookEvent(db, "process.created", {
         teamId: result.instance.teamId,
         actorId: null,

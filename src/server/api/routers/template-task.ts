@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { Prisma } from "@prisma/client";
 import {
   assertResourceRole,
+  assertTeamMemberUser,
   createTRPCRouter,
   protectedProcedure,
 } from "~/server/api/trpc";
@@ -89,12 +90,13 @@ export const templateTaskRouter = createTRPCRouter({
   create: protectedProcedure
     .input(createTemplateTaskInput)
     .mutation(async ({ ctx, input }) => {
-      await assertResourceRole(
+      const teamId = await assertResourceRole(
         ctx,
         "template",
         input.templateId,
         "ADMINISTRATOR",
       );
+      await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
       return ctx.db.$transaction(async (tx) => {
         const task = await tx.templateTask.create({
           data: {
@@ -102,6 +104,8 @@ export const templateTaskRouter = createTRPCRouter({
             description: input.description,
             order: input.order,
             templateId: input.templateId,
+            assigneeId: input.assigneeId ?? null,
+            dueAfterDays: input.dueAfterDays ?? null,
             ...(await conditionData(tx, input.templateId, input.condition)),
           },
         });
@@ -113,7 +117,20 @@ export const templateTaskRouter = createTRPCRouter({
   update: protectedProcedure
     .input(updateTemplateTaskInput)
     .mutation(async ({ ctx, input }) => {
-      await assertResourceRole(ctx, "templateTask", input.id, "ADMINISTRATOR");
+      const teamId = await assertResourceRole(
+        ctx,
+        "templateTask",
+        input.id,
+        "ADMINISTRATOR",
+      );
+      const before = await ctx.db.templateTask.findUnique({
+        where: { id: input.id },
+        select: { assigneeId: true },
+      });
+      // someone who has left the team may stay: new processes ignore them
+      if (input.assigneeId !== before?.assigneeId) {
+        await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
+      }
       return ctx.db.$transaction(async (tx) => {
         const current = await tx.templateTask.findUnique({
           where: { id: input.id },
@@ -125,6 +142,8 @@ export const templateTaskRouter = createTRPCRouter({
           data: {
             task: input.task,
             description: input.description,
+            assigneeId: input.assigneeId,
+            dueAfterDays: input.dueAfterDays,
             ...(await conditionData(tx, current.templateId, input.condition)),
           },
         });

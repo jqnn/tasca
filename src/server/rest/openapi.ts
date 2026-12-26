@@ -8,19 +8,21 @@ import {
   PROJECT_STATUS_COLORS,
   PROJECT_STATUS_MAX,
 } from "~/lib/project-status";
+import { PROCESS_EVENT_TYPES } from "~/lib/process-history";
 import { SCHEDULE_INTERVAL_MAX } from "~/lib/process-schedule";
 import {
-  DUE_AFTER_DAYS_MAX,
-  SCHEDULES_PER_TEMPLATE_MAX,
-  STEP_NOTE_MAX,
-} from "~/lib/validators/limits";
-import {
+  CANCEL_REASON_MAX,
   DESCRIPTION_MAX,
+  DUE_AFTER_DAYS_MAX,
   FIELD_VALUE_MAX,
   NAME_MAX,
+  SCHEDULES_PER_TEMPLATE_MAX,
+  SEARCH_QUERY_MAX,
   STATUS_NAME_MAX,
+  STEP_NOTE_MAX,
   TASK_DESCRIPTION_MAX,
   TASK_MAX,
+  TEMPLATE_ITEMS_MAX,
   TIME_ENTRY_MINUTES_MAX,
   TIME_ENTRY_NOTE_MAX,
 } from "~/lib/validators/limits";
@@ -121,6 +123,29 @@ const state = {
   type: "string",
   enum: ["OPEN", "COMPLETED"],
 } as const;
+const processState = {
+  type: "string",
+  enum: ["OPEN", "COMPLETED", "CANCELLED"],
+} as const;
+const day = { type: "string", format: "date" } as const;
+const fieldType = {
+  type: "string",
+  enum: ["TEXT", "NUMBER", "DATE", "SELECT"],
+} as const;
+/** Values by template field, as sent in requests. */
+const fieldValueList = {
+  type: "array",
+  maxItems: TEMPLATE_ITEMS_MAX,
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: ["fieldId", "value"],
+    properties: {
+      fieldId: idSchema,
+      value: { type: "string", maxLength: FIELD_VALUE_MAX },
+    },
+  },
+} as const;
 
 const scheduleRuleProperties = {
   frequency: {
@@ -169,6 +194,11 @@ const scheduleProcessInputProperties = {
       "A member of the template's team; assignee of the processes the schedule starts.",
   },
   dueAfterDays: scheduleProcessProperties.dueAfterDays,
+  values: {
+    ...fieldValueList,
+    description:
+      "What the started processes have filled in, by template field (ids as in `GET /templates/{templateId}`), e.g. always the same server. Other fields start with the template's default value. Replaces all values; an empty list removes them.",
+  },
 } as const;
 
 const schemas: Record<string, JsonSchema> = {
@@ -385,6 +415,99 @@ const schemas: Record<string, JsonSchema> = {
       createdBy: nullable(ref("User")),
     },
   },
+  TemplateDetail: {
+    allOf: [
+      ref("Template"),
+      {
+        type: "object",
+        required: ["tasks", "fields"],
+        properties: {
+          tasks: { type: "array", items: ref("TemplateTask") },
+          fields: { type: "array", items: ref("TemplateField") },
+        },
+      },
+    ],
+  },
+  TemplateTask: {
+    type: "object",
+    required: [
+      "id",
+      "title",
+      "description",
+      "order",
+      "condition",
+      "assignee",
+      "dueAfterDays",
+    ],
+    properties: {
+      id: idSchema,
+      title: { type: "string" },
+      description: {
+        type: "string",
+        description:
+          "Instructions, with line breaks. May contain links and commands in backticks, which the web interface formats.",
+      },
+      order: { type: "integer" },
+      condition: {
+        ...nullable({
+          type: "object",
+          required: ["fieldId", "values"],
+          properties: {
+            fieldId: idSchema,
+            values: { type: "array", items: { type: "string" } },
+          },
+        }),
+        description:
+          "The task only applies while the SELECT field `fieldId` has one of `values`; `null` if it always applies.",
+      },
+      assignee: {
+        ...nullable(ref("User")),
+        description: "Who takes care of the task in new processes.",
+      },
+      dueAfterDays: {
+        ...nullable({
+          type: "integer",
+          minimum: 0,
+          maximum: DUE_AFTER_DAYS_MAX,
+        }),
+        description:
+          "Due date of the task in new processes, in days after their start.",
+      },
+    },
+  },
+  TemplateField: {
+    type: "object",
+    required: [
+      "id",
+      "label",
+      "placeholder",
+      "type",
+      "options",
+      "required",
+      "defaultValue",
+      "order",
+    ],
+    properties: {
+      id: idSchema,
+      label: { type: "string" },
+      placeholder: nullable({ type: "string" }),
+      type: fieldType,
+      options: {
+        ...nullable({ type: "array", items: { type: "string" } }),
+        description: "SELECT only: the choices.",
+      },
+      required: {
+        type: "boolean",
+        description:
+          "Whether the field has to be filled before a process can be completed.",
+      },
+      defaultValue: {
+        ...nullable({ type: "string" }),
+        description: "Value the field starts with in new processes.",
+      },
+      order: { type: "integer" },
+    },
+  },
   Process: {
     type: "object",
     required: [
@@ -394,6 +517,7 @@ const schemas: Record<string, JsonSchema> = {
       "status",
       "createdAt",
       "closedAt",
+      "cancelReason",
       "createdBy",
       "assignee",
       "dueDate",
@@ -408,16 +532,23 @@ const schemas: Record<string, JsonSchema> = {
         required: ["id", "name"],
         properties: { id: idSchema, name: { type: "string" } },
       },
-      status: state,
+      status: processState,
       createdAt: dateTime,
-      closedAt: nullable(dateTime),
+      closedAt: {
+        ...nullable(dateTime),
+        description: "When the process was completed or cancelled.",
+      },
+      cancelReason: {
+        ...nullable({ type: "string" }),
+        description: "Why the process was cancelled; `null` otherwise.",
+      },
       createdBy: nullable(ref("User")),
       assignee: {
         ...nullable(ref("User")),
         description: "Team member responsible for the process.",
       },
       dueDate: {
-        ...nullable({ type: "string", format: "date" }),
+        ...nullable(day),
         description: "Day the process should be completed by.",
       },
       scheduleId: {
@@ -437,8 +568,18 @@ const schemas: Record<string, JsonSchema> = {
       ref("Process"),
       {
         type: "object",
-        required: ["tasks", "fields", "signature", "templateChanged"],
+        required: [
+          "closedBy",
+          "tasks",
+          "fields",
+          "signature",
+          "templateChanged",
+        ],
         properties: {
+          closedBy: {
+            ...nullable(ref("User")),
+            description: "Who completed or cancelled the process.",
+          },
           templateChanged: {
             type: "boolean",
             description:
@@ -457,10 +598,31 @@ const schemas: Record<string, JsonSchema> = {
           fields: { type: "array", items: ref("ProcessField") },
           signature: {
             type: "object",
-            required: ["required", "signed"],
+            required: [
+              "required",
+              "signed",
+              "signerName",
+              "signedAt",
+              "signedBy",
+              "changedAfterSigning",
+            ],
             properties: {
               required: { type: "boolean" },
               signed: { type: "boolean" },
+              signerName: {
+                ...nullable({ type: "string" }),
+                description: "Name the signer gave.",
+              },
+              signedAt: nullable(dateTime),
+              signedBy: {
+                ...nullable(ref("User")),
+                description: "User whose account was used for signing.",
+              },
+              changedAfterSigning: {
+                ...nullable(dateTime),
+                description:
+                  "When a field value was last changed after signing; `null` if none was.",
+              },
             },
             description:
               "Signatures can only be given in the web interface; the image is not exposed.",
@@ -479,6 +641,8 @@ const schemas: Record<string, JsonSchema> = {
       "completed",
       "status",
       "applicable",
+      "assignee",
+      "dueDate",
       "note",
       "completedAt",
       "completedBy",
@@ -487,7 +651,11 @@ const schemas: Record<string, JsonSchema> = {
     properties: {
       id: idSchema,
       title: { type: "string" },
-      description: { type: "string" },
+      description: {
+        type: "string",
+        description:
+          "Instructions, with line breaks. May contain links and commands in backticks, which the web interface formats.",
+      },
       order: { type: "integer" },
       completed: { type: "boolean" },
       status: {
@@ -499,6 +667,15 @@ const schemas: Record<string, JsonSchema> = {
         type: "boolean",
         description:
           "`false` for a conditional task whose condition (a value of a choice field) is not met. Such tasks do not block completing the process.",
+      },
+      assignee: {
+        ...nullable(ref("User")),
+        description:
+          "Team member who takes care of the task; `null` leaves it to the assignee of the process.",
+      },
+      dueDate: {
+        ...nullable(day),
+        description: "Day the task should be done by.",
       },
       note: nullable({ type: "string" }),
       completedAt: {
@@ -517,6 +694,7 @@ const schemas: Record<string, JsonSchema> = {
       "placeholder",
       "type",
       "options",
+      "required",
       "order",
       "value",
       "updatedAt",
@@ -525,14 +703,59 @@ const schemas: Record<string, JsonSchema> = {
       id: idSchema,
       label: { type: "string" },
       placeholder: nullable({ type: "string" }),
-      type: { type: "string", enum: ["TEXT", "NUMBER", "DATE", "SELECT"] },
+      type: fieldType,
       options: {
         ...nullable({ type: "array", items: { type: "string" } }),
         description: "SELECT only: the choices.",
       },
+      required: {
+        type: "boolean",
+        description:
+          "Whether the field has to be filled before the process can be completed.",
+      },
       order: { type: "integer" },
       value: { type: "string", description: "Empty until filled in." },
       updatedAt: dateTime,
+    },
+  },
+  ProcessEvent: {
+    type: "object",
+    required: [
+      "id",
+      "type",
+      "createdAt",
+      "user",
+      "targetId",
+      "targetName",
+      "oldValue",
+      "newValue",
+    ],
+    properties: {
+      id: idSchema,
+      type: { type: "string", enum: [...PROCESS_EVENT_TYPES] },
+      createdAt: dateTime,
+      user: {
+        ...nullable(ref("User")),
+        description: "Who did it; `null` for a schedule or if it is not known.",
+      },
+      targetId: {
+        ...nullable(idSchema),
+        description: "Id of the task or field the entry is about.",
+      },
+      targetName: {
+        ...nullable({ type: "string" }),
+        description: "Title of the task or label of the field at that time.",
+      },
+      oldValue: {
+        ...nullable({ type: "string" }),
+        description:
+          "What a value, note, assignee (by name) or due date was before; `null` if it was empty.",
+      },
+      newValue: {
+        ...nullable({ type: "string" }),
+        description:
+          "What it was changed to. For SIGNED the name of the signer, for CANCELLED the reason.",
+      },
     },
   },
   Schedule: {
@@ -552,6 +775,7 @@ const schemas: Record<string, JsonSchema> = {
       "lastProcess",
       "assignee",
       "dueAfterDays",
+      "values",
       "createdBy",
       "createdAt",
       "updatedAt",
@@ -583,11 +807,29 @@ const schemas: Record<string, JsonSchema> = {
         ...nullable({
           type: "object",
           required: ["id", "status", "createdAt"],
-          properties: { id: idSchema, status: state, createdAt: dateTime },
+          properties: {
+            id: idSchema,
+            status: processState,
+            createdAt: dateTime,
+          },
         }),
         description: "The process the schedule started last.",
       },
       ...scheduleProcessProperties,
+      values: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["fieldId", "label", "value"],
+          properties: {
+            fieldId: idSchema,
+            label: { type: "string" },
+            value: { type: "string" },
+          },
+        },
+        description:
+          "What the started processes have filled in; other fields start with the template's default value.",
+      },
       createdBy: nullable(ref("User")),
       createdAt: dateTime,
       updatedAt: dateTime,
@@ -761,8 +1003,13 @@ const schemas: Record<string, JsonSchema> = {
         description: "A member of the team.",
       },
       dueDate: {
-        ...nullable({ type: "string", format: "date" }),
+        ...nullable(day),
         description: "Calendar day, YYYY-MM-DD.",
+      },
+      values: {
+        ...fieldValueList,
+        description:
+          "Start values by template field (ids as in `GET /templates/{templateId}`). Other fields start with the template's default value.",
       },
     },
   },
@@ -773,13 +1020,20 @@ const schemas: Record<string, JsonSchema> = {
     description:
       "Only the given fields change. Assignee and due date can only be changed while the process is open (or together with `status: OPEN`).",
     properties: {
-      status: state,
+      status: processState,
+      cancelReason: {
+        type: "string",
+        minLength: 1,
+        maxLength: CANCEL_REASON_MAX,
+        description:
+          "Why the process is cancelled. Required with `status: CANCELLED`, not allowed otherwise.",
+      },
       assigneeId: {
         ...nullable(idSchema),
         description: "A member of the team; `null` removes the assignee.",
       },
       dueDate: {
-        ...nullable({ type: "string", format: "date" }),
+        ...nullable(day),
         description: "Calendar day, YYYY-MM-DD; `null` removes it.",
       },
     },
@@ -788,7 +1042,8 @@ const schemas: Record<string, JsonSchema> = {
     type: "object",
     additionalProperties: false,
     minProperties: 1,
-    description: "Give `completed` or `status` (not both), a `note`, or both.",
+    description:
+      "Only the given fields change. Give `completed` or `status`, not both.",
     properties: {
       completed: {
         type: "boolean",
@@ -802,6 +1057,14 @@ const schemas: Record<string, JsonSchema> = {
       note: {
         ...nullable({ type: "string", maxLength: STEP_NOTE_MAX }),
         description: "`null` or an empty text removes the note.",
+      },
+      assigneeId: {
+        ...nullable(idSchema),
+        description: "A member of the team; `null` removes the assignee.",
+      },
+      dueDate: {
+        ...nullable(day),
+        description: "Calendar day, YYYY-MM-DD; `null` removes it.",
       },
     },
   },
@@ -907,6 +1170,7 @@ const exampleProcess = {
   status: "OPEN",
   createdAt: "2026-12-12T08:00:00.000Z",
   closedAt: null,
+  cancelReason: null,
   createdBy: exampleUser,
   assignee: exampleUser,
   dueDate: "2026-12-18",
@@ -928,6 +1192,7 @@ const exampleSchedule = {
   lastProcess: null,
   assignee: exampleUser,
   dueAfterDays: 7,
+  values: [{ fieldId: 21, label: "Serial number", value: "5CG1234XYZ" }],
   createdBy: exampleUser,
   createdAt: "2026-12-13T10:00:00.000Z",
   updatedAt: "2026-12-13T10:00:00.000Z",
@@ -940,6 +1205,8 @@ const exampleProcessTask = {
   completed: true,
   status: "COMPLETED",
   applicable: true,
+  assignee: exampleUser,
+  dueDate: "2026-12-14",
   note: "Image 2026-11",
   completedAt: "2026-12-12T08:20:00.000Z",
   completedBy: exampleUser,
@@ -951,12 +1218,14 @@ const exampleProcessField = {
   placeholder: "e.g. 5CG1234XYZ",
   type: "TEXT",
   options: null,
+  required: true,
   order: 0,
   value: "5CG1234XYZ",
   updatedAt: "2026-12-12T08:05:00.000Z",
 };
 const exampleProcessDetail = {
   ...exampleProcess,
+  closedBy: null,
   template: {
     id: 9,
     name: "Laptop setup",
@@ -973,6 +1242,8 @@ const exampleProcessDetail = {
       completed: false,
       status: "OPEN",
       applicable: true,
+      assignee: null,
+      dueDate: null,
       note: null,
       completedAt: null,
       completedBy: null,
@@ -980,7 +1251,24 @@ const exampleProcessDetail = {
     },
   ],
   fields: [exampleProcessField],
-  signature: { required: false, signed: false },
+  signature: {
+    required: false,
+    signed: false,
+    signerName: null,
+    signedAt: null,
+    signedBy: null,
+    changedAfterSigning: null,
+  },
+};
+const exampleTemplate = {
+  id: 9,
+  teamId: 3,
+  name: "Laptop setup",
+  description: "Prepare a laptop for a new colleague.",
+  needsSignature: false,
+  active: true,
+  createdAt: "2026-02-01T10:00:00.000Z",
+  createdBy: exampleUser,
 };
 
 // ---------------------------------------------------------------------------
@@ -1003,6 +1291,19 @@ const timeEntryId = pathId("timeEntryId", "time entry", 610);
 const processId = pathId("processId", "process", 57);
 const templateId = pathId("templateId", "template", 9);
 const scheduleId = pathId("scheduleId", "schedule", 15);
+
+const limitParameter: ApiParameter = {
+  name: "limit",
+  in: "query",
+  description: "Page size.",
+  schema: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+};
+const cursorParameter: ApiParameter = {
+  name: "cursor",
+  in: "query",
+  description: "`nextCursor` of the previous page.",
+  schema: idSchema,
+};
 
 // ---------------------------------------------------------------------------
 // endpoints
@@ -1503,18 +1804,49 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       description: "The templates.",
       schema: "Template",
       list: true,
-      example: [
-        {
-          id: 9,
-          teamId: 3,
-          name: "Laptop setup",
-          description: "Prepare a laptop for a new colleague.",
-          needsSignature: false,
-          active: true,
-          createdAt: "2026-02-01T10:00:00.000Z",
-          createdBy: exampleUser,
-        },
-      ],
+      example: [exampleTemplate],
+    },
+    errors: [403, 404],
+  },
+  {
+    method: "GET",
+    path: "/templates/{templateId}",
+    tag: "Processes",
+    operationId: "getTemplate",
+    summary: "Get a template",
+    description:
+      "Includes its tasks and fields with their ids, e.g. to give start values when starting a process. Needs the team role ADMINISTRATOR or OWNER.",
+    parameters: [templateId],
+    response: {
+      status: 200,
+      description: "The template.",
+      schema: "TemplateDetail",
+      example: {
+        ...exampleTemplate,
+        tasks: [
+          {
+            id: 41,
+            title: "Install operating system",
+            description: "Use the current company image.",
+            order: 0,
+            condition: null,
+            assignee: exampleUser,
+            dueAfterDays: 2,
+          },
+        ],
+        fields: [
+          {
+            id: 21,
+            label: "Serial number",
+            placeholder: "e.g. 5CG1234XYZ",
+            type: "TEXT",
+            options: null,
+            required: true,
+            defaultValue: null,
+            order: 0,
+          },
+        ],
+      },
     },
     errors: [403, 404],
   },
@@ -1525,27 +1857,58 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     operationId: "listProcesses",
     summary: "List the processes of a team",
     description:
-      "Ordered by id and paginated: pass the returned `nextCursor` as `cursor` to get the next page. `nextCursor` is `null` on the last page.",
+      "By default only open processes, ordered by id. The filters can be combined. Paginated: pass the returned `nextCursor` as `cursor` to get the next page. `nextCursor` is `null` on the last page.",
     parameters: [
       teamId,
       {
         name: "includeCompleted",
         in: "query",
-        description: "Also return completed processes.",
+        description:
+          "Also return completed and cancelled processes. Has no effect together with `status`.",
         schema: { type: "boolean", default: false },
       },
       {
-        name: "limit",
+        name: "status",
         in: "query",
-        description: "Page size.",
-        schema: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+        description: "Only processes with this status.",
+        schema: processState,
       },
       {
-        name: "cursor",
+        name: "templateId",
         in: "query",
-        description: "`nextCursor` of the previous page.",
+        description: "Only processes started from this template.",
         schema: idSchema,
       },
+      {
+        name: "assigneeId",
+        in: "query",
+        description:
+          "Only processes of this assignee, or `none` for processes without one.",
+        schema: { anyOf: [idSchema, { type: "string", enum: ["none"] }] },
+      },
+      {
+        name: "startedFrom",
+        in: "query",
+        description:
+          "Only processes started on or after this day (YYYY-MM-DD, in the server's time zone).",
+        schema: day,
+      },
+      {
+        name: "startedTo",
+        in: "query",
+        description:
+          "Only processes started on or before this day (YYYY-MM-DD, in the server's time zone).",
+        schema: day,
+      },
+      {
+        name: "query",
+        in: "query",
+        description:
+          "Only processes in which every word occurs, in the name of the template, a field value or the name of the assignee or of the person who started it.",
+        schema: { type: "string", maxLength: SEARCH_QUERY_MAX },
+      },
+      limitParameter,
+      cursorParameter,
     ],
     response: {
       status: 200,
@@ -1564,11 +1927,16 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     operationId: "createProcess",
     summary: "Start a process",
     description:
-      "Creates a process from a template of the team, with all of its tasks open and its fields empty. Fails with 409 if the template is deactivated.",
+      "Creates a process from a template of the team, with all of its tasks open. A field starts with its value in `values`, else with the template's default value, else empty. Fails with 409 if the template is deactivated.",
     parameters: [teamId],
     requestBody: {
       schema: "CreateProcess",
-      example: { templateId: 9, assigneeId: 4, dueDate: "2026-12-18" },
+      example: {
+        templateId: 9,
+        assigneeId: 4,
+        dueDate: "2026-12-18",
+        values: [{ fieldId: 21, value: "5CG1234XYZ" }],
+      },
     },
     response: {
       status: 201,
@@ -1585,7 +1953,6 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
           completedAt: null,
           completedBy: null,
         })),
-        fields: [{ ...exampleProcessField, value: "" }],
       },
     },
     errors: [400, 403, 404, 409],
@@ -1611,9 +1978,9 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/processes/{processId}",
     tag: "Processes",
     operationId: "updateProcess",
-    summary: "Update, complete or reopen a process",
+    summary: "Update, complete, cancel or reopen a process",
     description:
-      "A process can only be completed when every task that applies is completed or not applicable and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.",
+      "A process can only be completed when every task that applies is completed or not applicable, all required fields are filled and a required signature has been given (409 otherwise). An open process can also be cancelled, with a `cancelReason`. A completed or cancelled process is read-only until it is reopened.",
     parameters: [processId],
     requestBody: { schema: "UpdateProcess", example: { status: "COMPLETED" } },
     response: {
@@ -1624,6 +1991,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         ...exampleProcessDetail,
         status: "COMPLETED",
         closedAt: "2026-12-12T09:00:00.000Z",
+        closedBy: exampleUser,
         progress: { total: 2, completed: 2 },
         tasks: exampleProcessDetail.tasks.map((task) => ({
           ...task,
@@ -1635,13 +2003,53 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     errors: [400, 403, 404, 409],
   },
   {
+    method: "GET",
+    path: "/processes/{processId}/history",
+    tag: "Processes",
+    operationId: "listProcessHistory",
+    summary: "List what happened to a process",
+    description:
+      "Newest first and paginated like the list of processes: who started, completed, cancelled or signed the process and who changed which value, task, assignee or due date. Edits of the same value by the same user within a few minutes are one entry.",
+    parameters: [processId, limitParameter, cursorParameter],
+    response: {
+      status: 200,
+      description: "A page of entries.",
+      schema: "ProcessEvent",
+      list: true,
+      paginated: true,
+      example: [
+        {
+          id: 1204,
+          type: "STEP_COMPLETED",
+          createdAt: "2026-12-12T08:20:00.000Z",
+          user: exampleUser,
+          targetId: 801,
+          targetName: "Install operating system",
+          oldValue: null,
+          newValue: null,
+        },
+        {
+          id: 1203,
+          type: "FIELD_CHANGED",
+          createdAt: "2026-12-12T08:05:00.000Z",
+          user: exampleUser,
+          targetId: 402,
+          targetName: "Serial number",
+          oldValue: null,
+          newValue: "5CG1234XYZ",
+        },
+      ],
+    },
+    errors: [400, 403, 404],
+  },
+  {
     method: "PATCH",
     path: "/processes/{processId}/tasks/{taskId}",
     tag: "Processes",
     operationId: "updateProcessTask",
     summary: "Update a process task",
     description:
-      "Completes or reopens a task, marks it as not applicable, or changes its note.",
+      "Completes or reopens a task, marks it as not applicable, or changes its note, assignee or due date.",
     parameters: [processId, pathId("taskId", "process task", 801)],
     requestBody: { schema: "UpdateProcessTask", example: { completed: true } },
     response: {
@@ -1702,7 +2110,13 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     parameters: [templateId],
     requestBody: {
       schema: "CreateSchedule",
-      example: { frequency: "MONTHLY", dayOfMonth: 1 },
+      example: {
+        frequency: "MONTHLY",
+        dayOfMonth: 1,
+        assigneeId: 4,
+        dueAfterDays: 7,
+        values: [{ fieldId: 21, value: "5CG1234XYZ" }],
+      },
     },
     response: {
       status: 201,
