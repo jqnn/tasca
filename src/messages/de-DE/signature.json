@@ -2,9 +2,20 @@
   "text": "Unterschrift",
   "clear": "Leeren",
   "updated": {
-    "title": "Aktualisiert",
-    "message": "Die Unterschrift wurde aktualisiert."
+    "title": "Gespeichert",
+    "message": "Die Unterschrift wurde gespeichert."
   },
   "save": "Unterschrift speichern",
-  "signed": "Unterschrift zum Zeitpunkt des Abschlusses."
+  "name": "Wer unterschreibt?",
+  "ownName": "Ich selbst",
+  "nameMissing": "Gib den Namen der Person ein, die unterschreibt.",
+  "missing": "Im Feld ist noch keine Unterschrift.",
+  "none": "Nicht unterschrieben.",
+  "of": "Unterschrift von {name}",
+  "signedBy": "Unterschrieben von {name} am {date}.",
+  "signedAt": "Unterschrieben am {date}.",
+  "savedBy": "Gespeichert mit dem Konto von {name}.",
+  "changedSince": "Seit der Unterschrift wurden Angaben geändert, zuletzt am {date}.",
+  "signAgainHint": "Lass bei Bedarf neu unterschreiben.",
+  "signAgain": "Neu unterschreiben"
 }

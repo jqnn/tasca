@@ -37,7 +37,7 @@ export default function CreateProjectTaskDialog({
       description={t("forms.projectTask.description")}
       submitLabel={t("common.create")}
       schema={projectTaskFormSchema}
-      contentClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+      contentClassName="sm:max-w-lg"
       defaultValues={{
         task: "",
         description: "",

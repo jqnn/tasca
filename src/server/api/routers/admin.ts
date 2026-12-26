@@ -8,9 +8,16 @@ import {
   ACTIVITY_DAYS,
   adminTeamsInput,
   auditLogInput,
+  idInput,
   STALE_PROCESS_DAYS,
+  teamMemberKeyInput,
 } from "~/lib/validators";
 import { AUDIT_CATEGORIES } from "~/lib/audit";
+import {
+  teamOwnerInclude,
+  transferTeamOwnership,
+  withOwner,
+} from "~/server/team-ownership";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -57,6 +64,7 @@ export const adminRouter = createTRPCRouter({
       createdProcesses,
       completedProcesses,
       staleProcesses,
+      teamsWithoutOwner,
     ] = await Promise.all([
       ctx.db.user.groupBy({ by: ["role"], _count: { _all: true } }),
       ctx.db.user.count({ where: { createdAt: { gte: chartStart } } }),
@@ -103,6 +111,12 @@ export const adminRouter = createTRPCRouter({
       ctx.db.instanceTemplate.count({
         where: { status: "OPEN", createdAt: { lt: staleBefore } },
       }),
+      ctx.db.team.count({
+        where: {
+          personal: false,
+          TeamMember: { none: { role: "OWNER", user: { active: true } } },
+        },
+      }),
     ]);
 
     const activity = Array.from({ length: ACTIVITY_DAYS }, (_, index) => ({
@@ -148,7 +162,12 @@ export const adminRouter = createTRPCRouter({
         securityType: method.securityType,
         users: method._count.User,
       })),
-      teams: { shared: teams.shared ?? 0, personal: teams.personal ?? 0 },
+      teams: {
+        shared: teams.shared ?? 0,
+        personal: teams.personal ?? 0,
+        /** Shared teams whose owner is deactivated (or missing). */
+        withoutOwner: teamsWithoutOwner,
+      },
       templates,
       processes: {
         open: processes.OPEN ?? 0,
@@ -180,7 +199,7 @@ export const adminRouter = createTRPCRouter({
         description: true,
         personal: true,
         createdAt: true,
-        createdBy: { select: publicUserSelect },
+        ...teamOwnerInclude,
         _count: {
           select: { TeamMember: true, Template: true, TeamInvites: true },
         },
@@ -241,7 +260,7 @@ export const adminRouter = createTRPCRouter({
         description: team.description,
         personal: team.personal,
         createdAt: team.createdAt,
-        owner: team.createdBy,
+        owner: withOwner(team).owner,
         members: team._count.TeamMember,
         templates: team._count.Template,
         pendingInvites: team._count.TeamInvites,
@@ -260,6 +279,31 @@ export const adminRouter = createTRPCRouter({
       };
     });
   }),
+
+  /** Members of a team, to pick its new owner (see `setTeamOwner`). */
+  teamMembers: adminProcedure.input(idInput).query(async ({ ctx, input }) => {
+    const members = await ctx.db.teamMember.findMany({
+      where: { teamId: input.id },
+      select: {
+        role: true,
+        user: { select: { ...publicUserSelect, active: true } },
+      },
+      orderBy: { user: { userName: "asc" } },
+    });
+    return members.map((member) => ({ ...member.user, role: member.role }));
+  }),
+
+  /**
+   * Gives a team another owner, e.g. when its owner has left and cannot hand
+   * it over any more. Only members can become the owner: administrators do
+   * not get access to the content of teams this way.
+   */
+  setTeamOwner: adminProcedure
+    .input(teamMemberKeyInput)
+    .mutation(async ({ ctx, input }) => {
+      await transferTeamOwnership(ctx, input);
+      return { ownerId: input.userId };
+    }),
 
   /** Audit log, newest first, paged by id. */
   auditLog: adminProcedure

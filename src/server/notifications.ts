@@ -8,7 +8,8 @@ import { defaultLocale, locales, type Locale } from "../../i18n/locale";
 import { env } from "~/env";
 import { getSettings } from "~/server/settings";
 import { isMailConfigured, sendMail } from "~/server/mail";
-import { processPath, projectTaskPath } from "~/lib/links";
+import { processPath, projectTaskPath, stepPath } from "~/lib/links";
+import { isStepVisible } from "~/lib/process-fields";
 
 type Db = typeof appDb;
 
@@ -187,6 +188,119 @@ export async function notifyProcessAssigned(
   }
 }
 
+/**
+ * E-mails people about the open steps of a process assigned to them, one
+ * e-mail per person. Steps that do not apply are left out. Never throws.
+ */
+export async function notifyStepsAssigned(
+  db: Db,
+  input: {
+    instanceId: number;
+    /** Gets no e-mail about what they did themselves; null for a schedule. */
+    actorId: number | null;
+    /**
+     * Only these steps. Without them all steps of a process that was just
+     * started, except for the assignee of the whole process, who already
+     * knows (see {@link notifyProcessAssigned}).
+     */
+    stepIds?: number[];
+    /** The actor picked the assignee, so the e-mail says who it was. */
+    assignedByActor?: boolean;
+  },
+) {
+  try {
+    if (!(await mailEnabled(db))) return;
+    const process = await db.instanceTemplate.findUnique({
+      where: { id: input.instanceId },
+      select: {
+        id: true,
+        teamId: true,
+        assigneeId: true,
+        team: { select: { name: true } },
+        template: { select: { name: true } },
+        InstanceField: { select: { id: true, value: true, order: true } },
+        InstanceTask: {
+          where: {
+            status: "OPEN",
+            assigneeId: { not: null },
+            ...(input.stepIds && { id: { in: input.stepIds } }),
+          },
+          orderBy: [{ order: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            title: true,
+            dueDate: true,
+            conditionFieldId: true,
+            conditionValues: true,
+            assignee: { select: recipientSelect },
+          },
+        },
+      },
+    });
+    if (!process) return;
+
+    type Step = { id: number; title: string; dueDate: Date | null };
+    const byUser = new Map<
+      number,
+      { user: Recipient & { email: string }; steps: Step[] }
+    >();
+    for (const step of process.InstanceTask) {
+      const user = step.assignee;
+      if (!canReceive(user) || user.id === input.actorId) continue;
+      if (!input.stepIds && user.id === process.assigneeId) continue;
+      if (!isStepVisible(step, process.InstanceField)) continue;
+      const entry = byUser.get(user.id);
+      if (entry) entry.steps.push(step);
+      else byUser.set(user.id, { user, steps: [step] });
+    }
+    if (byUser.size === 0) return;
+
+    const actor =
+      input.assignedByActor && input.actorId !== null
+        ? await db.user.findUnique({
+            where: { id: input.actorId },
+            select: { userName: true, displayName: true },
+          })
+        : null;
+    const title = processTitle(process);
+
+    for (const { user, steps } of byUser.values()) {
+      const locale = localeOf(user.locale);
+      const t = mailTranslator(locale);
+      const url = link(stepPath(process.teamId, process.id, steps[0]!.id));
+      const values = {
+        count: steps.length,
+        process: title,
+        team: process.team.name,
+      };
+      await deliver(
+        user,
+        t("stepsAssigned.subject", { ...values, step: steps[0]!.title }),
+        compose(t, user, [
+          actor
+            ? t("stepsAssigned.textBy", {
+                ...values,
+                actor: actor.displayName ?? actor.userName,
+              })
+            : t("stepsAssigned.text", values),
+          "",
+          ...steps.map((step) =>
+            step.dueDate
+              ? `- ${t("stepsAssigned.stepDue", {
+                  step: step.title,
+                  date: formatDay(step.dueDate, locale),
+                })}`
+              : `- ${step.title}`,
+          ),
+          ...(url ? ["", t("open", { url })] : []),
+        ]),
+      ).catch((error) => logFailure("a step assignment e-mail", error));
+    }
+  } catch (error) {
+    logFailure("the step assignment e-mails", error);
+  }
+}
+
 /** E-mails the editor of a project task that someone else assigned to them. Never throws. */
 export async function notifyTaskAssigned(
   db: Db,
@@ -315,39 +429,55 @@ export async function sendTestMail(to: string, localeName?: string | null) {
   });
 }
 
+/** Entries a section of the digest lists; the rest is only counted. */
+const DIGEST_SECTION_MAX = 50;
+
 type DigestItem = {
   dueDate: Date;
   line: (t: MailTranslator, date: string) => string;
   url: string | null;
+  /** Nobody is responsible; the recipient manages the team. */
+  unassigned: boolean;
 };
 
 /**
- * E-mails every user a list of the open processes and project tasks assigned
- * to them that are due today (`today`, UTC midnight of the local day) or
- * overdue. Returns the number of e-mails sent.
+ * E-mails every user a list of the open processes, steps and project tasks
+ * assigned to them that are due today (`today`, UTC midnight of the local
+ * day) or overdue. A step without an assignee counts for the assignee of its
+ * process. Due processes and steps nobody (active, in the team) is
+ * responsible for go to the team's owner and administrators. Returns the
+ * number of e-mails sent.
  */
 export async function sendDueDigests(db: Db, today: Date) {
   if (!(await mailEnabled(db))) return 0;
 
-  const [processes, tasks] = await Promise.all([
+  const processSelect = {
+    id: true,
+    teamId: true,
+    assigneeId: true,
+    team: { select: { name: true } },
+    template: { select: { name: true } },
+    InstanceField: { select: { id: true, value: true, order: true } },
+  } as const;
+  const [processes, steps, tasks] = await Promise.all([
     db.instanceTemplate.findMany({
+      where: { status: "OPEN", dueDate: { lte: today } },
+      select: { ...processSelect, dueDate: true },
+    }),
+    db.instanceTask.findMany({
       where: {
         status: "OPEN",
         dueDate: { lte: today },
-        assignee: {
-          active: true,
-          emailNotifications: true,
-          email: { not: null },
-        },
+        instance: { status: "OPEN" },
       },
       select: {
         id: true,
-        teamId: true,
+        title: true,
         dueDate: true,
         assigneeId: true,
-        team: { select: { name: true } },
-        template: { select: { name: true } },
-        InstanceField: { select: { id: true, value: true, order: true } },
+        conditionFieldId: true,
+        conditionValues: true,
+        instance: { select: processSelect },
       },
     }),
     db.projectTask.findMany({
@@ -379,22 +509,74 @@ export async function sendDueDigests(db: Db, today: Date) {
   ]);
 
   const byUser = new Map<number, DigestItem[]>();
-  const add = (userId: number | null, item: DigestItem) => {
-    if (userId === null) return;
+  const add = (userId: number, item: DigestItem) => {
     const items = byUser.get(userId);
     if (items) items.push(item);
     else byUser.set(userId, [item]);
   };
+
+  // who can be responsible: active users who (still) belong to the team
+  const teamIds = new Set([
+    ...processes.map((process) => process.teamId),
+    ...steps.map((step) => step.instance.teamId),
+  ]);
+  const members =
+    teamIds.size > 0
+      ? await db.teamMember.findMany({
+          where: { teamId: { in: [...teamIds] }, user: { active: true } },
+          select: { teamId: true, userId: true, role: true },
+        })
+      : [];
+  const isMember = new Set(
+    members.map((member) => `${member.teamId}:${member.userId}`),
+  );
+  /** To the first of `assignees` who can take care of it, else the managers. */
+  const addProcessItem = (
+    teamId: number,
+    assignees: (number | null)[],
+    item: Omit<DigestItem, "unassigned">,
+  ) => {
+    const assignee = assignees.find(
+      (userId) => userId !== null && isMember.has(`${teamId}:${userId}`),
+    );
+    if (assignee != null) {
+      add(assignee, { ...item, unassigned: false });
+      return;
+    }
+    for (const member of members) {
+      if (member.teamId === teamId && member.role !== "MEMBER") {
+        add(member.userId, { ...item, unassigned: true });
+      }
+    }
+  };
+
   for (const process of processes) {
     const title = processTitle(process);
-    add(process.assigneeId, {
+    addProcessItem(process.teamId, [process.assigneeId], {
       dueDate: process.dueDate!,
       line: (t, date) =>
         t("digest.process", { process: title, team: process.team.name, date }),
       url: link(processPath(process.teamId, process.id)),
     });
   }
+  for (const step of steps) {
+    const process = step.instance;
+    if (!isStepVisible(step, process.InstanceField)) continue;
+    const title = processTitle(process);
+    addProcessItem(process.teamId, [step.assigneeId, process.assigneeId], {
+      dueDate: step.dueDate!,
+      line: (t, date) =>
+        t("digest.step", {
+          step: step.title,
+          process: title,
+          team: process.team.name,
+          date,
+        }),
+      url: link(stepPath(process.teamId, process.id, step.id)),
+    });
+  }
   for (const task of tasks) {
+    if (task.editorId === null) continue;
     add(task.editorId, {
       dueDate: task.dueDate!,
       line: (t, date) =>
@@ -405,6 +587,7 @@ export async function sendDueDigests(db: Db, today: Date) {
           date,
         }),
       url: link(projectTaskPath(task.project.teamId, task.project.id, task.id)),
+      unassigned: false,
     });
   }
   if (byUser.size === 0) return 0;
@@ -427,24 +610,45 @@ export async function sendDueDigests(db: Db, today: Date) {
             heading,
             ...list
               .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
+              .slice(0, DIGEST_SECTION_MAX)
               .flatMap((item) => [
                 `- ${item.line(t, formatDay(item.dueDate, locale))}`,
                 ...(item.url ? [`  ${item.url}`] : []),
               ]),
+            ...(list.length > DIGEST_SECTION_MAX
+              ? [t("digest.more", { count: list.length - DIGEST_SECTION_MAX })]
+              : []),
             "",
           ];
-    const overdue = items.filter((item) => item.dueDate < today);
-    const dueToday = items.filter((item) => item.dueDate >= today);
+    const own = items.filter((item) => !item.unassigned);
+    const unassigned = items.filter((item) => item.unassigned);
 
     try {
       await deliver(
         user,
         t("digest.subject", { count: items.length }),
         compose(t, user, [
-          t("digest.intro"),
-          "",
-          ...section(t("digest.overdue"), overdue),
-          ...section(t("digest.today"), dueToday),
+          ...(own.length > 0
+            ? [
+                t("digest.intro"),
+                "",
+                ...section(
+                  t("digest.overdue"),
+                  own.filter((item) => item.dueDate < today),
+                ),
+                ...section(
+                  t("digest.today"),
+                  own.filter((item) => item.dueDate >= today),
+                ),
+              ]
+            : []),
+          ...(unassigned.length > 0
+            ? [
+                t("digest.unassignedIntro"),
+                "",
+                ...section(t("digest.unassigned"), unassigned),
+              ]
+            : []),
         ]).replace(/\n\n\n/g, "\n\n"),
       );
       sent += 1;

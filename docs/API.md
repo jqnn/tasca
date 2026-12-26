@@ -1241,18 +1241,91 @@ curl "https://tasca.example.com/api/v1/teams/3/templates" \
 }
 ```
 
+### Get a template
+
+`GET /templates/{templateId}`
+
+Includes its tasks and fields with their ids, e.g. to give start values when starting a process. Needs the team role ADMINISTRATOR or OWNER.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `templateId` | path | `integer` | yes | Id of the template. |
+
+**Response** `200 OK` — [`TemplateDetail`](#templatedetail). The template. Possible errors: 401, 403, 404, 429.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/templates/9" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "id": 9,
+    "teamId": 3,
+    "name": "Laptop setup",
+    "description": "Prepare a laptop for a new colleague.",
+    "needsSignature": false,
+    "active": true,
+    "createdAt": "2026-02-01T10:00:00.000Z",
+    "createdBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "tasks": [
+      {
+        "id": 41,
+        "title": "Install operating system",
+        "description": "Use the current company image.",
+        "order": 0,
+        "condition": null,
+        "assignee": {
+          "id": 4,
+          "userName": "j.doe",
+          "displayName": "Jane Doe"
+        },
+        "dueAfterDays": 2
+      }
+    ],
+    "fields": [
+      {
+        "id": 21,
+        "label": "Serial number",
+        "placeholder": "e.g. 5CG1234XYZ",
+        "type": "TEXT",
+        "options": null,
+        "required": true,
+        "defaultValue": null,
+        "order": 0
+      }
+    ]
+  }
+}
+```
+
 ### List the processes of a team
 
 `GET /teams/{teamId}/processes`
 
-Ordered by id and paginated: pass the returned `nextCursor` as `cursor` to get the next page. `nextCursor` is `null` on the last page.
+By default only open processes, ordered by id. The filters can be combined. Paginated: pass the returned `nextCursor` as `cursor` to get the next page. `nextCursor` is `null` on the last page.
 
 **Parameters**
 
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `teamId` | path | `integer` | yes | Id of the team. |
-| `includeCompleted` | query | `boolean` | no | Also return completed processes. — default: false |
+| `includeCompleted` | query | `boolean` | no | Also return completed and cancelled processes. Has no effect together with `status`. — default: false |
+| `status` | query | `"OPEN" \| "COMPLETED" \| "CANCELLED"` | no | Only processes with this status. |
+| `templateId` | query | `integer` | no | Only processes started from this template. |
+| `assigneeId` | query | `integer \| "none"` | no | Only processes of this assignee, or `none` for processes without one. |
+| `startedFrom` | query | `string (date)` | no | Only processes started on or after this day (YYYY-MM-DD, in the server's time zone). |
+| `startedTo` | query | `string (date)` | no | Only processes started on or before this day (YYYY-MM-DD, in the server's time zone). |
+| `query` | query | `string` | no | Only processes in which every word occurs, in the name of the template, a field value or the name of the assignee or of the person who started it. — max. 64 characters |
 | `limit` | query | `integer` | no | Page size. — 1–100, default: 50 |
 | `cursor` | query | `integer` | no | `nextCursor` of the previous page. |
 
@@ -1278,6 +1351,7 @@ curl "https://tasca.example.com/api/v1/teams/3/processes" \
       "status": "OPEN",
       "createdAt": "2026-12-12T08:00:00.000Z",
       "closedAt": null,
+      "cancelReason": null,
       "createdBy": {
         "id": 4,
         "userName": "j.doe",
@@ -1304,7 +1378,7 @@ curl "https://tasca.example.com/api/v1/teams/3/processes" \
 
 `POST /teams/{teamId}/processes`
 
-Creates a process from a template of the team, with all of its tasks open and its fields empty. Fails with 409 if the template is deactivated.
+Creates a process from a template of the team, with all of its tasks open. A field starts with its value in `values`, else with the template's default value, else empty. Fails with 409 if the template is deactivated.
 
 **Parameters**
 
@@ -1319,6 +1393,7 @@ Creates a process from a template of the team, with all of its tasks open and it
 | `templateId` | `integer` | yes | A template of the same team. |
 | `assigneeId` | `integer \| null` | no | A member of the team. |
 | `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD. |
+| `values` | `object[]` | no | Start values by template field (ids as in `GET /templates/{templateId}`). Other fields start with the template's default value. |
 
 **Response** `201 Created` — [`ProcessDetail`](#processdetail). The created process. Possible errors: 400, 401, 403, 404, 409, 429.
 
@@ -1331,7 +1406,13 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
   -d '{
     "templateId": 9,
     "assigneeId": 4,
-    "dueDate": "2026-12-18"
+    "dueDate": "2026-12-18",
+    "values": [
+      {
+        "fieldId": 21,
+        "value": "5CG1234XYZ"
+      }
+    ]
   }'
 ```
 
@@ -1348,6 +1429,7 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
     "status": "OPEN",
     "createdAt": "2026-12-12T08:00:00.000Z",
     "closedAt": null,
+    "cancelReason": null,
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -1364,6 +1446,7 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
       "total": 2,
       "completed": 0
     },
+    "closedBy": null,
     "templateChanged": false,
     "tasks": [
       {
@@ -1374,6 +1457,12 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
         "completed": false,
         "status": "OPEN",
         "applicable": true,
+        "assignee": {
+          "id": 4,
+          "userName": "j.doe",
+          "displayName": "Jane Doe"
+        },
+        "dueDate": "2026-12-14",
         "note": null,
         "completedAt": null,
         "completedBy": null,
@@ -1387,6 +1476,8 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
         "completed": false,
         "status": "OPEN",
         "applicable": true,
+        "assignee": null,
+        "dueDate": null,
         "note": null,
         "completedAt": null,
         "completedBy": null,
@@ -1400,14 +1491,19 @@ curl -X POST "https://tasca.example.com/api/v1/teams/3/processes" \
         "placeholder": "e.g. 5CG1234XYZ",
         "type": "TEXT",
         "options": null,
+        "required": true,
         "order": 0,
-        "value": "",
+        "value": "5CG1234XYZ",
         "updatedAt": "2026-12-12T08:05:00.000Z"
       }
     ],
     "signature": {
       "required": false,
-      "signed": false
+      "signed": false,
+      "signerName": null,
+      "signedAt": null,
+      "signedBy": null,
+      "changedAfterSigning": null
     }
   }
 }
@@ -1447,6 +1543,7 @@ curl "https://tasca.example.com/api/v1/processes/57" \
     "status": "OPEN",
     "createdAt": "2026-12-12T08:00:00.000Z",
     "closedAt": null,
+    "cancelReason": null,
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -1463,6 +1560,7 @@ curl "https://tasca.example.com/api/v1/processes/57" \
       "total": 2,
       "completed": 1
     },
+    "closedBy": null,
     "templateChanged": false,
     "tasks": [
       {
@@ -1473,6 +1571,12 @@ curl "https://tasca.example.com/api/v1/processes/57" \
         "completed": true,
         "status": "COMPLETED",
         "applicable": true,
+        "assignee": {
+          "id": 4,
+          "userName": "j.doe",
+          "displayName": "Jane Doe"
+        },
+        "dueDate": "2026-12-14",
         "note": "Image 2026-11",
         "completedAt": "2026-12-12T08:20:00.000Z",
         "completedBy": {
@@ -1490,6 +1594,8 @@ curl "https://tasca.example.com/api/v1/processes/57" \
         "completed": false,
         "status": "OPEN",
         "applicable": true,
+        "assignee": null,
+        "dueDate": null,
         "note": null,
         "completedAt": null,
         "completedBy": null,
@@ -1503,6 +1609,7 @@ curl "https://tasca.example.com/api/v1/processes/57" \
         "placeholder": "e.g. 5CG1234XYZ",
         "type": "TEXT",
         "options": null,
+        "required": true,
         "order": 0,
         "value": "5CG1234XYZ",
         "updatedAt": "2026-12-12T08:05:00.000Z"
@@ -1510,17 +1617,21 @@ curl "https://tasca.example.com/api/v1/processes/57" \
     ],
     "signature": {
       "required": false,
-      "signed": false
+      "signed": false,
+      "signerName": null,
+      "signedAt": null,
+      "signedBy": null,
+      "changedAfterSigning": null
     }
   }
 }
 ```
 
-### Update, complete or reopen a process
+### Update, complete, cancel or reopen a process
 
 `PATCH /processes/{processId}`
 
-A process can only be completed when every task that applies is completed or not applicable and all fields are filled (409 otherwise). A completed process is read-only until it is reopened.
+A process can only be completed when every task that applies is completed or not applicable, all required fields are filled and a required signature has been given (409 otherwise). An open process can also be cancelled, with a `cancelReason`. A completed or cancelled process is read-only until it is reopened.
 
 **Parameters**
 
@@ -1534,7 +1645,8 @@ Only the given fields change. Assignee and due date can only be changed while th
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `status` | `"OPEN" \| "COMPLETED"` | no |  |
+| `status` | `"OPEN" \| "COMPLETED" \| "CANCELLED"` | no |  |
+| `cancelReason` | `string` | no | Why the process is cancelled. Required with `status: CANCELLED`, not allowed otherwise. — 1–1000 characters |
 | `assigneeId` | `integer \| null` | no | A member of the team; `null` removes the assignee. |
 | `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD; `null` removes it. |
 
@@ -1564,6 +1676,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
     "status": "COMPLETED",
     "createdAt": "2026-12-12T08:00:00.000Z",
     "closedAt": "2026-12-12T09:00:00.000Z",
+    "cancelReason": null,
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -1580,6 +1693,11 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
       "total": 2,
       "completed": 2
     },
+    "closedBy": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
     "templateChanged": false,
     "tasks": [
       {
@@ -1590,6 +1708,12 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
         "completed": true,
         "status": "COMPLETED",
         "applicable": true,
+        "assignee": {
+          "id": 4,
+          "userName": "j.doe",
+          "displayName": "Jane Doe"
+        },
+        "dueDate": "2026-12-14",
         "note": "Image 2026-11",
         "completedAt": "2026-12-12T08:20:00.000Z",
         "completedBy": {
@@ -1607,6 +1731,8 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
         "completed": true,
         "status": "COMPLETED",
         "applicable": true,
+        "assignee": null,
+        "dueDate": null,
         "note": null,
         "completedAt": null,
         "completedBy": null,
@@ -1620,6 +1746,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
         "placeholder": "e.g. 5CG1234XYZ",
         "type": "TEXT",
         "options": null,
+        "required": true,
         "order": 0,
         "value": "5CG1234XYZ",
         "updatedAt": "2026-12-12T08:05:00.000Z"
@@ -1627,9 +1754,72 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
     ],
     "signature": {
       "required": false,
-      "signed": false
+      "signed": false,
+      "signerName": null,
+      "signedAt": null,
+      "signedBy": null,
+      "changedAfterSigning": null
     }
   }
+}
+```
+
+### List what happened to a process
+
+`GET /processes/{processId}/history`
+
+Newest first and paginated like the list of processes: who started, completed, cancelled or signed the process and who changed which value, task, assignee or due date. Edits of the same value by the same user within a few minutes are one entry.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `processId` | path | `integer` | yes | Id of the process. |
+| `limit` | query | `integer` | no | Page size. — 1–100, default: 50 |
+| `cursor` | query | `integer` | no | `nextCursor` of the previous page. |
+
+**Response** `200 OK` — page of [`ProcessEvent`](#processevent) with `nextCursor`. A page of entries. Possible errors: 400, 401, 403, 404, 429.
+
+**Example**
+
+```bash
+curl "https://tasca.example.com/api/v1/processes/57/history" \
+  -H "Authorization: Bearer $TASCA_API_KEY"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 1204,
+      "type": "STEP_COMPLETED",
+      "createdAt": "2026-12-12T08:20:00.000Z",
+      "user": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "targetId": 801,
+      "targetName": "Install operating system",
+      "oldValue": null,
+      "newValue": null
+    },
+    {
+      "id": 1203,
+      "type": "FIELD_CHANGED",
+      "createdAt": "2026-12-12T08:05:00.000Z",
+      "user": {
+        "id": 4,
+        "userName": "j.doe",
+        "displayName": "Jane Doe"
+      },
+      "targetId": 402,
+      "targetName": "Serial number",
+      "oldValue": null,
+      "newValue": "5CG1234XYZ"
+    }
+  ],
+  "nextCursor": null
 }
 ```
 
@@ -1637,7 +1827,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57" \
 
 `PATCH /processes/{processId}/tasks/{taskId}`
 
-Completes or reopens a task, marks it as not applicable, or changes its note.
+Completes or reopens a task, marks it as not applicable, or changes its note, assignee or due date.
 
 **Parameters**
 
@@ -1648,13 +1838,15 @@ Completes or reopens a task, marks it as not applicable, or changes its note.
 
 **Request body** (`UpdateProcessTask`)
 
-Give `completed` or `status` (not both), a `note`, or both.
+Only the given fields change. Give `completed` or `status`, not both.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `completed` | `boolean` | no | `true` completes the task, `false` reopens it. |
 | `status` | `"OPEN" \| "COMPLETED" \| "SKIPPED"` | no | SKIPPED marks the task as not applicable. |
 | `note` | `string \| null` | no | `null` or an empty text removes the note. — max. 2000 characters |
+| `assigneeId` | `integer \| null` | no | A member of the team; `null` removes the assignee. |
+| `dueDate` | `string (date) \| null` | no | Calendar day, YYYY-MM-DD; `null` removes it. |
 
 **Response** `200 OK` — [`ProcessTask`](#processtask). The updated task. Possible errors: 400, 401, 403, 404, 409, 429.
 
@@ -1679,6 +1871,12 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57/tasks/801" \
     "completed": true,
     "status": "COMPLETED",
     "applicable": true,
+    "assignee": {
+      "id": 4,
+      "userName": "j.doe",
+      "displayName": "Jane Doe"
+    },
+    "dueDate": "2026-12-14",
     "note": "Image 2026-11",
     "completedAt": "2026-12-12T08:20:00.000Z",
     "completedBy": {
@@ -1731,6 +1929,7 @@ curl -X PATCH "https://tasca.example.com/api/v1/processes/57/fields/402" \
     "placeholder": "e.g. 5CG1234XYZ",
     "type": "TEXT",
     "options": null,
+    "required": true,
     "order": 0,
     "value": "5CG1234XYZ",
     "updatedAt": "2026-12-12T08:05:00.000Z"
@@ -1785,6 +1984,13 @@ curl "https://tasca.example.com/api/v1/templates/9/schedules" \
         "displayName": "Jane Doe"
       },
       "dueAfterDays": 7,
+      "values": [
+        {
+          "fieldId": 21,
+          "label": "Serial number",
+          "value": "5CG1234XYZ"
+        }
+      ],
       "createdBy": {
         "id": 4,
         "userName": "j.doe",
@@ -1824,6 +2030,7 @@ If today is one of the schedule's days, the first process starts today. Deactiva
 | `active` | `boolean` | no | `false` creates the schedule paused. — default: true |
 | `assigneeId` | `integer \| null` | no | A member of the template's team; assignee of the processes the schedule starts. |
 | `dueAfterDays` | `integer \| null` | no | Due date of the processes the schedule starts, in days after their start. — 0–365 |
+| `values` | `object[]` | no | What the started processes have filled in, by template field (ids as in `GET /templates/{templateId}`), e.g. always the same server. Other fields start with the template's default value. Replaces all values; an empty list removes them. |
 
 **Response** `201 Created` — [`Schedule`](#schedule). The created schedule. Possible errors: 400, 401, 403, 404, 409, 429.
 
@@ -1835,7 +2042,15 @@ curl -X POST "https://tasca.example.com/api/v1/templates/9/schedules" \
   -H "Content-Type: application/json" \
   -d '{
     "frequency": "MONTHLY",
-    "dayOfMonth": 1
+    "dayOfMonth": 1,
+    "assigneeId": 4,
+    "dueAfterDays": 7,
+    "values": [
+      {
+        "fieldId": 21,
+        "value": "5CG1234XYZ"
+      }
+    ]
   }'
 ```
 
@@ -1860,6 +2075,13 @@ curl -X POST "https://tasca.example.com/api/v1/templates/9/schedules" \
       "displayName": "Jane Doe"
     },
     "dueAfterDays": 7,
+    "values": [
+      {
+        "fieldId": 21,
+        "label": "Serial number",
+        "value": "5CG1234XYZ"
+      }
+    ],
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -1911,6 +2133,13 @@ curl "https://tasca.example.com/api/v1/schedules/15" \
       "displayName": "Jane Doe"
     },
     "dueAfterDays": 7,
+    "values": [
+      {
+        "fieldId": 21,
+        "label": "Serial number",
+        "value": "5CG1234XYZ"
+      }
+    ],
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -1949,6 +2178,7 @@ Only the given fields change; the resulting rule has to be complete (e.g. switch
 | `active` | `boolean` | no |  |
 | `assigneeId` | `integer \| null` | no | A member of the template's team; assignee of the processes the schedule starts. |
 | `dueAfterDays` | `integer \| null` | no | Due date of the processes the schedule starts, in days after their start. — 0–365 |
+| `values` | `object[]` | no | What the started processes have filled in, by template field (ids as in `GET /templates/{templateId}`), e.g. always the same server. Other fields start with the template's default value. Replaces all values; an empty list removes them. |
 
 **Response** `200 OK` — [`Schedule`](#schedule). The updated schedule. Possible errors: 400, 401, 403, 404, 429.
 
@@ -1984,6 +2214,13 @@ curl -X PATCH "https://tasca.example.com/api/v1/schedules/15" \
       "displayName": "Jane Doe"
     },
     "dueAfterDays": 7,
+    "values": [
+      {
+        "fieldId": 21,
+        "label": "Serial number",
+        "value": "5CG1234XYZ"
+      }
+    ],
     "createdBy": {
       "id": 4,
       "userName": "j.doe",
@@ -2143,6 +2380,46 @@ Public profile of a user.
 | `createdAt` | `string (date-time)` | yes |  |
 | `createdBy` | `User \| null` | yes |  |
 
+### TemplateDetail
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `teamId` | `integer` | yes |  |
+| `name` | `string` | yes |  |
+| `description` | `string \| null` | yes |  |
+| `needsSignature` | `boolean` | yes |  |
+| `active` | `boolean` | yes | Deactivated templates (false) start no new processes, schedules or projects; their existing processes stay. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `createdBy` | `User \| null` | yes |  |
+| `tasks` | `TemplateTask[]` | yes |  |
+| `fields` | `TemplateField[]` | yes |  |
+
+### TemplateTask
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+| `description` | `string` | yes | Instructions, with line breaks. May contain links and commands in backticks, which the web interface formats. |
+| `order` | `integer` | yes |  |
+| `condition` | `object \| null` | yes | The task only applies while the SELECT field `fieldId` has one of `values`; `null` if it always applies. |
+| `assignee` | `User \| null` | yes | Who takes care of the task in new processes. |
+| `dueAfterDays` | `integer \| null` | yes | Due date of the task in new processes, in days after their start. — 0–365 |
+
+### TemplateField
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `label` | `string` | yes |  |
+| `placeholder` | `string \| null` | yes |  |
+| `type` | `"TEXT" \| "NUMBER" \| "DATE" \| "SELECT"` | yes |  |
+| `options` | `string[] \| null` | yes | SELECT only: the choices. |
+| `required` | `boolean` | yes | Whether the field has to be filled before a process can be completed. |
+| `defaultValue` | `string \| null` | yes | Value the field starts with in new processes. |
+| `order` | `integer` | yes |  |
+
 ### Process
 
 | Field | Type | Required | Description |
@@ -2150,9 +2427,10 @@ Public profile of a user.
 | `id` | `integer` | yes |  |
 | `teamId` | `integer` | yes |  |
 | `template` | `object` | yes |  |
-| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+| `status` | `"OPEN" \| "COMPLETED" \| "CANCELLED"` | yes |  |
 | `createdAt` | `string (date-time)` | yes |  |
-| `closedAt` | `string (date-time) \| null` | yes |  |
+| `closedAt` | `string (date-time) \| null` | yes | When the process was completed or cancelled. |
+| `cancelReason` | `string \| null` | yes | Why the process was cancelled; `null` otherwise. |
 | `createdBy` | `User \| null` | yes |  |
 | `assignee` | `User \| null` | yes | Team member responsible for the process. |
 | `dueDate` | `string (date) \| null` | yes | Day the process should be completed by. |
@@ -2166,14 +2444,16 @@ Public profile of a user.
 | `id` | `integer` | yes |  |
 | `teamId` | `integer` | yes |  |
 | `template` | `object` | no |  |
-| `status` | `"OPEN" \| "COMPLETED"` | yes |  |
+| `status` | `"OPEN" \| "COMPLETED" \| "CANCELLED"` | yes |  |
 | `createdAt` | `string (date-time)` | yes |  |
-| `closedAt` | `string (date-time) \| null` | yes |  |
+| `closedAt` | `string (date-time) \| null` | yes | When the process was completed or cancelled. |
+| `cancelReason` | `string \| null` | yes | Why the process was cancelled; `null` otherwise. |
 | `createdBy` | `User \| null` | yes |  |
 | `assignee` | `User \| null` | yes | Team member responsible for the process. |
 | `dueDate` | `string (date) \| null` | yes | Day the process should be completed by. |
 | `scheduleId` | `integer \| null` | yes | The schedule that started the process; `null` if it was started by hand. |
 | `progress` | `Progress` | yes | Counts only tasks that apply; tasks marked as not applicable count as completed. |
+| `closedBy` | `User \| null` | yes | Who completed or cancelled the process. |
 | `templateChanged` | `boolean` | yes | The template has changed since the process was started. A process keeps the fields and tasks it was started with; it can be updated to the current template in the web interface. |
 | `tasks` | `ProcessTask[]` | yes |  |
 | `fields` | `ProcessField[]` | yes |  |
@@ -2185,11 +2465,13 @@ Public profile of a user.
 | --- | --- | --- | --- |
 | `id` | `integer` | yes |  |
 | `title` | `string` | yes |  |
-| `description` | `string` | yes |  |
+| `description` | `string` | yes | Instructions, with line breaks. May contain links and commands in backticks, which the web interface formats. |
 | `order` | `integer` | yes |  |
 | `completed` | `boolean` | yes |  |
 | `status` | `"OPEN" \| "COMPLETED" \| "SKIPPED"` | yes | SKIPPED = marked as not applicable. |
 | `applicable` | `boolean` | yes | `false` for a conditional task whose condition (a value of a choice field) is not met. Such tasks do not block completing the process. |
+| `assignee` | `User \| null` | yes | Team member who takes care of the task; `null` leaves it to the assignee of the process. |
+| `dueDate` | `string (date) \| null` | yes | Day the task should be done by. |
 | `note` | `string \| null` | yes |  |
 | `completedAt` | `string (date-time) \| null` | yes | When the task was completed or marked as not applicable. |
 | `completedBy` | `User \| null` | yes |  |
@@ -2204,9 +2486,23 @@ Public profile of a user.
 | `placeholder` | `string \| null` | yes |  |
 | `type` | `"TEXT" \| "NUMBER" \| "DATE" \| "SELECT"` | yes |  |
 | `options` | `string[] \| null` | yes | SELECT only: the choices. |
+| `required` | `boolean` | yes | Whether the field has to be filled before the process can be completed. |
 | `order` | `integer` | yes |  |
 | `value` | `string` | yes | Empty until filled in. |
 | `updatedAt` | `string (date-time)` | yes |  |
+
+### ProcessEvent
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `type` | `"STARTED" \| "SCHEDULED" \| "FIELD_CHANGED" \| "FIELD_REMOVED" \| "STEP_COMPLETED" \| "STEP_SKIPPED" \| "STEP_REOPENED" \| "STEP_NOTE_CHANGED" \| "STEP_ASSIGNEE_CHANGED" \| "STEP_DUE_DATE_CHANGED" \| "ASSIGNEE_CHANGED" \| "DUE_DATE_CHANGED" \| "SIGNED" \| "COMPLETED" \| "CANCELLED" \| "REOPENED" \| "TEMPLATE_UPDATED"` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `user` | `User \| null` | yes | Who did it; `null` for a schedule or if it is not known. |
+| `targetId` | `integer \| null` | yes | Id of the task or field the entry is about. |
+| `targetName` | `string \| null` | yes | Title of the task or label of the field at that time. |
+| `oldValue` | `string \| null` | yes | What a value, note, assignee (by name) or due date was before; `null` if it was empty. |
+| `newValue` | `string \| null` | yes | What it was changed to. For SIGNED the name of the signer, for CANCELLED the reason. |
 
 ### Schedule
 
@@ -2226,6 +2522,7 @@ Public profile of a user.
 | `lastProcess` | `object \| null` | yes | The process the schedule started last. |
 | `assignee` | `User \| null` | yes | Assignee of the processes the schedule starts. |
 | `dueAfterDays` | `integer \| null` | yes | Due date of the processes the schedule starts, in days after their start. — 0–365 |
+| `values` | `object[]` | yes | What the started processes have filled in; other fields start with the template's default value. |
 | `createdBy` | `User \| null` | yes |  |
 | `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |

@@ -13,6 +13,7 @@ import {
 } from "~/components/ui/select";
 import { stringList } from "~/lib/process-fields";
 import { api } from "~/trpc/react";
+import { useRefreshProcess } from "~/components/instance/use-refresh-process";
 import { cn, showErrorToast } from "~/lib/utils";
 import { useTranslations } from "next-intl";
 import debounce from "lodash.debounce";
@@ -75,6 +76,7 @@ export type ProcessField = Pick<
   | "placeHolder"
   | "fieldType"
   | "options"
+  | "required"
 >;
 
 /** Choice list of a SELECT field; `none` clears the value. */
@@ -91,7 +93,7 @@ export default function FieldInput({
   const [value, setValue] = React.useState<string>(field.value);
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
 
-  const utils = api.useUtils();
+  const refresh = useRefreshProcess();
 
   const updateMutation = api.instance.updateValue.useMutation({
     onError: (error) => {
@@ -100,7 +102,7 @@ export default function FieldInput({
     },
     onSuccess: () => {
       setSaveState("saved");
-      void utils.instance.find.invalidate({ id: field.instanceId });
+      void refresh(field.instanceId);
     },
   });
 
@@ -146,7 +148,7 @@ export default function FieldInput({
   };
 
   const id = `field-${field.id}`;
-  const missing = !disabled && value.trim() === "";
+  const missing = field.required && !disabled && value.trim() === "";
   const options = stringList(field.options);
   // a value chosen before the choices changed stays visible
   if (
@@ -225,6 +227,11 @@ export default function FieldInput({
       <div className="flex min-h-5 items-center justify-between gap-2">
         <Label htmlFor={id} className="min-w-0 gap-1.5">
           <span className="min-w-0 wrap-anywhere">{field.label}</span>
+          {!field.required && !disabled && (
+            <span className="text-muted-foreground font-normal">
+              {t("components.field.optional")}
+            </span>
+          )}
           {missing && (
             <>
               <span
@@ -235,7 +242,7 @@ export default function FieldInput({
             </>
           )}
         </Label>
-        <span aria-live="polite">
+        <span aria-live="polite" className="flex">
           <SaveIndicator
             state={saveState}
             onRetry={() => change(value, true)}

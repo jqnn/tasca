@@ -88,7 +88,9 @@ function createMockDb(state: MockState) {
       const parentId = parentIds[where.id as number];
       if (parentId === undefined) return null;
       const teamId = state.resourceTeams[parentModel]?.[parentId];
-      return teamId === undefined ? null : { [relation]: { teamId } };
+      return teamId === undefined
+        ? null
+        : { [relation]: { teamId, status: "OPEN" } };
     };
 
   const client = {
@@ -126,7 +128,10 @@ function createMockDb(state: MockState) {
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     team: {
-      findUnique: vi.fn(async ({ where }: FindArgs) => ({ id: where.id })),
+      findUnique: vi.fn(async ({ where }: FindArgs) => ({
+        id: where.id,
+        TeamMember: [],
+      })),
       create: vi.fn(async ({ data }: { data: { createdById: number } }) => ({
         id: 50,
         ...data,
@@ -145,9 +150,18 @@ function createMockDb(state: MockState) {
       deleteMany: vi.fn(async () => ({ count: 1 })),
     },
     instanceTemplate: {
-      findUnique: vi.fn(byId("instanceTemplate")),
+      findUnique: vi.fn(async (args: FindArgs) => {
+        const process = await byId("instanceTemplate")(args);
+        return process ? { ...process, status: "OPEN" } : null;
+      }),
       findMany: vi.fn(async () => []),
+      groupBy: vi.fn(async () => []),
       update: vi.fn(async () => ({})),
+    },
+    processEvent: {
+      findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
+      create: vi.fn(async () => ({})),
     },
     instanceField: {
       // field 100 → instance 10 (team A), field 200 → instance 20 (team B)
@@ -359,6 +373,10 @@ describe("global admin procedures", () => {
       "FORBIDDEN",
     );
     await expectCode(user.user.exists({ userName: "admin" }), "FORBIDDEN");
+    await expectCode(
+      user.user.resetPassword({ id: ADMIN, password: "correct horse" }),
+      "FORBIDDEN",
+    );
     await expectCode(user.authMethod.findAll(), "FORBIDDEN");
     await expectCode(user.authMethod.delete({ id: 1 }), "FORBIDDEN");
     // the full user directory is admin-only; owners use user.search
@@ -408,30 +426,29 @@ describe("secrets", () => {
     expect(publicUserSelect).not.toHaveProperty("password");
   });
 
-  it("team.find and team.findAll do not include the full creator row", async () => {
+  it("team.find and team.findAll do not include the full owner row", async () => {
+    const include = {
+      TeamMember: {
+        where: { role: "OWNER" },
+        select: { user: { select: { ...publicUserSelect, active: true } } },
+      },
+    };
     await callerFor(MEMBER_A).team.find({ id: TEAM_A });
     expect(db.team.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
-        include: expect.objectContaining({
-          createdBy: { select: publicUserSelect },
-        }) as unknown,
+        include: expect.objectContaining(include) as unknown,
       }),
     );
 
     await callerFor(MEMBER_A).team.findAll();
     expect(db.teamMember.findMany).toHaveBeenCalledWith({
       where: { userId: MEMBER_A },
-      include: {
-        team: { include: { createdBy: { select: publicUserSelect } } },
-      },
+      include: { team: { include } },
     });
   });
 
   it("instance.findAll does not include the full creator row", async () => {
-    await callerFor(MEMBER_A).instance.findAll({
-      teamId: TEAM_A,
-      completed: false,
-    });
+    await callerFor(MEMBER_A).instance.findAll({ teamId: TEAM_A });
     expect(db.instanceTemplate.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         include: expect.objectContaining({
@@ -448,10 +465,16 @@ describe("team-scoped resources", () => {
       callerFor(OUTSIDER).instance.find({ id: 10 }),
       "FORBIDDEN",
     );
-    await expectCode(
-      callerFor(OUTSIDER).instance.findAll({ teamId: TEAM_A, completed: true }),
-      "FORBIDDEN",
-    );
+    for (const read of [
+      callerFor(OUTSIDER).instance.history({ id: 10 }),
+      callerFor(OUTSIDER).instance.findAll({ teamId: TEAM_A }),
+      callerFor(OUTSIDER).instance.filters({ teamId: TEAM_A }),
+      callerFor(OUTSIDER).instance.export({ teamId: TEAM_A }),
+    ]) {
+      await expectCode(read, "FORBIDDEN");
+    }
+    expect(db.processEvent.findMany).not.toHaveBeenCalled();
+    expect(db.instanceTemplate.findMany).not.toHaveBeenCalled();
     await expectCode(
       callerFor(OUTSIDER).team.find({ id: TEAM_A }),
       "FORBIDDEN",
@@ -494,11 +517,27 @@ describe("team-scoped resources", () => {
       "FORBIDDEN",
     );
     await expectCode(
-      member.instance.updateSignature({ id: 202, value: PNG }),
+      member.instance.updateStepDetails({ id: 201, assigneeId: MEMBER_A }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      member.instance.updateSignature({
+        id: 202,
+        value: PNG,
+        signerName: "Mallory",
+      }),
       "FORBIDDEN",
     );
     await expectCode(
       member.instance.updateInstanceState({ id: 20, value: "COMPLETED" }),
+      "FORBIDDEN",
+    );
+    await expectCode(
+      member.instance.updateInstanceState({
+        id: 20,
+        value: "CANCELLED",
+        reason: "x",
+      }),
       "FORBIDDEN",
     );
     await expectCode(
@@ -875,6 +914,31 @@ describe("team members", () => {
       role: "ADMINISTRATOR",
     });
     expect(db.teamMember.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("only lets the owner hand the team over", async () => {
+    for (const user of [MEMBER_A, TEAM_ADMIN_A, OUTSIDER, ADMIN]) {
+      await expectCode(
+        callerFor(user).teamMember.transferOwnership({
+          teamId: TEAM_A,
+          userId: MEMBER_A,
+        }),
+        "FORBIDDEN",
+      );
+    }
+    expect(db.teamMember.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("only lets global administrators set another owner", async () => {
+    for (const user of [OWNER_A, TEAM_ADMIN_A, OPERATOR]) {
+      const { admin } = callerFor(user);
+      await expectCode(
+        admin.setTeamOwner({ teamId: TEAM_A, userId: MEMBER_A }),
+        "FORBIDDEN",
+      );
+      await expectCode(admin.teamMembers({ id: TEAM_A }), "FORBIDDEN");
+    }
+    expect(db.teamMember.updateMany).not.toHaveBeenCalled();
   });
 
   it("lets members leave but not remove others", async () => {

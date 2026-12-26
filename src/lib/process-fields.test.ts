@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   checkFieldValue,
+  completionGaps,
+  initialFieldValue,
   isProcessComplete,
   isStepVisible,
   processProgress,
@@ -58,9 +60,14 @@ describe("isStepVisible", () => {
   });
 });
 
-describe("processProgress and isProcessComplete", () => {
+describe("processProgress and completionGaps", () => {
+  const field = (id: number, value: string, required = true) => ({
+    id,
+    value,
+    required,
+  });
   const process = {
-    InstanceField: [{ id: 5, value: "macOS" }],
+    InstanceField: [field(5, "macOS")],
     InstanceTask: [
       step("COMPLETED"),
       step("SKIPPED"),
@@ -71,19 +78,53 @@ describe("processProgress and isProcessComplete", () => {
 
   it("counts only steps that apply, skipped ones as settled", () => {
     expect(processProgress(process)).toEqual({ done: 2, total: 2 });
-    expect(isProcessComplete(process)).toBe(true);
+    expect(completionGaps(process, false)).toEqual({
+      steps: 0,
+      fields: 0,
+      signature: false,
+    });
   });
 
-  it("blocks on open steps that apply and on empty fields", () => {
+  it("counts open steps that apply and empty required fields", () => {
     expect(
-      isProcessComplete({
-        ...process,
-        InstanceField: [{ id: 5, value: "Windows" }],
-      }),
-    ).toBe(false);
+      completionGaps(
+        { ...process, InstanceField: [field(5, "Windows")] },
+        false,
+      ),
+    ).toEqual({ steps: 1, fields: 0, signature: false });
     expect(
-      isProcessComplete({ ...process, InstanceField: [{ id: 5, value: " " }] }),
-    ).toBe(false);
+      completionGaps(
+        {
+          ...process,
+          InstanceField: [field(5, " "), field(6, ""), field(7, "", false)],
+        },
+        true,
+      ),
+    ).toEqual({ steps: 0, fields: 2, signature: true });
+  });
+
+  it("is complete only without any gap", () => {
+    const none = { steps: 0, fields: 0, signature: false };
+    expect(isProcessComplete(none)).toBe(true);
+    expect(isProcessComplete({ ...none, steps: 1 })).toBe(false);
+    expect(isProcessComplete({ ...none, fields: 1 })).toBe(false);
+    expect(isProcessComplete({ ...none, signature: true })).toBe(false);
+  });
+});
+
+describe("initialFieldValue", () => {
+  const select = { fieldType: "SELECT" as const, options: ["A", "B"] };
+
+  it("takes the first value the field accepts", () => {
+    expect(initialFieldValue(select, "B", "A")).toBe("B");
+    // no choice (any more), empty or not given
+    expect(initialFieldValue(select, "C", "A")).toBe("A");
+    expect(initialFieldValue(select, " ", null, undefined, "A")).toBe("A");
+  });
+
+  it("starts empty without one", () => {
+    expect(initialFieldValue(select)).toBe("");
+    expect(initialFieldValue(select, "C", null)).toBe("");
   });
 });
 

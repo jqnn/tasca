@@ -5,14 +5,18 @@
  * described in `openapi.ts` (checked by `routes.test.ts`).
  */
 import { z } from "zod";
-import { InstanceStatus, StepStatus } from "@prisma/client";
+import { InstanceStatus, ProcessStatus, StepStatus } from "@prisma/client";
 import type { createCaller } from "~/server/api/root";
 import type { ApiKeyPrincipal } from "~/server/api-keys";
 import {
+  cancelReason,
+  dueAfterDays,
   fieldValue,
+  fieldValues,
   id,
   isoDate,
   name,
+  processFilter,
   statusColor,
   statusName,
   task as taskTitle,
@@ -27,7 +31,6 @@ import {
   scheduleInterval,
   scheduleMonth,
   scheduleWeekday,
-  scheduleDueAfterDays,
   stepNote,
 } from "~/lib/validators";
 import { localToday } from "~/lib/process-schedule";
@@ -37,6 +40,7 @@ import {
   serializeMember,
   serializeProcess,
   serializeProcessDetail,
+  serializeProcessEvent,
   serializeProject,
   serializeProjectDetail,
   serializeSchedule,
@@ -44,6 +48,7 @@ import {
   serializeTask,
   serializeTeam,
   serializeTemplate,
+  serializeTemplateDetail,
   serializeTimeEntry,
 } from "./serializers";
 
@@ -95,6 +100,22 @@ const idParam = z
   .transform(Number)
   .pipe(id);
 
+/** The id of a user, or `none` for nobody (`null`). */
+const assigneeParam = z.union([
+  z.literal("none").transform(() => null),
+  idParam,
+]);
+
+const pageParams = {
+  limit: z
+    .string()
+    .regex(/^\d{1,3}$/, "Expected a number between 1 and 100")
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(100))
+    .default(50),
+  cursor: idParam.optional(),
+};
+
 const ok = (data: unknown, extra?: Record<string, unknown>): RouteResult => ({
   status: 200,
   body: { data, ...extra },
@@ -136,7 +157,7 @@ const listTasksQuery = z
   .object({
     completed: booleanParam.optional(),
     statusId: idParam.optional(),
-    assigneeId: z.union([z.literal("none"), idParam]).optional(),
+    assigneeId: assigneeParam.optional(),
   })
   .strict();
 
@@ -197,39 +218,56 @@ const updateStatusBody = z
 
 const listProcessesQuery = z
   .object({
-    includeCompleted: booleanParam.optional(),
-    limit: z
-      .string()
-      .regex(/^\d{1,3}$/, "Expected a number between 1 and 100")
-      .transform(Number)
-      .pipe(z.number().int().min(1).max(100))
-      .optional(),
-    cursor: idParam.optional(),
+    status: z.nativeEnum(ProcessStatus).optional(),
+    includeCompleted: booleanParam.default(false),
+    templateId: idParam.optional(),
+    assigneeId: assigneeParam.optional(),
+    startedFrom: isoDate.optional(),
+    startedTo: isoDate.optional(),
+    query: processFilter.shape.query,
+    ...pageParams,
   })
   .strict();
+
+const processHistoryQuery = z.object(pageParams).strict();
 
 const createProcessBody = z
   .object({
     templateId: id,
     assigneeId: id.nullish(),
     dueDate: isoDate.nullish(),
+    values: fieldValues.optional(),
   })
   .strict();
 
 const updateProcessBody = z
   .object({
-    status: z.nativeEnum(InstanceStatus).optional(),
+    status: z.nativeEnum(ProcessStatus).optional(),
+    cancelReason: cancelReason.optional(),
     assigneeId: id.nullable().optional(),
     dueDate: isoDate.nullable().optional(),
   })
   .strict()
-  .refine(atLeastOneField, NO_FIELDS);
+  .refine(atLeastOneField, NO_FIELDS)
+  .superRefine((body, ctx) => {
+    const cancels = body.status === ProcessStatus.CANCELLED;
+    if (cancels === (body.cancelReason !== undefined)) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["cancelReason"],
+      message: cancels
+        ? "Required to cancel a process"
+        : "Only allowed with the status CANCELLED",
+    });
+  });
 
 const processTaskBody = z
   .object({
     completed: z.boolean().optional(),
     status: z.nativeEnum(StepStatus).optional(),
     note: stepNote.nullable().optional(),
+    assigneeId: id.nullable().optional(),
+    dueDate: isoDate.nullable().optional(),
   })
   .strict()
   .refine(atLeastOneField, NO_FIELDS)
@@ -259,7 +297,8 @@ const createScheduleBody = z
     startDate: isoDate.optional(),
     active: z.boolean().default(true),
     assigneeId: id.nullish(),
-    dueAfterDays: scheduleDueAfterDays.nullish(),
+    dueAfterDays: dueAfterDays.nullish(),
+    values: fieldValues.optional(),
   })
   .strict()
   .superRefine(checkScheduleRule);
@@ -274,7 +313,8 @@ const updateScheduleBody = z
     startDate: scheduleRuleFields.startDate.optional(),
     active: z.boolean().optional(),
     assigneeId: id.nullable().optional(),
-    dueAfterDays: scheduleDueAfterDays.nullable().optional(),
+    dueAfterDays: dueAfterDays.nullable().optional(),
+    values: fieldValues.optional(),
   })
   .strict()
   .refine(atLeastOneField, NO_FIELDS);
@@ -435,8 +475,7 @@ export const routes: Route[] = [
             (task.status === "COMPLETED") === query.completed) &&
           (query.statusId === undefined || task.statusId === query.statusId) &&
           (query.assigneeId === undefined ||
-            task.editorId ===
-              (query.assigneeId === "none" ? null : query.assigneeId)),
+            task.editorId === query.assigneeId),
       ).sort((a, b) => a.id - b.id);
       return ok(tasks.map((task) => serializeTask(task, statuses)));
     },
@@ -651,18 +690,12 @@ export const routes: Route[] = [
     method: "PATCH",
     path: "/schedules/{scheduleId}",
     handler: async (ctx) => {
-      const { active, assigneeId, dueAfterDays, ...changes } = parseBody(
-        updateScheduleBody,
-        ctx.body,
-      );
+      const { active, assigneeId, dueAfterDays, values, ...changes } =
+        parseBody(updateScheduleBody, ctx.body);
       const id = ctx.params.scheduleId!;
       const current = await ctx.caller.processSchedule.find({ id });
 
-      if (
-        assigneeId !== undefined ||
-        dueAfterDays !== undefined ||
-        Object.values(changes).some((value) => value !== undefined)
-      ) {
+      if (atLeastOneField({ assigneeId, dueAfterDays, values, ...changes })) {
         // the rule as a whole has to be valid after the change, e.g. a
         // switch to WEEKLY needs a weekday
         const rule = parseBody(
@@ -682,6 +715,7 @@ export const routes: Route[] = [
           id,
           assigneeId,
           dueAfterDays,
+          values,
         });
       }
       if (active !== undefined) {
@@ -716,14 +750,28 @@ export const routes: Route[] = [
   },
   {
     method: "GET",
+    path: "/templates/{templateId}",
+    handler: async (ctx) => {
+      parseQuery(emptyQuery, ctx.query);
+      return ok(
+        serializeTemplateDetail(
+          found(await ctx.caller.template.find({ id: ctx.params.templateId! })),
+        ),
+      );
+    },
+  },
+  {
+    method: "GET",
     path: "/teams/{teamId}/processes",
     handler: async (ctx) => {
-      const query = parseQuery(listProcessesQuery, ctx.query);
+      const { includeCompleted, status, ...query } = parseQuery(
+        listProcessesQuery,
+        ctx.query,
+      );
       const page = await ctx.caller.instance.findAll({
+        ...query,
         teamId: ctx.params.teamId!,
-        completed: query.includeCompleted ?? false,
-        limit: query.limit ?? 50,
-        cursor: query.cursor,
+        status: status ?? (includeCompleted ? undefined : ProcessStatus.OPEN),
       });
       return ok(page.instances.map(serializeProcess), {
         nextCursor: page.nextCursor,
@@ -737,10 +785,8 @@ export const routes: Route[] = [
       const body = parseBody(createProcessBody, ctx.body);
       const process = found(
         await ctx.caller.instance.create({
+          ...body,
           teamId: ctx.params.teamId!,
-          templateId: body.templateId,
-          assigneeId: body.assigneeId,
-          dueDate: body.dueDate,
         }),
       );
       return created(
@@ -783,11 +829,25 @@ export const routes: Route[] = [
         await ctx.caller.instance.updateInstanceState({
           id: processId,
           value: body.status,
+          reason: body.cancelReason,
         });
       }
       return ok(
         serializeProcessDetail(await loadProcess(ctx, ctx.params.processId!)),
       );
+    },
+  },
+  {
+    method: "GET",
+    path: "/processes/{processId}/history",
+    handler: async (ctx) => {
+      const page = await ctx.caller.instance.history({
+        ...parseQuery(processHistoryQuery, ctx.query),
+        id: ctx.params.processId!,
+      });
+      return ok(page.events.map(serializeProcessEvent), {
+        nextCursor: page.nextCursor,
+      });
     },
   },
   {
@@ -797,6 +857,13 @@ export const routes: Route[] = [
       const body = parseBody(processTaskBody, ctx.body);
       const taskId = ctx.params.taskId!;
       await loadProcessPart(ctx, "tasks", taskId);
+      if (body.assigneeId !== undefined || body.dueDate !== undefined) {
+        await ctx.caller.instance.updateStepDetails({
+          id: taskId,
+          assigneeId: body.assigneeId,
+          dueDate: body.dueDate,
+        });
+      }
       if (body.note !== undefined) {
         await ctx.caller.instance.updateStepNote({
           id: taskId,

@@ -25,7 +25,8 @@
   },
   "statuses": {
     "completed": "Abgeschlossen",
-    "open": "Offen"
+    "open": "Offen",
+    "cancelled": "Abgebrochen"
   },
   "table": {
     "actions": "Aktionen",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { initialFieldValue } from "~/lib/process-fields";
 import {
   SCHEDULE_FREQUENCIES,
   SCHEDULE_INTERVAL_MAX,
@@ -12,18 +13,21 @@ import {
 } from "~/lib/validators/common";
 import {
   API_KEY_NAME_MAX,
+  CANCEL_REASON_MAX,
   DESCRIPTION_MAX,
   DISPLAY_NAME_MAX,
   DUE_AFTER_DAYS_MAX,
   EMAIL_MAX,
   FIELD_OPTION_MAX,
   FIELD_OPTIONS_MAX,
+  FIELD_VALUE_MAX,
   LABEL_MAX,
   NAME_MAX,
   PASSWORD_MAX,
   PASSWORD_MIN,
   PLACEHOLDER_MAX,
   STATUS_NAME_MAX,
+  STEP_DESCRIPTION_MAX,
   TASK_DESCRIPTION_MAX,
   TASK_MAX,
   USERNAME_MAX,
@@ -48,9 +52,6 @@ import {
 
 export const nameSchema = z.string().trim().min(1).max(NAME_MAX);
 export const descriptionSchema = z.string().trim().max(DESCRIPTION_MAX);
-export const requiredDescriptionSchema = descriptionSchema.pipe(
-  z.string().min(1),
-);
 export const userNameSchema = z
   .string()
   .trim()
@@ -107,6 +108,21 @@ export const requiredEmailSchema = z
 /** A `<Select>` value that must be chosen (Radix uses `""` for "nothing"). */
 const requiredSelect = z.string().min(1);
 
+/** `"none"` (or empty) means nobody. */
+const optionalUserSelect = z
+  .string()
+  .transform((value) =>
+    value === "" || value === "none" ? null : Number(value),
+  );
+
+/** Days between the start of a process and a due date; empty for none. */
+const optionalDueAfterDays = z
+  .number()
+  .int()
+  .min(0)
+  .max(DUE_AFTER_DAYS_MAX)
+  .optional();
+
 // ---------------------------------------------------------------------------
 // Dialog schemas
 // ---------------------------------------------------------------------------
@@ -132,12 +148,7 @@ export const projectTaskFormSchema = z.object({
   task: taskSchema,
   description: z.string().max(TASK_DESCRIPTION_MAX),
   statusId: requiredSelect.transform(Number),
-  /** `"none"` (or empty) means unassigned. */
-  editorId: z
-    .string()
-    .transform((value) =>
-      value === "" || value === "none" ? null : Number(value),
-    ),
+  editorId: optionalUserSelect,
   /** `YYYY-MM-DD` from the native date input, `""` for none. */
   dueDate: z.string().transform(emptyToNull),
 });
@@ -181,9 +192,15 @@ export const processScheduleFormSchema = z
     month: z.string(),
     /** `YYYY-MM-DD` from the native date input. */
     startDate: requiredSelect,
-    /** `"none"` means nobody. */
-    assigneeId: z.string(),
-    dueAfterDays: z.number().int().min(0).max(DUE_AFTER_DAYS_MAX).optional(),
+    assigneeId: optionalUserSelect,
+    dueAfterDays: optionalDueAfterDays,
+    /** What every process starts with, one entry per field of the template. */
+    values: z.array(
+      z.object({
+        fieldId: z.number(),
+        value: z.string().max(FIELD_VALUE_MAX),
+      }),
+    ),
   })
   .superRefine((values, ctx) => {
     const required = (path: string) =>
@@ -213,11 +230,9 @@ export const processScheduleFormSchema = z
         : null,
     month: values.frequency === "YEARLY" ? Number(values.month) : null,
     startDate: values.startDate,
-    assigneeId:
-      values.assigneeId === "" || values.assigneeId === "none"
-        ? null
-        : Number(values.assigneeId),
+    assigneeId: values.assigneeId,
     dueAfterDays: values.dueAfterDays ?? null,
+    values: values.values,
   }));
 export type ProcessScheduleFormInput = z.input<
   typeof processScheduleFormSchema
@@ -241,9 +256,11 @@ export function splitOptions(value: string) {
 export const createTemplateTaskFormSchema = z
   .object({
     task: taskSchema,
-    description: requiredDescriptionSchema,
+    description: z.string().trim().min(1).max(STEP_DESCRIPTION_MAX),
     conditionFieldId: z.string(),
     conditionValues: z.array(z.string()),
+    assigneeId: optionalUserSelect,
+    dueAfterDays: optionalDueAfterDays,
   })
   .superRefine((value, ctx) => {
     if (
@@ -261,6 +278,7 @@ export const createTemplateTaskFormSchema = z
   })
   .transform(({ conditionFieldId, conditionValues, ...rest }) => ({
     ...rest,
+    dueAfterDays: rest.dueAfterDays ?? null,
     condition:
       conditionFieldId === "none"
         ? null
@@ -277,6 +295,9 @@ export const createTemplateFieldFormSchema = z
     placeHolder: placeHolderSchema.transform(emptyToNull),
     fieldType: z.nativeEnum(FieldType),
     options: z.string(),
+    required: z.boolean(),
+    /** Entered with the input of the field's type; empty for none. */
+    defaultValue: z.string().max(FIELD_VALUE_MAX),
   })
   .superRefine((value, ctx) => {
     if (value.fieldType !== FieldType.SELECT) return;
@@ -313,26 +334,34 @@ export const createTemplateFieldFormSchema = z
       });
     }
   })
-  .transform(({ options, ...rest }) => ({
-    ...rest,
-    options: rest.fieldType === FieldType.SELECT ? splitOptions(options) : null,
-  }));
+  .transform(({ options: lines, defaultValue, ...rest }) => {
+    const options =
+      rest.fieldType === FieldType.SELECT ? splitOptions(lines) : null;
+    // a choice that was removed again is shown as "none", so it is saved so
+    const start = initialFieldValue(
+      { fieldType: rest.fieldType, options },
+      defaultValue,
+    );
+    return { ...rest, options, defaultValue: start === "" ? null : start };
+  });
 export type TemplateFieldFormInput = z.input<
   typeof createTemplateFieldFormSchema
 >;
-
-/** `"none"` (or empty) means nobody. */
-const optionalUserSelect = z
-  .string()
-  .transform((value) =>
-    value === "" || value === "none" ? null : Number(value),
-  );
 
 export const createProcessFormSchema = z.object({
   templateId: requiredSelect.transform(Number),
   assigneeId: optionalUserSelect,
   /** `YYYY-MM-DD` from the native date input, `""` for none. */
   dueDate: z.string().transform(emptyToNull),
+});
+
+export const cancelProcessFormSchema = z.object({
+  reason: z.string().trim().min(1).max(CANCEL_REASON_MAX),
+});
+
+/** Picks the new owner of a team. */
+export const teamOwnerFormSchema = z.object({
+  userId: requiredSelect.transform(Number),
 });
 
 export const inviteTeamMemberFormSchema = z.object({
@@ -367,6 +396,9 @@ export function createUserFormSchema(isLocalMethod: (id: number) => boolean) {
 }
 
 export const userEmailFormSchema = z.object({ email: optionalEmailSchema });
+
+/** New password an administrator gives a local user. */
+export const resetPasswordFormSchema = z.object({ password: passwordSchema });
 
 /** Authentication method types that can be created (LOCAL is built-in). */
 export const creatableAuthMethodTypes = [

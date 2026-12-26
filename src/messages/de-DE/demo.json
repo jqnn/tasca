@@ -21,5 +21,6 @@
   "authMethods": "Verzeichnisanbindungen (Active Directory, LDAP) können in der Demo nicht angelegt werden.",
   "restricted": "Diese Aktion ist in der Demo deaktiviert.",
   "rateLimits": "Die Anfragebegrenzung kann in der Demo nicht geändert werden.",
-  "profileImage": "Profilbilder sind in der Demo deaktiviert, weil hochgeladene Bilder für alle Besucher sichtbar wären."
+  "profileImage": "Profilbilder sind in der Demo deaktiviert, weil hochgeladene Bilder für alle Besucher sichtbar wären.",
+  "password": "Die Passwörter der Demokonten lassen sich nicht ändern, weil alle Besucher sie benutzen."
 }

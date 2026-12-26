@@ -1,5 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { assertTemplateActive } from "~/server/processes";
+import {
+  assertTemplateActive,
+  assertTemplateFieldValues,
+} from "~/server/processes";
 import {
   assertResourceRole,
   assertTeamMemberUser,
@@ -9,6 +13,7 @@ import {
 } from "~/server/api/trpc";
 import {
   createProcessScheduleInput,
+  type FieldValues,
   findProcessSchedulesInput,
   idInput,
   isoDateToDate,
@@ -23,13 +28,27 @@ import { firstRunOn } from "~/server/process-schedules";
 const scheduleInclude = {
   createdBy: { select: publicUserSelect },
   assignee: { select: publicUserSelect },
+  // what the started processes have filled in, in the template's order
+  FieldValue: {
+    select: {
+      fieldId: true,
+      value: true,
+      field: { select: { label: true } },
+    },
+    orderBy: [{ field: { order: "asc" } }, { fieldId: "asc" }],
+  },
   // the process the schedule started last
   InstanceTemplate: {
     select: { id: true, status: true, createdAt: true },
     orderBy: { id: "desc" },
     take: 1,
   },
-} as const;
+} satisfies Prisma.ProcessScheduleInclude;
+
+/** The fixed values to store: an empty one means the template's default. */
+function fixedValues(values: FieldValues | undefined) {
+  return (values ?? []).filter(({ value }) => value.trim() !== "");
+}
 
 /** What a schedule stores for a validated rule. */
 function ruleData(input: {
@@ -95,6 +114,7 @@ export const processScheduleRouter = createTRPCRouter({
         where: { templateId: input.templateId },
       });
       await assertTeamMemberUser(ctx.db, input.assigneeId, teamId);
+      await assertTemplateFieldValues(ctx.db, input.templateId, input.values);
       if (count >= SCHEDULES_PER_TEMPLATE_MAX) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
@@ -108,6 +128,7 @@ export const processScheduleRouter = createTRPCRouter({
           createdById: ctx.user.id,
           assigneeId: input.assigneeId ?? null,
           dueAfterDays: input.dueAfterDays ?? null,
+          FieldValue: { create: fixedValues(input.values) },
           ...ruleData(input),
         },
         include: { ...scheduleInclude, template: { select: { name: true } } },
@@ -136,6 +157,7 @@ export const processScheduleRouter = createTRPCRouter({
         where: { id: input.id },
       });
       if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+      await assertTemplateFieldValues(ctx.db, current.templateId, input.values);
       const rule = ruleData(input);
       const ruleChanged =
         (
@@ -153,6 +175,12 @@ export const processScheduleRouter = createTRPCRouter({
           }),
           ...(input.dueAfterDays !== undefined && {
             dueAfterDays: input.dueAfterDays,
+          }),
+          ...(input.values && {
+            FieldValue: {
+              deleteMany: {},
+              create: fixedValues(input.values),
+            },
           }),
         },
         include: { ...scheduleInclude, template: { select: { name: true } } },

@@ -58,9 +58,13 @@
     "saved": "Gespeichert",
     "error": "Nicht gespeichert",
     "required": "Noch leer",
+    "optional": "(optional)",
     "choose": "Auswählen…",
     "clear": "{label} leeren",
     "retry": "Erneut versuchen"
+  },
+  "stepText": {
+    "copy": "Befehl kopieren"
   },
   "globalSearch": {
     "open": "Suchen",

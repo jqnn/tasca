@@ -5,11 +5,22 @@ import {
   createTRPCRouter,
   protectedProcedure,
   publicUserSelect,
+  sessionProcedure,
 } from "~/server/api/trpc";
-import { hashPassword } from "~/server/auth/password";
+import { endOtherSessions } from "~/server/auth";
+import { hashPassword, verifyPassword } from "~/server/auth/password";
 import {
+  getClientIpFromHeaders,
+  isLoginRateLimited,
+  loginRateLimitKey,
+  recordFailedLogin,
+  resetAllFailedLogins,
+} from "~/server/auth/rate-limit";
+import {
+  changePasswordInput,
   createUserInput,
   idInput,
+  resetPasswordInput,
   searchUsersInput,
   setUserActiveInput,
   updateProfileImageInput,
@@ -17,7 +28,11 @@ import {
   updateUserRoleInput,
   userExistsInput,
 } from "~/lib/validators";
-import { EMAIL_TAKEN_MESSAGE } from "~/lib/user-errors";
+import {
+  EMAIL_TAKEN_MESSAGE,
+  PASSWORD_LOCKED_MESSAGE,
+  WRONG_PASSWORD_MESSAGE,
+} from "~/lib/user-errors";
 import { isImageDataUrl } from "~/server/avatar";
 import { isUniqueViolation } from "~/server/api/prisma-errors";
 import {
@@ -45,6 +60,14 @@ function emailTakenError(cause: unknown) {
     code: "CONFLICT",
     message: EMAIL_TAKEN_MESSAGE,
     cause,
+  });
+}
+
+/** Passwords of directory users live in LDAP/AD, not in tasca. */
+function directoryPasswordError() {
+  return new TRPCError({
+    code: "BAD_REQUEST",
+    message: "Directory users have their password in LDAP/AD.",
   });
 }
 
@@ -261,6 +284,96 @@ export const userRouter = createTRPCRouter({
         target: { id: input.id, name: before.userName },
       });
       return { email: input.email };
+    }),
+
+  /**
+   * Changes the caller's own password and signs them out on their other
+   * devices. Only in a browser session: an API key is not enough. Wrong
+   * current passwords count like failed logins.
+   */
+  changePassword: sessionProcedure
+    .input(changePasswordInput)
+    .mutation(async ({ ctx, input }) => {
+      await assertNotProtectedDemoUser(ctx.db, ctx.user.id);
+      const user = await ctx.db.user.findUnique({
+        where: { id: ctx.user.id },
+        select: {
+          userName: true,
+          password: true,
+          authMethod: { select: { type: true } },
+        },
+      });
+      if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+      if (user.authMethod.type !== "LOCAL" || !user.password) {
+        throw directoryPasswordError();
+      }
+
+      const limitKey = loginRateLimitKey(
+        user.userName,
+        getClientIpFromHeaders(ctx.headers),
+      );
+      if (isLoginRateLimited(limitKey)) {
+        // not TOO_MANY_REQUESTS: that is the website's general rate limit
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: PASSWORD_LOCKED_MESSAGE,
+        });
+      }
+      if (!(await verifyPassword(user.password, input.currentPassword)).valid) {
+        recordFailedLogin(limitKey);
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: WRONG_PASSWORD_MESSAGE,
+        });
+      }
+
+      await ctx.db.user.update({
+        where: { id: ctx.user.id },
+        data: { password: await hashPassword(input.newPassword) },
+      });
+      resetAllFailedLogins(user.userName);
+      await endOtherSessions(ctx.user.id);
+      await audit(ctx.db, {
+        action: "USER_PASSWORD_CHANGED",
+        actor: actorOf(ctx),
+        target: { id: ctx.user.id, name: user.userName },
+      });
+    }),
+
+  /**
+   * Gives a local user a new password, e.g. because they forgot theirs, and
+   * signs them out everywhere. Administrators change their own password with
+   * `changePassword`, which asks for the current one.
+   */
+  resetPassword: adminProcedure
+    .input(resetPasswordInput)
+    .mutation(async ({ ctx, input }) => {
+      if (input.id === ctx.user.id) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Change your own password in the user menu.",
+        });
+      }
+      await assertNotProtectedDemoUser(ctx.db, input.id);
+      const user = await ctx.db.user.findUnique({
+        where: { id: input.id },
+        select: { userName: true, authMethod: { select: { type: true } } },
+      });
+      if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+      if (user.authMethod.type !== "LOCAL") throw directoryPasswordError();
+
+      const password = await hashPassword(input.password);
+      await ctx.db.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: input.id }, data: { password } });
+        await tx.session.deleteMany({ where: { userId: input.id } });
+      });
+      // whoever forgot the password may have locked themselves out
+      resetAllFailedLogins(user.userName);
+      await audit(ctx.db, {
+        action: "USER_PASSWORD_RESET",
+        actor: actorOf(ctx),
+        target: { id: input.id, name: user.userName },
+      });
     }),
 
   /** Sets or removes the caller's own profile picture. */

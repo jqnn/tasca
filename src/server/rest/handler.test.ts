@@ -484,32 +484,362 @@ describe("REST API", () => {
   });
 
   describe("processes", () => {
-    it("only updates tasks of the given process", async () => {
-      db.instanceTemplate.findUnique.mockResolvedValue({
-        id: 57,
-        teamId: 3,
-        status: "OPEN",
-        createdAt: new Date(),
-        closedAt: null,
-        template: { id: 9, name: "Laptop setup", description: null },
-        createdBy: null,
-        Signature: null,
-        InstanceField: [],
-        InstanceTask: [
-          {
-            id: 801,
-            status: "OPEN",
-            updatedAt: new Date(),
-            task: { task: "Install", description: "", order: 0 },
-          },
-        ],
-      } as never);
+    const publicUser = { id: 4, userName: "j.doe", displayName: null };
+    const stepRow = {
+      id: 801,
+      title: "Install operating system",
+      description: "Use `image.iso`",
+      order: 0,
+      status: "OPEN",
+      conditionFieldId: null,
+      conditionValues: null,
+      note: null,
+      assignee: publicUser,
+      dueDate: new Date("2026-12-14T00:00:00Z"),
+      completedAt: null,
+      completedBy: null,
+      updatedAt: new Date("2026-12-12T08:00:00Z"),
+      // the lookups before a change
+      instanceId: 57,
+      instance: { status: "OPEN", teamId: 3 },
+    };
+    const processRow = {
+      id: 57,
+      teamId: 3,
+      status: "OPEN",
+      createdAt: new Date("2026-12-12T08:00:00Z"),
+      closedAt: null,
+      cancelReason: null,
+      template: {
+        id: 9,
+        name: "Laptop setup",
+        description: null,
+        version: 1,
+      },
+      templateVersion: 1,
+      createdBy: publicUser,
+      assignee: null,
+      dueDate: null,
+      scheduleId: null,
+      closedBy: null,
+      Signature: null,
+      InstanceField: [],
+      InstanceTask: [stepRow],
+    };
 
+    beforeEach(() => {
+      db.$transaction.mockImplementation(
+        (run: (tx: MockDb) => Promise<unknown>) => run(db),
+      );
+      db.instanceTemplate.findUnique.mockResolvedValue(processRow as never);
+      db.instanceTask.findUnique.mockResolvedValue(stepRow as never);
+    });
+
+    it("only updates tasks of the given process", async () => {
       const response = await request("PATCH", "/processes/57/tasks/999", {
         body: { completed: true },
       });
       expect(response.status).toBe(404);
       expect(db.instanceTask.update.mock.calls).toHaveLength(0);
+    });
+
+    describe("listing", () => {
+      const whereOf = async (query: string) => {
+        db.instanceTemplate.findMany.mockResolvedValue([processRow] as never);
+        const response = await request("GET", `/teams/3/processes${query}`);
+        expect(response.status).toBe(200);
+        return db.instanceTemplate.findMany.mock.lastCall?.[0]?.where;
+      };
+
+      it("returns open processes unless asked for others", async () => {
+        expect(await whereOf("")).toEqual({ teamId: 3, status: "OPEN" });
+        expect(await whereOf("?includeCompleted=true")).toEqual({ teamId: 3 });
+        expect(
+          await whereOf("?includeCompleted=true&status=CANCELLED"),
+        ).toEqual({ teamId: 3, status: "CANCELLED" });
+      });
+
+      it("combines the filters", async () => {
+        expect(
+          await whereOf(
+            "?status=COMPLETED&templateId=9&assigneeId=none&startedFrom=2026-01-01&startedTo=2026-12-31",
+          ),
+        ).toEqual({
+          teamId: 3,
+          status: "COMPLETED",
+          templateId: 9,
+          assigneeId: null,
+          createdAt: {
+            gte: new Date(2026, 0, 1),
+            lt: new Date(2027, 0, 1),
+          },
+        });
+        expect(await whereOf("?assigneeId=4")).toMatchObject({ assigneeId: 4 });
+      });
+
+      it("rejects unknown filters and values", async () => {
+        for (const query of [
+          "status=DONE",
+          "assigneeId=me",
+          "startedFrom=2026-02-30",
+          "limit=0",
+          "team=3",
+        ]) {
+          const response = await request("GET", `/teams/3/processes?${query}`);
+          expect(response.status, query).toBe(400);
+        }
+        expect(db.instanceTemplate.findMany.mock.calls).toHaveLength(0);
+      });
+    });
+
+    it("starts a process with values", async () => {
+      db.template.findUnique.mockResolvedValue({
+        id: 9,
+        teamId: 3,
+        name: "Laptop setup",
+        active: true,
+        version: 1,
+        needsSignature: false,
+        TemplateField: [
+          {
+            id: 21,
+            label: "Serial number",
+            placeHolder: null,
+            fieldType: "TEXT",
+            options: null,
+            required: true,
+            defaultValue: null,
+            order: 0,
+          },
+        ],
+        TemplateTask: [],
+      } as never);
+      db.templateField.findMany.mockResolvedValue([
+        { id: 21, label: "Serial number", fieldType: "TEXT", options: null },
+      ] as never);
+      db.instanceTemplate.create.mockResolvedValue(processRow as never);
+      db.instanceField.create.mockResolvedValue({ id: 402 } as never);
+
+      const response = await request("POST", "/teams/3/processes", {
+        body: {
+          templateId: 9,
+          values: [{ fieldId: 21, value: "5CG1234XYZ" }],
+        },
+      });
+
+      expect(response.status).toBe(201);
+      expect(db.instanceField.create.mock.calls[0]?.[0]).toMatchObject({
+        data: { instanceId: 57, fieldId: 21, value: "5CG1234XYZ" },
+      });
+
+      const unknown = await request("POST", "/teams/3/processes", {
+        body: { templateId: 9, values: [{ fieldId: 99, value: "x" }] },
+      });
+      expect(unknown.status).toBe(400);
+      expect((await json(unknown)).error?.message).toBe(
+        "Field 99: The field is not part of the template.",
+      );
+    });
+
+    it("cancels a process with a reason", async () => {
+      db.instanceTemplate.update.mockResolvedValue({
+        ...processRow,
+        status: "CANCELLED",
+        cancelReason: "Started twice",
+      } as never);
+
+      const response = await request("PATCH", "/processes/57", {
+        body: { status: "CANCELLED", cancelReason: "Started twice" },
+      });
+
+      expect(response.status).toBe(200);
+      expect(db.instanceTemplate.update.mock.calls[0]?.[0]).toMatchObject({
+        where: { id: 57 },
+        data: {
+          status: "CANCELLED",
+          closedById: 4,
+          cancelReason: "Started twice",
+        },
+      });
+    });
+
+    it("needs the reason exactly when cancelling", async () => {
+      for (const body of [
+        { status: "CANCELLED" },
+        { status: "CANCELLED", cancelReason: "  " },
+        { status: "COMPLETED", cancelReason: "Done" },
+        { cancelReason: "Started twice" },
+      ]) {
+        const response = await request("PATCH", "/processes/57", { body });
+        expect(response.status).toBe(400);
+        expect((await json(response)).error?.issues).toContainEqual(
+          expect.objectContaining({ path: "body.cancelReason" }),
+        );
+      }
+      expect(db.instanceTemplate.update.mock.calls).toHaveLength(0);
+    });
+
+    it("reads and changes who takes care of a task", async () => {
+      db.instanceTask.update.mockResolvedValue({
+        ...stepRow,
+        assigneeId: null,
+        assignee: null,
+      } as never);
+
+      const response = await request("PATCH", "/processes/57/tasks/801", {
+        body: { assigneeId: null, dueDate: "2026-12-20" },
+      });
+
+      expect(response.status).toBe(200);
+      expect(db.instanceTask.update.mock.calls[0]?.[0]).toMatchObject({
+        where: { id: 801 },
+        data: { assigneeId: null, dueDate: new Date("2026-12-20T00:00:00Z") },
+      });
+      expect((await json(response)).data).toMatchObject({
+        id: 801,
+        assignee: publicUser,
+        dueDate: "2026-12-14",
+      });
+    });
+
+    it("tells who signed, and what changed since", async () => {
+      db.instanceTemplate.findUnique.mockResolvedValue({
+        ...processRow,
+        Signature: {
+          id: 5,
+          signature: "data:image/png;base64,AAAA",
+          signerName: "Erika Muster",
+          signedAt: new Date("2026-12-12T09:00:00Z"),
+          signedBy: publicUser,
+        },
+      } as never);
+      db.processEvent.findFirst.mockResolvedValue({
+        createdAt: new Date("2026-12-12T09:30:00Z"),
+      } as never);
+
+      const { data } = await json(await request("GET", "/processes/57"));
+
+      expect((data as { signature: unknown }).signature).toEqual({
+        required: true,
+        signed: true,
+        signerName: "Erika Muster",
+        signedAt: "2026-12-12T09:00:00.000Z",
+        signedBy: publicUser,
+        changedAfterSigning: "2026-12-12T09:30:00.000Z",
+      });
+      expect(JSON.stringify(data)).not.toContain("base64");
+    });
+
+    it("lists the history a page at a time", async () => {
+      const event = {
+        id: 1204,
+        type: "FIELD_CHANGED",
+        createdAt: new Date("2026-12-12T08:05:00Z"),
+        user: publicUser,
+        targetId: 402,
+        targetName: "Serial number",
+        oldValue: null,
+        newValue: "5CG1234XYZ",
+      };
+      db.processEvent.findMany.mockResolvedValue([
+        event,
+        { ...event, id: 1203 },
+      ] as never);
+
+      const response = await request("GET", "/processes/57/history?limit=1");
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        data: [{ ...event, createdAt: "2026-12-12T08:05:00.000Z" }],
+        nextCursor: 1204,
+      });
+      await request("GET", "/processes/57/history?cursor=1204");
+      expect(db.processEvent.findMany.mock.lastCall?.[0]).toMatchObject({
+        where: { instanceId: 57, id: { lt: 1204 } },
+        take: 51,
+      });
+    });
+  });
+
+  describe("templates", () => {
+    it("shows administrators the fields and tasks with their ids", async () => {
+      db.teamMember.findUnique.mockResolvedValue({
+        role: "ADMINISTRATOR",
+      } as never);
+      db.template.findUnique.mockResolvedValue({
+        id: 9,
+        teamId: 3,
+        name: "Laptop setup",
+        description: null,
+        needsSignature: false,
+        active: true,
+        createdAt: new Date("2026-02-01T10:00:00Z"),
+        createdBy: null,
+        TemplateField: [
+          {
+            id: 22,
+            label: "Site",
+            placeHolder: "",
+            fieldType: "SELECT",
+            options: ["Berlin", "Hamburg"],
+            required: false,
+            defaultValue: "Berlin",
+            order: 0,
+          },
+        ],
+        TemplateTask: [
+          {
+            id: 42,
+            task: "Second",
+            description: "",
+            order: 1,
+            conditionFieldId: 22,
+            conditionValues: ["Berlin"],
+            assignee: null,
+            dueAfterDays: 2,
+          },
+          {
+            id: 41,
+            task: "First",
+            description: "",
+            order: 0,
+            conditionFieldId: null,
+            conditionValues: null,
+            assignee: null,
+            dueAfterDays: null,
+          },
+        ],
+      } as never);
+
+      const response = await request("GET", "/templates/9");
+
+      expect(response.status).toBe(200);
+      expect((await json(response)).data).toMatchObject({
+        id: 9,
+        tasks: [
+          { id: 41, title: "First", condition: null, dueAfterDays: null },
+          {
+            id: 42,
+            title: "Second",
+            condition: { fieldId: 22, values: ["Berlin"] },
+            dueAfterDays: 2,
+          },
+        ],
+        fields: [
+          {
+            id: 22,
+            label: "Site",
+            options: ["Berlin", "Hamburg"],
+            required: false,
+            defaultValue: "Berlin",
+          },
+        ],
+      });
+    });
+
+    it("keeps the content of a template from members", async () => {
+      db.template.findUnique.mockResolvedValue({ teamId: 3 } as never);
+      expect((await request("GET", "/templates/9")).status).toBe(403);
     });
   });
 
@@ -533,6 +863,9 @@ describe("REST API", () => {
       dueAfterDays: null,
       createdAt: new Date("2026-12-13T10:00:00Z"),
       updatedAt: new Date("2026-12-13T10:00:00Z"),
+      FieldValue: [
+        { fieldId: 21, value: "srv-01", field: { label: "Server" } },
+      ],
       InstanceTemplate: [],
       template: { name: "Backup check", teamId: 3 },
     };
@@ -584,8 +917,28 @@ describe("REST API", () => {
         createdBy: { id: 4, userName: "j.doe", displayName: null },
         assignee: null,
         dueAfterDays: null,
+        values: [{ fieldId: 21, label: "Server", value: "srv-01" }],
         createdAt: "2026-12-13T10:00:00.000Z",
         updatedAt: "2026-12-13T10:00:00.000Z",
+      });
+    });
+
+    it("replaces the values of the started processes", async () => {
+      db.templateField.findMany.mockResolvedValue([
+        { id: 21, label: "Server", fieldType: "TEXT", options: null },
+      ] as never);
+
+      const response = await request("PATCH", "/schedules/15", {
+        body: { values: [{ fieldId: 21, value: "srv-02" }] },
+      });
+
+      expect(response.status).toBe(200);
+      const data = db.processSchedule.update.mock.calls[0]?.[0].data;
+      expect(data).toEqual({
+        FieldValue: {
+          deleteMany: {},
+          create: [{ fieldId: 21, value: "srv-02" }],
+        },
       });
     });
 

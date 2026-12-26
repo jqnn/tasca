@@ -3,8 +3,8 @@ import {
   SCHEDULE_FREQUENCIES,
   SCHEDULE_INTERVAL_MAX,
 } from "~/lib/process-schedule";
-import { id } from "./common";
-import { DUE_AFTER_DAYS_MAX } from "./limits";
+import { dueAfterDays, id } from "./common";
+import { fieldValues } from "./instance";
 import { isoDate } from "./project";
 
 export const scheduleFrequency = z.enum(SCHEDULE_FREQUENCIES);
@@ -58,21 +58,21 @@ export const scheduleRule = z
 
 export const findProcessSchedulesInput = z.object({ templateId: id });
 
-/** Due date of the started processes, in days after their start. */
-export const scheduleDueAfterDays = z
-  .number()
-  .int()
-  .min(0)
-  .max(DUE_AFTER_DAYS_MAX);
-
 /**
- * Assignee and due date of the processes a schedule starts. Omitted fields
- * stay unchanged on updates; `null` clears them.
+ * Assignee, due date and field values of the processes a schedule starts.
+ * Omitted fields stay unchanged on updates; `null` clears them.
  */
 const scheduleProcessDefaults = z.object({
   /** A member of the template's team. */
   assigneeId: id.nullish(),
-  dueAfterDays: scheduleDueAfterDays.nullish(),
+  /** Due date of the started processes, in days after their start. */
+  dueAfterDays: dueAfterDays.nullish(),
+  /**
+   * What the started processes have filled in, by template field, e.g. always
+   * the same server. All values are replaced; fields left out (or empty)
+   * start with the template's default.
+   */
+  values: fieldValues.optional(),
 });
 
 export const createProcessScheduleInput = scheduleRule
