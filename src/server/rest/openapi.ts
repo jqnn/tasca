@@ -1018,7 +1018,7 @@ const schemas: Record<string, JsonSchema> = {
     additionalProperties: false,
     minProperties: 1,
     description:
-      "Only the given fields change. Assignee and due date can only be changed while the process is open (or together with `status: OPEN`).",
+      "Only the given fields change. Assignee and due date can only be changed while the process is open (or together with `status: OPEN`). If one of the changes fails, none of them is saved.",
     properties: {
       status: processState,
       cancelReason: {

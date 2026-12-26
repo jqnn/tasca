@@ -17,6 +17,7 @@ import {
   reorderItems,
   signatureDataUrl,
   uidAttribute,
+  updateInstanceInput,
   updateInstanceStateInput,
   userName,
   CANCEL_REASON_MAX,
@@ -286,6 +287,17 @@ describe("starting and closing a process", () => {
     expect(cancel()).toBe(false);
     expect(cancel("   ")).toBe(false);
     expect(cancel("x".repeat(CANCEL_REASON_MAX + 1))).toBe(false);
+  });
+
+  it("changes status and assignee together, with a reason to cancel", () => {
+    const change = (input: object) =>
+      ok(updateInstanceInput, { id: 1, ...input });
+    expect(change({ status: "COMPLETED", assigneeId: 5 })).toBe(true);
+    expect(change({ status: "OPEN", dueDate: null })).toBe(true);
+    expect(change({ assigneeId: null })).toBe(true);
+    expect(change({ status: "CANCELLED", reason: "Started twice" })).toBe(true);
+    expect(change({ status: "CANCELLED", assigneeId: 5 })).toBe(false);
+    expect(change({})).toBe(false);
   });
 });
 

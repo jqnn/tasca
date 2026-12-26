@@ -1641,7 +1641,7 @@ A process can only be completed when every task that applies is completed or not
 
 **Request body** (`UpdateProcess`)
 
-Only the given fields change. Assignee and due date can only be changed while the process is open (or together with `status: OPEN`).
+Only the given fields change. Assignee and due date can only be changed while the process is open (or together with `status: OPEN`). If one of the changes fails, none of them is saved.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |

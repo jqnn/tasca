@@ -809,29 +809,14 @@ export const routes: Route[] = [
     path: "/processes/{processId}",
     handler: async (ctx) => {
       const body = parseBody(updateProcessBody, ctx.body);
-      const processId = ctx.params.processId!;
-      if (body.assigneeId !== undefined || body.dueDate !== undefined) {
-        // assignee and due date can only change while the process is open:
-        // reopen first, change them, then complete again if asked to
-        if (body.status === "OPEN") {
-          await ctx.caller.instance.updateInstanceState({
-            id: processId,
-            value: "OPEN",
-          });
-        }
-        await ctx.caller.instance.updateDetails({
-          id: processId,
-          assigneeId: body.assigneeId,
-          dueDate: body.dueDate,
-        });
-      }
-      if (body.status !== undefined) {
-        await ctx.caller.instance.updateInstanceState({
-          id: processId,
-          value: body.status,
-          reason: body.cancelReason,
-        });
-      }
+      // in one go, so a request that fails changes nothing
+      await ctx.caller.instance.update({
+        id: ctx.params.processId!,
+        status: body.status,
+        reason: body.cancelReason,
+        assigneeId: body.assigneeId,
+        dueDate: body.dueDate,
+      });
       return ok(
         serializeProcessDetail(await loadProcess(ctx, ctx.params.processId!)),
       );
