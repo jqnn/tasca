@@ -209,15 +209,17 @@ export const processScheduleRouter = createTRPCRouter({
       });
       if (!current) throw new TRPCError({ code: "NOT_FOUND" });
 
+      // resuming does not catch up on the days it was paused, and never
+      // moves the next run back: today's process may already have started
+      const resumeOn = () => {
+        const fromToday = firstRunOn(current, current.startDate);
+        return fromToday > current.nextRunOn ? fromToday : current.nextRunOn;
+      };
       const schedule = await ctx.db.processSchedule.update({
         where: { id: input.id },
         data: {
           active: input.active,
-          // resuming does not catch up on the days it was paused
-          ...(input.active &&
-            !current.active && {
-              nextRunOn: firstRunOn(current, current.startDate),
-            }),
+          ...(input.active && !current.active && { nextRunOn: resumeOn() }),
         },
         include: { ...scheduleInclude, template: { select: { name: true } } },
       });
