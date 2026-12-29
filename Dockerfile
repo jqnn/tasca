@@ -16,7 +16,7 @@ FROM oven/bun:1.5.0-alpine AS bun
 # into a plain Alpine image. Dependabot only raises the one there, so change
 # this one in the same pull request.
 # ---------------------------------------------------------------------------
-FROM node:22-alpine3.23 AS node
+FROM node:22-alpine3.25 AS node
 
 # ---------------------------------------------------------------------------
 # base: build base (OpenSSL is required to detect/load the Prisma engines)
