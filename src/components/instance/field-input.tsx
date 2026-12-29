@@ -114,23 +114,23 @@ export default function FieldInput({
     fieldIdRef.current = field.id;
   }, [updateMutation, field.id]);
 
-  const debouncedUpdate = React.useMemo<
-    ReturnType<typeof debounce<(value: string) => void>>
-  >(() => {
-    return debounce((newValue: string) => {
+  const debouncedUpdateRef = React.useRef<ReturnType<
+    typeof debounce<(value: string) => void>
+  > | null>(null);
+
+  React.useEffect(() => {
+    const debouncedUpdate = debounce((newValue: string) => {
       updateMutationRef.current.mutate({
         id: fieldIdRef.current,
         value: newValue,
       });
     }, 350);
-  }, []);
-
-  React.useEffect(() => {
+    debouncedUpdateRef.current = debouncedUpdate;
     return () => {
       // leaving the page right after typing must not lose the value
       debouncedUpdate.flush();
     };
-  }, [debouncedUpdate]);
+  }, []);
 
   // Hide the "saved" confirmation again after a moment.
   React.useEffect(() => {
@@ -142,9 +142,9 @@ export default function FieldInput({
   const change = (newValue: string, immediately = false) => {
     setValue(newValue);
     setSaveState("pending");
-    debouncedUpdate(newValue);
+    debouncedUpdateRef.current?.(newValue);
     // choices and dates are picked, not typed: save right away
-    if (immediately) debouncedUpdate.flush();
+    if (immediately) debouncedUpdateRef.current?.flush();
   };
 
   const id = `field-${field.id}`;

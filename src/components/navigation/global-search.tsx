@@ -268,8 +268,6 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
     }
   };
 
-  let index = -1;
-
   return (
     <>
       <DialogTitle className="sr-only">
@@ -369,8 +367,7 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
                   {t(group.label)}
                 </p>
                 {group.items.map((item) => {
-                  index += 1;
-                  const itemIndex = index;
+                  const itemIndex = items.indexOf(item);
                   const selected = itemIndex === activeIndex;
                   return (
                     <div
