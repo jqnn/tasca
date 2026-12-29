@@ -5,14 +5,16 @@ import { useTranslations } from "next-intl";
 import { DetailLoading } from "~/components/page-loading";
 import { DetailSection } from "~/components/instance/detail";
 import { Skeleton } from "~/components/ui/skeleton";
+import { useProcessListHref } from "~/hooks/use-process-list-href";
 
 export default function ProcessLoading() {
   const t = useTranslations();
   const { id } = useParams<{ id: string }>();
+  const listHref = useProcessListHref(id);
   return (
     <DetailLoading
       back={{
-        href: `/dashboard/teams/${id}/processes`,
+        href: listHref,
         label: t("team.navigation.processes"),
       }}
     >

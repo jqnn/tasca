@@ -59,7 +59,7 @@
     "team": {
       "member": "Starts and works on processes and projects.",
       "administrator": "Also maintains the team's templates.",
-      "owner": "Also manages members and invitations and can delete the team."
+      "owner": "Also manages members and invitations and can hand over or delete the team."
     }
   },
   "tips": {
@@ -70,9 +70,11 @@
   },
   "myWork": {
     "title": "My work",
-    "description": "Processes and project tasks assigned to you across all teams, the most urgent first",
+    "description": "Processes and tasks assigned to you across all teams, the most urgent first",
     "empty": "Nothing is assigned to you right now.",
     "process": "Process",
+    "step": "Task in a process",
+    "moreSteps": "{count, plural, one {and # more} other {and # more}}",
     "task": "Project task"
   },
   "loadError": "Your overview could not be loaded"

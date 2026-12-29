@@ -20,6 +20,11 @@ export function searchWords(query: string) {
   return words.slice(0, SEARCH_WORDS_MAX);
 }
 
+/** Prisma conditions: every word has to match at least one of `match(word)`. */
+export function everyWord<T>(words: string[], match: (word: string) => T[]) {
+  return words.map((word) => ({ OR: match(word) }));
+}
+
 type SearchField = { id: number; label: string; value: string; order: number };
 
 /**

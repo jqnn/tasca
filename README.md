@@ -53,14 +53,15 @@ Typical use cases:
 
 | Area | Capabilities |
 |------|--------------|
-| **Templates & processes** | Templates with ordered tasks, conditional steps and input fields (text, number, date, choice list). Templates can be copied, exported and imported, and are deactivated instead of deleted. Processes keep the template state they were started with, have an assignee and a due date, take notes per step, are completed task by task, can be closed with a handover signature and exported as PDF. |
-| **Recurring processes** | Daily, weekly, monthly or yearly schedules per template. Missed runs (for example during downtime) are caught up with a single process. |
+| **Templates** | Ordered tasks with instructions (including links and commands to copy), conditional steps, and an assignee and due date per step. Input fields for text, numbers, dates and choice lists, required or optional and with a default value. Templates can be copied, exported and imported, and are deactivated instead of deleted. |
+| **Processes** | Processes keep the template state they were started with, have an assignee and a due date, take notes per step and are completed task by task. They can require a handover signature, stored with name and time, and are cancelled with a reason when they are no longer needed. Every process has a history of who changed what and a PDF export. The list can be filtered by status, template, person and period, and exported as CSV. |
+| **Recurring processes** | Daily, weekly, monthly or yearly schedules per template, with fixed field values per schedule. Missed runs (for example during downtime) are caught up with a single process. |
 | **Projects** | Team projects with tasks, custom statuses, due dates, comments and time tracking per task, a time report with CSV export, and projects created from a template. |
-| **Notifications** | E-mails about assigned work, task comments and a daily digest of due work; signed team webhooks for process and project events. |
+| **Notifications** | E-mails about assigned processes, steps and tasks, task comments and a daily digest of due work. Due processes and steps nobody is responsible for go to the team's owner and administrators. Signed team webhooks for process and project events. |
 | **Home & search** | Work assigned to you across all teams on the home page, and a global search (Ctrl+K / ⌘K). |
-| **Teams** | Multi-team workspaces with owner, administrator and member roles, plus in-app invitations that users accept from their *Invites* page. |
-| **Authentication** | Local accounts and Active Directory / LDAP (with TLS/SSL), including scheduled directory synchronisation of users. |
-| **Administration** | User management with global roles (administrator, operator, user), configurable rate limits, and an audit log of security-relevant and administrative events. |
+| **Teams** | Multi-team workspaces with owner, administrator and member roles, plus in-app invitations that users accept from their *Invites* page. Owners can hand a team over to another member. |
+| **Authentication** | Local accounts, whose users can change their own password, and Active Directory / LDAP (with TLS/SSL), including scheduled directory synchronisation of users. |
+| **Administration** | User management with global roles (administrator, operator, user) and password resets, a new owner for teams whose owner is gone, configurable rate limits, and an audit log of security-relevant and administrative events. |
 | **REST API** | Versioned REST API (`/api/v1`) with personal API keys, an OpenAPI 3.1 document and generated reference docs. |
 | **Internationalisation** | User interface in English and German. |
 
@@ -260,10 +261,10 @@ A public demo is available at **[tasca.alytic.de](https://tasca.alytic.de)**:
 
 Setting `DEMO=true` turns any instance into such a demo:
 
-- **Sample data:** three teams with templates, open and completed processes (including a signed handover), projects, members and pending invitations, plus the `admin` and `demo` accounts and three sample colleagues who cannot sign in. The language follows `DEMO_LOCALE`.
+- **Sample data:** three teams with templates, schedules, open, completed and cancelled processes (including a signed handover), projects, members and pending invitations, plus the `admin` and `demo` accounts and three sample colleagues who cannot sign in. The language follows `DEMO_LOCALE`.
 - **Automatic reset:** all data is replaced on every start and every `DEMO_RESET_INTERVAL` minutes, aligned to the clock (e.g. every full hour). The `admin` and `demo` accounts and the sample teams keep their IDs, so visitors stay signed in.
 - **One-click sign-in:** the login page lists the demo accounts with their passwords, and the sidebar shows a countdown to the next reset.
-- **Protection:** the `admin` and `demo` accounts cannot be deleted or have their role changed, and AD/LDAP connections cannot be added (they would let visitors make the server connect to arbitrary hosts).
+- **Protection:** the `admin` and `demo` accounts cannot be deleted or have their role, e-mail address or password changed, and AD/LDAP connections cannot be added (they would let visitors make the server connect to arbitrary hosts).
 
 > [!CAUTION]
 > Never enable demo mode on an instance that holds real data.

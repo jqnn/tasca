@@ -8,6 +8,12 @@
     "text": "{actor} assigned the process \"{process}\" in the team {team} to you.",
     "textScheduled": "The recurring process \"{process}\" in the team {team} was started and assigned to you."
   },
+  "stepsAssigned": {
+    "subject": "{count, plural, one {Step assigned to you: {step}} other {# steps assigned to you: {process}}}",
+    "text": "In the process \"{process}\" in the team {team} you are responsible for {count, plural, one {this step} other {these steps}}:",
+    "textBy": "{actor} assigned {count, plural, one {this step} other {these steps}} in the process \"{process}\" in the team {team} to you:",
+    "stepDue": "{step}, due {date}"
+  },
   "taskAssigned": {
     "subject": "Task assigned to you: {task}",
     "text": "{actor} assigned the task \"{task}\" in the project \"{project}\" (team {team}) to you."
@@ -17,7 +23,11 @@
     "intro": "The following work assigned to you is due:",
     "overdue": "Overdue",
     "today": "Due today",
+    "unassigned": "Nobody responsible",
+    "unassignedIntro": "Nobody is responsible for the following due work. You get this note because you manage the team:",
+    "more": "… and {count, plural, one {# more item} other {# more items}}",
     "process": "Process \"{process}\" ({team}), due {date}",
+    "step": "Step \"{step}\" in the process \"{process}\" ({team}), due {date}",
     "task": "Task \"{task}\" in the project \"{project}\" ({team}), due {date}"
   },
   "test": {

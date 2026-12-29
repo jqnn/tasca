@@ -6,6 +6,7 @@ vi.mock("~/server/db", () => ({ db: {} }));
 
 const models = {
   template: ["findUnique"],
+  templateField: ["findMany"],
   processSchedule: ["findUnique", "findMany", "count", "create", "update"],
   auditLog: ["create"],
   team: ["findUnique"],
@@ -77,9 +78,57 @@ describe("processSchedule.create", () => {
           nextRunOn: day("2027-01-01"),
           assigneeId: null,
           dueAfterDays: null,
+          FieldValue: { create: [] },
         },
       }),
     );
+  });
+
+  describe("fixed field values", () => {
+    const daily = {
+      templateId: 11,
+      frequency: "DAILY" as const,
+      interval: 1,
+      startDate: "2026-12-13",
+    };
+
+    beforeEach(() => {
+      mock.db.templateField!.findMany!.mockResolvedValue([
+        { id: 1, label: "Server", fieldType: "TEXT", options: null },
+        { id: 2, label: "Size", fieldType: "NUMBER", options: null },
+      ]);
+    });
+
+    it("stores the ones that are filled", async () => {
+      await createTestCaller(mock).processSchedule.create({
+        ...daily,
+        values: [
+          { fieldId: 1, value: "srv-01" },
+          { fieldId: 2, value: "" },
+        ],
+      });
+
+      expect(mock.db.processSchedule!.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            FieldValue: { create: [{ fieldId: 1, value: "srv-01" }] },
+          }) as unknown,
+        }),
+      );
+    });
+
+    it("rejects values the template's fields do not accept", async () => {
+      for (const values of [
+        [{ fieldId: 2, value: "many" }],
+        // belongs to another template
+        [{ fieldId: 9, value: "srv-01" }],
+      ]) {
+        await expect(
+          createTestCaller(mock).processSchedule.create({ ...daily, values }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      }
+      expect(mock.db.processSchedule!.create).not.toHaveBeenCalled();
+    });
   });
 
   it("stores the assignee and the due date offset", async () => {
@@ -211,6 +260,32 @@ describe("processSchedule.update", () => {
     );
   });
 
+  it("replaces the fixed values as a whole", async () => {
+    mock.db.templateField!.findMany!.mockResolvedValue([
+      { id: 1, label: "Server", fieldType: "TEXT", options: null },
+    ]);
+
+    await createTestCaller(mock).processSchedule.update({
+      id: 4,
+      frequency: "MONTHLY",
+      interval: 1,
+      dayOfMonth: 1,
+      startDate: "2026-12-13",
+      values: [{ fieldId: 1, value: "srv-02" }],
+    });
+
+    expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          FieldValue: {
+            deleteMany: {},
+            create: [{ fieldId: 1, value: "srv-02" }],
+          },
+        },
+      }),
+    );
+  });
+
   it("moves the next run when the rule changes", async () => {
     await createTestCaller(mock).processSchedule.update({
       id: 4,
@@ -260,6 +335,62 @@ describe("processSchedule.setActive", () => {
         data: { active: true, nextRunOn: day("2026-12-14") },
       }),
     );
+  });
+
+  describe("a paused daily schedule", () => {
+    async function resume(nextRunOn: string) {
+      mock.db
+        .processSchedule!.findUnique!.mockResolvedValueOnce({
+          template: { teamId: 7 },
+        })
+        .mockResolvedValueOnce({
+          id: 4,
+          active: false,
+          frequency: "DAILY",
+          interval: 1,
+          weekday: null,
+          dayOfMonth: null,
+          month: null,
+          startDate: day("2026-12-01"),
+          nextRunOn: day(nextRunOn),
+        });
+
+      await createTestCaller(mock).processSchedule.setActive({
+        id: 4,
+        active: true,
+      });
+    }
+
+    it("does not run again on a day it already ran", async () => {
+      // today's process was started, so the next run had moved to tomorrow
+      await resume("2026-12-14");
+
+      expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { active: true, nextRunOn: day("2026-12-14") },
+        }),
+      );
+    });
+
+    it("skips the days it was paused", async () => {
+      await resume("2026-12-10");
+
+      expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { active: true, nextRunOn: day("2026-12-13") },
+        }),
+      );
+    });
+
+    it("still runs today when today's process was not started", async () => {
+      await resume("2026-12-13");
+
+      expect(mock.db.processSchedule!.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { active: true, nextRunOn: day("2026-12-13") },
+        }),
+      );
+    });
   });
 
   it("keeps the next run when pausing", async () => {

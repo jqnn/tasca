@@ -28,13 +28,32 @@ export type DemoTemplate = {
     type?: FieldType;
     /** SELECT fields only. */
     options?: DemoText[];
+    /** May be empty when a process is completed. */
+    optional?: boolean;
+    /** What new processes start with. */
+    defaultValue?: DemoText;
   }[];
   tasks: {
     task: DemoText;
     description: DemoText;
     /** Only applies if field number `field` (0-based) holds one of `values`. */
     condition?: { field: number; values: DemoText[] };
+    /** Who takes care of the step, and until when, in days after the start. */
+    assignee?: DemoUserKey;
+    dueAfterDays?: number;
   }[];
+  schedules?: DemoSchedule[];
+};
+
+/** Starts a process every month, on the same day as the last time. */
+export type DemoSchedule = {
+  createdBy: DemoUserKey;
+  /** At most 27, so the next process is still to come. */
+  lastRunDaysAgo: number;
+  assignee?: DemoUserKey;
+  dueAfterDays?: number;
+  /** Fixed value per template field; an empty string for none. */
+  values: DemoValue[];
 };
 
 /** A field value: text, or for DATE fields a day relative to the seed run. */
@@ -45,15 +64,28 @@ export type DemoProcess = {
   createdBy: DemoUserKey;
   /** Days before the seed run the process was started. */
   startedDaysAgo: number;
+  /** Set if schedule number `schedule` (0-based) of the template started it. */
+  schedule?: number;
   /** One value per template field; an empty string leaves the field open. */
   values: DemoValue[];
-  /** Number of leading tasks that are ticked off. */
+  /** Number of leading tasks that are ticked off, as far as they apply. */
   done: number;
   /** Set for completed processes: days before the seed run it was closed. */
   closedDaysAgo?: number;
+  /** Who signed, for completed processes that need a signature. */
+  signedBy?: DemoText;
+  /** Set for cancelled processes. */
+  cancelled?: { daysAgo: number; by: DemoUserKey; reason: DemoText };
   assignee?: DemoUserKey;
   /** Due date relative to the seed run (negative: overdue). */
   dueInDays?: number;
+  /** Values that were different before, for the history. */
+  corrections?: (
+    | { by: DemoUserKey; field: number; from: DemoValue }
+    | { by: DemoUserKey; dueInDays: number }
+  )[];
+  /** Notes on steps, by the number of the step (0-based). */
+  notes?: { step: number; note: DemoText }[];
 };
 
 export type DemoProject = {
@@ -175,7 +207,11 @@ const workstation: DemoTemplate = {
       label: ["Employee", "Mitarbeiter/in"],
       placeHolder: ["First and last name", "Vor- und Nachname"],
     },
-    { label: ["Ticket number", "Ticketnummer"], type: "NUMBER" },
+    {
+      label: ["Ticket number", "Ticketnummer"],
+      type: "NUMBER",
+      optional: true,
+    },
     {
       label: ["Device type", "Gerätetyp"],
       type: "SELECT",
@@ -183,6 +219,7 @@ const workstation: DemoTemplate = {
         ["Desktop", "Desktop"],
         ["Laptop", "Laptop"],
       ],
+      defaultValue: ["Laptop", "Laptop"],
     },
   ],
   tasks: [
@@ -196,22 +233,22 @@ const workstation: DemoTemplate = {
     {
       task: ["Roll out Windows image", "Windows-Image ausrollen"],
       description: [
-        "Boot via PXE and install the current standard image.",
-        "Per PXE booten und das aktuelle Standard-Image installieren.",
+        "Boot via PXE and install the current standard image. All settings are in the [image guide](https://wiki.example.com/windows-image).",
+        "Per PXE booten und das aktuelle Standard-Image installieren. Alle Einstellungen stehen in der [Image-Anleitung](https://wiki.example.com/windows-image).",
       ],
     },
     {
       task: ["Join device to domain", "Gerät in Domäne aufnehmen"],
       description: [
-        "Join the device and move it to the correct OU.",
-        "Gerät aufnehmen und in die richtige OU verschieben.",
+        "Join the device:\n`Add-Computer -DomainName corp.example.com -Restart`\nThen move it to the correct OU.",
+        "Gerät aufnehmen:\n`Add-Computer -DomainName corp.example.com -Restart`\nDanach in die richtige OU verschieben.",
       ],
     },
     {
       task: ["Enable disk encryption", "Festplattenverschlüsselung aktivieren"],
       description: [
-        "Enable BitLocker and store the recovery key in the directory.",
-        "BitLocker aktivieren und den Wiederherstellungsschlüssel im Verzeichnis ablegen.",
+        "Enable BitLocker:\n`manage-bde -on C: -RecoveryPassword`\nCheck that the recovery key is stored in the directory.",
+        "BitLocker aktivieren:\n`manage-bde -on C: -RecoveryPassword`\nPrüfen, ob der Wiederherstellungsschlüssel im Verzeichnis liegt.",
       ],
       condition: { field: 3, values: [["Laptop", "Laptop"]] },
     },
@@ -258,6 +295,8 @@ const onboarding: DemoTemplate = {
         "Create the account and add it to the department groups.",
         "Konto anlegen und den Abteilungsgruppen hinzufügen.",
       ],
+      assignee: "james",
+      dueAfterDays: 1,
     },
     {
       task: ["Set up mailbox", "Postfach einrichten"],
@@ -265,13 +304,17 @@ const onboarding: DemoTemplate = {
         "Create the mailbox and the shared calendars.",
         "Postfach und freigegebene Kalender einrichten.",
       ],
+      assignee: "james",
+      dueAfterDays: 1,
     },
     {
       task: ["Assign licenses", "Lizenzen zuweisen"],
       description: [
-        "Office and department-specific licenses.",
-        "Office- und abteilungsspezifische Lizenzen.",
+        "Office and department-specific licenses. What each department gets is in the [license list](https://wiki.example.com/licenses).",
+        "Office- und abteilungsspezifische Lizenzen. Was welche Abteilung bekommt, steht in der [Lizenzliste](https://wiki.example.com/lizenzen).",
       ],
+      assignee: "demo",
+      dueAfterDays: 3,
     },
     {
       task: ["Order phone", "Telefon bestellen"],
@@ -279,6 +322,17 @@ const onboarding: DemoTemplate = {
         "Order a desk phone or mobile, depending on the role.",
         "Je nach Rolle Tisch- oder Mobiltelefon bestellen.",
       ],
+      assignee: "demo",
+      dueAfterDays: 2,
+    },
+    {
+      task: ["Prepare desk and keys", "Arbeitsplatz und Schlüssel vorbereiten"],
+      description: [
+        "Desk, chair and locker; have the key issued by facility management.",
+        "Schreibtisch, Stuhl und Schließfach; Schlüssel von der Haustechnik ausgeben lassen.",
+      ],
+      assignee: "anna",
+      dueAfterDays: 5,
     },
     {
       task: ["Prepare welcome package", "Willkommenspaket vorbereiten"],
@@ -302,14 +356,31 @@ const maintenance: DemoTemplate = {
     {
       label: ["Maintenance window", "Wartungsfenster"],
       placeHolder: ["e.g. Sat 06:00–08:00", "z. B. Sa 06:00–08:00"],
+      defaultValue: ["Sat 06:00–08:00", "Sa 06:00–08:00"],
+    },
+    { label: ["Remarks", "Bemerkungen"], optional: true },
+  ],
+  schedules: [
+    {
+      createdBy: "admin",
+      lastRunDaysAgo: 2,
+      dueAfterDays: 1,
+      values: ["SRV-FILE01", "", ""],
+    },
+    {
+      createdBy: "admin",
+      lastRunDaysAgo: 20,
+      assignee: "james",
+      dueAfterDays: 3,
+      values: ["SRV-DC01", ["Sun 05:00–06:00", "So 05:00–06:00"], ""],
     },
   ],
   tasks: [
     {
       task: ["Check last backup", "Letzte Sicherung prüfen"],
       description: [
-        "The last full backup must be successful and not older than 24 h.",
-        "Die letzte Vollsicherung muss erfolgreich und höchstens 24 h alt sein.",
+        "The last full backup must be successful and not older than 24 h:\n`Get-WBSummary | Format-List LastSuccessfulBackupTime`",
+        "Die letzte Vollsicherung muss erfolgreich und höchstens 24 h alt sein:\n`Get-WBSummary | Format-List LastSuccessfulBackupTime`",
       ],
     },
     {
@@ -322,15 +393,15 @@ const maintenance: DemoTemplate = {
     {
       task: ["Install updates", "Updates installieren"],
       description: [
-        "Install all approved security and quality updates.",
-        "Alle freigegebenen Sicherheits- und Qualitätsupdates installieren.",
+        "Install all approved security and quality updates. What is approved is in the [patch calendar](https://wiki.example.com/patchday).",
+        "Alle freigegebenen Sicherheits- und Qualitätsupdates installieren. Was freigegeben ist, steht im [Patchkalender](https://wiki.example.com/patchday).",
       ],
     },
     {
       task: ["Reboot server", "Server neu starten"],
       description: [
-        "Reboot and wait until all services are up again.",
-        "Neu starten und warten, bis alle Dienste wieder laufen.",
+        "Reboot, then check that all services are up again:\n```\nGet-Service |\n  Where-Object { $_.StartType -eq 'Automatic' -and $_.Status -ne 'Running' }\n```\nThe list has to be empty.",
+        "Neu starten, dann prüfen, ob alle Dienste wieder laufen:\n```\nGet-Service |\n  Where-Object { $_.StartType -eq 'Automatic' -and $_.Status -ne 'Running' }\n```\nDie Liste muss leer sein.",
       ],
     },
     {
@@ -457,15 +528,49 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
         done: 3,
         assignee: "demo",
         dueInDays: 2,
+        corrections: [
+          { by: "demo", field: 1, from: ["Lena Fisher", "Lena Fischr"] },
+          { by: "admin", dueInDays: 1 },
+        ],
+        notes: [
+          {
+            step: 0,
+            note: [
+              "Scratch on the lid, photographed.",
+              "Kratzer am Deckel, fotografiert.",
+            ],
+          },
+        ],
       },
       {
         template: "workstation",
         createdBy: "james",
-        startedDaysAgo: 0,
-        values: ["PC-0143", "", "", ""],
+        startedDaysAgo: 4,
+        values: ["PC-0143", "", "", ["Laptop", "Laptop"]],
         done: 0,
         assignee: "james",
         dueInDays: -1,
+      },
+      {
+        template: "workstation",
+        createdBy: "james",
+        startedDaysAgo: 6,
+        values: [
+          "PC-0139",
+          ["Maria Lopez", "Maria Schulz"],
+          "4702",
+          ["Desktop", "Desktop"],
+        ],
+        done: 1,
+        assignee: "james",
+        cancelled: {
+          daysAgo: 5,
+          by: "james",
+          reason: [
+            "The power supply is defective, the device goes back to the dealer.",
+            "Das Netzteil ist defekt, das Gerät geht zurück an den Händler.",
+          ],
+        },
       },
       {
         template: "workstation",
@@ -479,6 +584,7 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
         ],
         done: 7,
         closedDaysAgo: 8,
+        signedBy: ["Tom Wagner", "Tom Wagner"],
       },
       {
         template: "onboarding",
@@ -490,21 +596,28 @@ export const DEMO_TEAMS: readonly DemoTeam[] = [
           { inDays: 5 },
         ],
         done: 2,
+        assignee: "admin",
+        dueInDays: 4,
       },
       {
         template: "maintenance",
-        createdBy: "demo",
+        createdBy: "admin",
         startedDaysAgo: 2,
-        values: ["SRV-FILE01", ["Sat 06:00–08:00", "Sa 06:00–08:00"]],
-        done: 4,
+        schedule: 0,
+        values: ["SRV-FILE01", ["Sat 06:00–08:00", "Sa 06:00–08:00"], ""],
+        done: 0,
+        dueInDays: -1,
       },
       {
         template: "maintenance",
-        createdBy: "james",
-        startedDaysAgo: 30,
-        values: ["SRV-DC01", ["Sat 06:00–08:00", "Sa 06:00–08:00"]],
+        createdBy: "admin",
+        startedDaysAgo: 20,
+        schedule: 1,
+        values: ["SRV-DC01", ["Sun 05:00–06:00", "So 05:00–06:00"], ""],
         done: 6,
-        closedDaysAgo: 30,
+        closedDaysAgo: 20,
+        assignee: "james",
+        dueInDays: -17,
       },
       {
         template: "offboarding",

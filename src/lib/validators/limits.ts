@@ -68,9 +68,15 @@ export const SCHEDULES_PER_TEMPLATE_MAX = 20;
 /** Choices of a SELECT field. */
 export const FIELD_OPTIONS_MAX = 50;
 export const FIELD_OPTION_MAX = 100;
+/** Instructions of a step (`@db.Text`), with links and commands. */
+export const STEP_DESCRIPTION_MAX = 10_000;
 /** Note on a process step (`@db.Text`). */
 export const STEP_NOTE_MAX = 2_000;
-/** Due date of scheduled processes, in days after their start. */
+/** Why a process was cancelled (`@db.Text`). */
+export const CANCEL_REASON_MAX = 1_000;
+/** Processes the CSV export of the process list holds at most. */
+export const PROCESS_EXPORT_MAX = 5_000;
+/** Due date of scheduled processes and of steps, in days after the start. */
 export const DUE_AFTER_DAYS_MAX = 365;
 /** Comment on a project task (`@db.Text`). */
 export const COMMENT_MAX = 5_000;

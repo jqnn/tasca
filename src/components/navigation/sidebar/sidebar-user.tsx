@@ -4,6 +4,7 @@ import {
   IconDeviceDesktop,
   IconBell,
   IconKey,
+  IconLockPassword,
   IconLogout,
   IconMoon,
   IconPhoto,
@@ -42,22 +43,32 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { ProfileImageDialog } from "~/components/dialogs/profile-image-dialog";
+import { ChangePasswordDialog } from "~/components/dialogs/change-password-dialog";
 import { NotificationsDialog } from "~/components/dialogs/notifications-dialog";
 import { UserAvatar } from "~/components/user-avatar";
+
+/**
+ * Whether the user has a password in tasca: directory accounts do not
+ * ("none"), and demo accounts keep the one everybody uses ("locked").
+ */
+export type OwnPassword = "changeable" | "locked" | "none";
 
 export function SidebarUser({
   session,
   demo = false,
+  password = "none",
 }: {
   session: Session | null;
   /** Demo instances have no profile pictures. */
   demo?: boolean;
+  password?: OwnPassword;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const t = useTranslations();
   const [imageOpen, setImageOpen] = React.useState(false);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
+  const [passwordOpen, setPasswordOpen] = React.useState(false);
   if (!session) return;
 
   const userName = session.user.userName;
@@ -74,6 +85,34 @@ export function SidebarUser({
       <IconPhoto aria-hidden="true" />
       {t("user.profileImage.menu")}
     </DropdownMenuItem>
+  );
+  const passwordItem = (
+    <DropdownMenuItem
+      disabled={password === "locked"}
+      onSelect={() => {
+        if (isMobile) setOpenMobile(false);
+        setPasswordOpen(true);
+      }}
+    >
+      <IconLockPassword aria-hidden="true" />
+      {t("user.password.menu")}
+    </DropdownMenuItem>
+  );
+
+  /** An item that is switched off in the demo, with the reason on hover. */
+  const explained = (item: React.ReactNode, reason: string) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="block">{item}</span>
+      </TooltipTrigger>
+      <TooltipContent
+        side={isMobile ? "top" : "right"}
+        sideOffset={4}
+        className="max-w-60"
+      >
+        {reason}
+      </TooltipContent>
+    </Tooltip>
   );
 
   return (
@@ -133,22 +172,12 @@ export function SidebarUser({
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
-                {demo ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="block">{profileImageItem}</span>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side={isMobile ? "top" : "right"}
-                      sideOffset={4}
-                      className="max-w-60"
-                    >
-                      {t("demo.profileImage")}
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  profileImageItem
-                )}
+                {demo
+                  ? explained(profileImageItem, t("demo.profileImage"))
+                  : profileImageItem}
+                {password === "locked"
+                  ? explained(passwordItem, t("demo.password"))
+                  : password === "changeable" && passwordItem}
                 <DropdownMenuItem asChild>
                   <Link
                     href={"/dashboard/api"}
@@ -182,6 +211,13 @@ export function SidebarUser({
           <NotificationsDialog
             open={notificationsOpen}
             setOpen={setNotificationsOpen}
+          />
+        )}
+        {passwordOpen && (
+          <ChangePasswordDialog
+            userName={userName}
+            open={passwordOpen}
+            setOpen={setPasswordOpen}
           />
         )}
         {!demo && (

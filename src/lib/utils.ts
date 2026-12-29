@@ -3,7 +3,7 @@ import { twMerge } from "tailwind-merge";
 import { toast } from "sonner";
 import type {
   FieldType,
-  InstanceStatus,
+  ProcessStatus,
   ProjectTask,
   Role,
   TeamRole,
@@ -31,6 +31,14 @@ export function initialsOf(name: string) {
       ? `${parts[0]![0]}${parts[parts.length - 1]![0]}`
       : name.trim().slice(0, 2);
   return letters.toUpperCase();
+}
+
+/**
+ * `useNow` only ticks every minute, so a timestamp written just now can be
+ * slightly ahead of it; clamp it so it never reads "in 17 seconds".
+ */
+export function pastOrNow(time: Date | string, now: Date) {
+  return new Date(Math.min(new Date(time).getTime(), now.getTime()));
 }
 
 export function showToast(title: string, description: string | null = null) {
@@ -66,12 +74,13 @@ export function showErrorToast(
   });
 }
 
-export function beautifyInstanceStatus(
+/** Also for projects and their tasks, which are open or completed. */
+export function beautifyProcessStatus(
   t: TranslationFunction,
-  status: InstanceStatus,
+  status: ProcessStatus,
 ) {
   return t(
-    `common.statuses.${status.toLowerCase() as Lowercase<InstanceStatus>}`,
+    `common.statuses.${status.toLowerCase() as Lowercase<ProcessStatus>}`,
   );
 }
 

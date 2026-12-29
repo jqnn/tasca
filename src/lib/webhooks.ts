@@ -8,6 +8,7 @@ import { id } from "~/lib/validators/common";
 export const WEBHOOK_EVENTS = [
   "process.created",
   "process.completed",
+  "process.cancelled",
   "process.reopened",
   "project.created",
   "project.completed",

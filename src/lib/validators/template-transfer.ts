@@ -1,7 +1,17 @@
 import { z } from "zod";
 import { FieldType } from "@prisma/client";
-import { description, id, label, name, placeHolder, task } from "./common";
-import { fieldOption, fieldOptions } from "./template-field";
+import {
+  description,
+  dueAfterDays,
+  fieldValue,
+  id,
+  label,
+  name,
+  placeHolder,
+  stepDescription,
+  task,
+} from "./common";
+import { checkFieldData, fieldOption, fieldOptions } from "./template-field";
 import { FIELD_OPTIONS_MAX, TEMPLATE_ITEMS_MAX } from "./limits";
 
 /** `format` of an exported template file. */
@@ -16,20 +26,18 @@ const exportedField = z
     type: z.nativeEnum(FieldType),
     /** Choices; SELECT fields only. */
     options: fieldOptions.nullable().default(null),
+    /** Whether a process can only be completed once the field is filled. */
+    required: z.boolean().default(true),
+    /** Value the field starts with in new processes. */
+    defaultValue: fieldValue.nullable().default(null),
   })
-  .superRefine((field, ctx) => {
-    if (field.type === FieldType.SELECT && !field.options?.length) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["options"],
-        message: "Required for SELECT fields",
-      });
-    }
-  });
+  .superRefine((field, ctx) =>
+    checkFieldData({ ...field, fieldType: field.type }, ctx),
+  );
 
 const exportedStep = z.object({
   title: task,
-  description: description.default(""),
+  description: stepDescription.default(""),
   /**
    * The step only applies while the field at index `field` of `fields` (a
    * SELECT field) holds one of `values`.
@@ -41,6 +49,8 @@ const exportedStep = z.object({
     })
     .nullable()
     .default(null),
+  /** Due date of the step in new processes, in days after their start. */
+  dueAfterDays: dueAfterDays.nullable().default(null),
 });
 
 /** A template's content, independent of any team or database id. */

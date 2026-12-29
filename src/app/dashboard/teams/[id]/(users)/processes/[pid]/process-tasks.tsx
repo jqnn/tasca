@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { IconBan, IconDots, IconNote, IconRotate } from "@tabler/icons-react";
+import {
+  IconBan,
+  IconDots,
+  IconNote,
+  IconRotate,
+  IconUser,
+} from "@tabler/icons-react";
 import type { ProcessFieldItem, ProcessTaskItem } from "~/types/api";
 import { ChecklistItem } from "~/components/instance/checklist-item";
 import { useInstanceStepStatus } from "~/components/instance/task-check";
@@ -13,16 +19,27 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
+import { OptionsError } from "~/components/forms/options-error";
+import { useRefreshProcess } from "~/components/instance/use-refresh-process";
 import { api } from "~/trpc/react";
+import { stepAnchor } from "~/lib/links";
 import { isStepVisible } from "~/lib/process-fields";
+import { dateToIsoDate } from "~/lib/validators/project";
 import { STEP_NOTE_MAX } from "~/lib/validators/limits";
 import {
   FormError,
   type SubmitError,
   submitErrorOf,
 } from "~/components/forms/form-error";
-import { personName as nameOf } from "~/components/instance/process-people";
+import {
+  AssigneeSelect,
+  DueBadge,
+  PersonAvatar,
+  personName as nameOf,
+} from "~/components/instance/process-people";
 
 /** Inline editor of a step's note. */
 function NoteEditor({
@@ -33,12 +50,12 @@ function NoteEditor({
   onClose: () => void;
 }) {
   const t = useTranslations();
-  const utils = api.useUtils();
+  const refresh = useRefreshProcess();
   const [note, setNote] = React.useState(step.note ?? "");
   const [error, setError] = React.useState<SubmitError | null>(null);
   const mutation = api.instance.updateStepNote.useMutation({
     onSuccess: () => {
-      void utils.instance.find.invalidate({ id: step.instanceId });
+      void refresh(step.instanceId);
       onClose();
     },
     onError: (failure) => setError(submitErrorOf(t, failure)),
@@ -78,19 +95,108 @@ function NoteEditor({
   );
 }
 
+/** Inline editor of who takes care of a step, and until when. */
+function PeopleEditor({
+  step,
+  teamId,
+  onClose,
+}: {
+  step: ProcessTaskItem;
+  teamId: number;
+  onClose: () => void;
+}) {
+  const t = useTranslations();
+  const refresh = useRefreshProcess();
+  const assigneeInputId = React.useId();
+  const dueInputId = React.useId();
+  const savedDueDate = step.dueDate ? dateToIsoDate(step.dueDate) : "";
+  const [assigneeId, setAssigneeId] = React.useState(step.assigneeId);
+  const [dueDate, setDueDate] = React.useState(savedDueDate);
+  const [error, setError] = React.useState<SubmitError | null>(null);
+  const members = api.teamMember.findAll.useQuery({ id: teamId });
+  const mutation = api.instance.updateStepDetails.useMutation({
+    onSuccess: async () => {
+      await refresh(step.instanceId);
+      onClose();
+    },
+    onError: (failure) => setError(submitErrorOf(t, failure)),
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-3 pt-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError(null);
+        const newAssignee = assigneeId !== step.assigneeId;
+        const newDueDate = dueDate !== savedDueDate;
+        if (!newAssignee && !newDueDate) {
+          onClose();
+          return;
+        }
+        mutation.mutate({
+          id: step.id,
+          ...(newAssignee && { assigneeId }),
+          ...(newDueDate && { dueDate: dueDate === "" ? null : dueDate }),
+        });
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
+      <FormError error={error} />
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div className="flex min-w-48 flex-col gap-1.5">
+          <Label htmlFor={assigneeInputId}>{t("team.process.assignee")}</Label>
+          <AssigneeSelect
+            id={assigneeInputId}
+            label={t("team.process.step.assignee", { step: step.title })}
+            value={assigneeId}
+            current={step.assignee}
+            members={members.data}
+            onChange={setAssigneeId}
+            className="w-full"
+          />
+          <OptionsError query={members} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={dueInputId}>{t("team.process.dueDate")}</Label>
+          <Input
+            id={dueInputId}
+            type="date"
+            value={dueDate}
+            onChange={(event) => setDueDate(event.target.value)}
+            className="w-44"
+          />
+        </div>
+        <div className="ml-auto flex gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" size="sm" loading={mutation.isPending}>
+            {t("common.save")}
+          </Button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
 function ProcessStep({
   step,
+  teamId,
   number,
   disabled,
 }: {
   step: ProcessTaskItem;
+  teamId: number;
   number: number;
   disabled: boolean;
 }) {
   const t = useTranslations();
   const format = useFormatter();
   const [status, setStatus] = useInstanceStepStatus(step);
-  const [editingNote, setEditingNote] = React.useState(false);
+  const [editing, setEditing] = React.useState<"people" | "note" | null>(null);
   const skipped = status === "SKIPPED";
 
   // who settled the step and when; only once the server confirmed it
@@ -128,17 +234,41 @@ function ProcessStep({
       t("team.process.step.skipped")
     ) : null;
 
-  const footer = editingNote ? (
-    <NoteEditor step={step} onClose={() => setEditingNote(false)} />
-  ) : step.note ? (
-    <p className="text-muted-foreground bg-muted/60 flex gap-2 rounded-md px-3 py-2 text-sm whitespace-pre-wrap">
-      <IconNote className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <span className="sr-only">
-        {t("team.process.step.note", { step: step.title })}:{" "}
-      </span>
-      <span className="min-w-0 wrap-anywhere">{step.note}</span>
-    </p>
+  // once a step is settled, only who did it still matters
+  const people =
+    status === "OPEN" && (step.assignee ?? step.dueDate) ? (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        {step.assignee && (
+          <span className="inline-flex items-center gap-1.5">
+            <PersonAvatar name={nameOf(step.assignee)} className="size-5" />
+            <span className="sr-only">{t("team.process.assignee")}: </span>
+            {nameOf(step.assignee)}
+          </span>
+        )}
+        <DueBadge dueDate={step.dueDate} open={!disabled} />
+      </div>
+    ) : null;
+
+  const editor = disabled ? null : editing === "note" ? (
+    <NoteEditor step={step} onClose={() => setEditing(null)} />
+  ) : editing === "people" ? (
+    <PeopleEditor
+      step={step}
+      teamId={teamId}
+      onClose={() => setEditing(null)}
+    />
   ) : null;
+
+  const note =
+    step.note && !(editor && editing === "note") ? (
+      <p className="text-muted-foreground bg-muted/60 flex gap-2 rounded-md px-3 py-2 text-sm whitespace-pre-wrap">
+        <IconNote className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span className="sr-only">
+          {t("team.process.step.note", { step: step.title })}:{" "}
+        </span>
+        <span className="min-w-0 wrap-anywhere">{step.note}</span>
+      </p>
+    ) : null;
 
   const menu = disabled ? null : (
     <DropdownMenu>
@@ -165,7 +295,13 @@ function ProcessStep({
             ? t("team.process.step.unskip")
             : t("team.process.step.skip")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setEditingNote(true)}>
+        {status === "OPEN" && (
+          <DropdownMenuItem onSelect={() => setEditing("people")}>
+            <IconUser aria-hidden="true" />
+            {t("team.process.step.editPeople")}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => setEditing("note")}>
           <IconNote aria-hidden="true" />
           {step.note
             ? t("team.process.step.editNote")
@@ -177,16 +313,25 @@ function ProcessStep({
 
   return (
     <ChecklistItem
+      anchor={stepAnchor(step.id)}
       number={number}
       title={step.title}
       description={step.description}
+      people={people}
       checked={status === "COMPLETED"}
       skipped={skipped}
       onCheckedChange={(checked) => setStatus(checked ? "COMPLETED" : "OPEN")}
       disabled={disabled}
       meta={meta}
       aside={menu}
-      footer={footer}
+      footer={
+        (editor ?? note) && (
+          <div className="flex flex-col gap-2">
+            {editor}
+            {note}
+          </div>
+        )
+      }
     />
   );
 }
@@ -197,10 +342,12 @@ function ProcessStep({
  */
 export default function ProcessTasksTable({
   steps,
+  teamId,
   fields,
   disabled,
 }: {
   steps: ProcessTaskItem[];
+  teamId: number;
   fields: ProcessFieldItem[];
   disabled: boolean;
 }) {
@@ -211,6 +358,13 @@ export default function ProcessTasksTable({
   );
   const visible = sorted.filter((step) => isStepVisible(step, fields));
   const hidden = sorted.length - visible.length;
+
+  // The address can name a step. When the process is opened from within the
+  // app, its loading state has none, so nothing has scrolled there yet.
+  React.useEffect(() => {
+    const anchor = window.location.hash.slice(1);
+    if (anchor !== "") document.getElementById(anchor)?.scrollIntoView();
+  }, []);
 
   return (
     <div className="flex flex-col gap-2">
@@ -224,6 +378,7 @@ export default function ProcessTasksTable({
           <ProcessStep
             key={step.id}
             step={step}
+            teamId={teamId}
             number={index + 1}
             disabled={disabled}
           />

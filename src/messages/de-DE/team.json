@@ -56,10 +56,10 @@
   "mark-as-done": {
     "process": {
       "success": {
-        "title": "Beendet",
-        "message": "Der Prozess wurde als Beendet markiert."
+        "title": "Abgeschlossen",
+        "message": "Der Prozess wurde abgeschlossen."
       },
-      "not-done": "Es wurden noch nicht alle Aufgaben und Felder dieses Prozesses erledigt."
+      "not-done": "Es fehlen noch Aufgaben, Pflichtfelder oder die Unterschrift."
     },
     "project": {
       "success": {
@@ -107,7 +107,36 @@
     "allDone": {
       "title": "Alle Prozesse erledigt",
       "description": "Gut gemacht: In diesem Team ist gerade nichts offen."
-    }
+    },
+    "filters": {
+      "template": "Vorlage",
+      "allTemplates": "Alle Vorlagen",
+      "inactive": "{name} (deaktiviert)",
+      "everyone": "Alle",
+      "me": "{name} (ich)",
+      "started": "Gestartet",
+      "anytime": "Jederzeit",
+      "custom": "Zeitraum wählen"
+    },
+    "exportHint": "Speichert alle Prozesse, die zu den Filtern passen, mit ihren Angaben.",
+    "exportTruncated": "Die Datei enthält nur die ältesten {max, number} Prozesse. Grenze den Zeitraum ein, um alle zu exportieren.",
+    "csv": {
+      "number": "Nummer",
+      "template": "Vorlage",
+      "status": "Status",
+      "startedAt": "Gestartet am",
+      "startedBy": "Gestartet von",
+      "assignee": "Zuständig",
+      "dueDate": "Fällig am",
+      "closedAt": "Beendet am",
+      "closedBy": "Beendet von",
+      "cancelReason": "Grund des Abbruchs",
+      "stepsDone": "Aufgaben erledigt",
+      "steps": "Aufgaben gesamt",
+      "signer": "Unterschrieben von",
+      "signedAt": "Unterschrieben am"
+    },
+    "started": "gestartet {date}"
   },
   "projects": {
     "new": "Neues Projekt",
@@ -130,10 +159,32 @@
     "doneAt": "erledigt {date}",
     "startedBy": "Gestartet von {name} am {date}.",
     "completedAt": "Abgeschlossen am {date}.",
+    "completedBy": "Abgeschlossen von {name} am {date}.",
+    "cancelledAt": "Abgebrochen am {date}.",
+    "cancelledBy": "Abgebrochen von {name} am {date}.",
     "remainingTasks": "{count, plural, one {# Aufgabe offen} other {# Aufgaben offen}}",
     "emptyFields": "{count, plural, one {# Feld leer} other {# Felder leer}}",
+    "signatureMissing": "Unterschrift fehlt",
     "ready": "Alles erledigt. Der Prozess kann abgeschlossen werden.",
     "complete": "Prozess abschließen",
+    "actions": "Weitere Aktionen",
+    "cancel": {
+      "menu": "Prozess abbrechen…",
+      "title": "Prozess abbrechen?",
+      "description": "Er wird nicht weiter bearbeitet und steht nicht mehr unter den offenen Prozessen. Alles bisher Eingetragene bleibt erhalten, und du kannst ihn wieder öffnen.",
+      "reason": "Grund",
+      "reasonHint": "Steht im Verlauf und im PDF. Alle im Team können ihn lesen.",
+      "action": "Prozess abbrechen",
+      "done": "Der Prozess wurde abgebrochen.",
+      "closed": "Dieser Prozess wurde abgebrochen"
+    },
+    "reopen": {
+      "menu": "Wieder öffnen…",
+      "title": "Prozess wieder öffnen?",
+      "description": "Er steht dann wieder unter den offenen Prozessen und lässt sich bearbeiten. Wann und von wem er geschlossen wurde, bleibt im Verlauf.",
+      "action": "Wieder öffnen",
+      "done": "Der Prozess ist wieder offen."
+    },
     "assignee": "Zuständig",
     "unassigned": "Niemand",
     "changeAssignee": "Zuständige Person ändern",
@@ -162,9 +213,37 @@
       "note": "Notiz zu „{step}“",
       "notePlaceholder": "Was sollten andere zu diesem Schritt wissen?",
       "saveNote": "Notiz speichern",
+      "editPeople": "Zuständig und Frist…",
+      "assignee": "Zuständig für „{step}“",
       "by": "{name}, {date}",
       "hidden": "{count, plural, one {# Schritt entfällt} other {# Schritte entfallen}} aufgrund der Angaben oben.",
       "condition": "Nur wenn {field}: {values}"
+    },
+    "history": {
+      "title": "Verlauf",
+      "more": "Ältere Einträge anzeigen",
+      "empty": "leer",
+      "changedTo": "geändert zu",
+      "events": {
+        "STARTED": "<b>{name}</b> hat den Prozess gestartet",
+        "SCHEDULED": "Von einer Wiederholung gestartet",
+        "FIELD_CHANGED": "<b>{name}</b> hat die Angabe „{target}“ geändert",
+        "FIELD_REMOVED": "„{target}“ ist mit der geänderten Vorlage entfallen",
+        "STEP_COMPLETED": "<b>{name}</b> hat „{target}“ erledigt",
+        "STEP_SKIPPED": "<b>{name}</b> hat „{target}“ als nicht zutreffend markiert",
+        "STEP_REOPENED": "<b>{name}</b> hat „{target}“ wieder geöffnet",
+        "STEP_NOTE_CHANGED": "<b>{name}</b> hat die Notiz zu „{target}“ geändert",
+        "STEP_ASSIGNEE_CHANGED": "<b>{name}</b> hat die Zuständigkeit für „{target}“ geändert",
+        "STEP_DUE_DATE_CHANGED": "<b>{name}</b> hat das Fälligkeitsdatum von „{target}“ geändert",
+        "ASSIGNEE_CHANGED": "<b>{name}</b> hat die Zuständigkeit für den Prozess geändert",
+        "DUE_DATE_CHANGED": "<b>{name}</b> hat das Fälligkeitsdatum des Prozesses geändert",
+        "SIGNED": "<b>{name}</b> hat unterschrieben",
+        "SIGNED_FOR": "<b>{name}</b> hat die Unterschrift von <b>{signer}</b> gespeichert",
+        "COMPLETED": "<b>{name}</b> hat den Prozess abgeschlossen",
+        "CANCELLED": "<b>{name}</b> hat den Prozess abgebrochen",
+        "REOPENED": "<b>{name}</b> hat den Prozess wieder geöffnet",
+        "TEMPLATE_UPDATED": "<b>{name}</b> hat den Prozess auf die geänderte Vorlage aktualisiert"
+      }
     },
     "or": " oder ",
     "noTasks": "Dieser Prozess hat keine Aufgaben."
@@ -290,6 +369,10 @@
     "condition": "Bedingung",
     "always": "Immer",
     "choices": "Auswahl",
+    "required": "Pflicht",
+    "defaultValue": "Vorgabewert",
+    "people": "Zuständig und Frist",
+    "dueAfterDays": "{days, plural, =0 {am Starttag fällig} one {# Tag nach dem Start fällig} other {# Tage nach dem Start fällig}}",
     "actions": "Aktionen für {name}",
     "copy": "Kopieren",
     "export": "Exportieren",
@@ -332,6 +415,21 @@
   },
   "members": {
     "description": "Lege fest, wer im Team ist und wer Vorlagen pflegen darf."
+  },
+  "owner": {
+    "new": "Neuer Besitzer",
+    "candidatesHint": "Zur Auswahl stehen alle aktiven Mitglieder. Wer noch nicht im Team ist, braucht zuerst eine Einladung.",
+    "nobody": "Das Team hat kein anderes aktives Mitglied.",
+    "transfer": {
+      "menu": "Team übergeben…",
+      "title": "Team übergeben",
+      "description": "Der neue Besitzer verwaltet die Mitglieder und kann das Team löschen. Du bleibst als Administrator im Team und kannst es danach verlassen.",
+      "action": "Team übergeben"
+    },
+    "changed": {
+      "title": "Team übergeben",
+      "message": "„{team}“ gehört jetzt {name}."
+    }
   },
   "overview": {
     "description": "Das Wichtigste im Team auf einen Blick.",
@@ -405,6 +503,9 @@
     "startedBy": "Gestartet von",
     "startedAt": "Gestartet am",
     "completedAt": "Abgeschlossen am",
+    "cancelledAt": "Abgebrochen am",
+    "dateBy": "{date} von {name}",
+    "cancelReason": "Grund",
     "assignee": "Zuständig",
     "dueDate": "Fällig am",
     "recurring": "Von einer Wiederholung gestartet",
@@ -413,10 +514,16 @@
     "steps": "Schritte",
     "signature": "Unterschrift",
     "notSigned": "Noch nicht unterschrieben.",
+    "signedBy": "Unterschrieben von {name} am {date}",
+    "signedAt": "Unterschrieben am {date}",
+    "savedBy": "Gespeichert mit dem Konto von {name}",
+    "changedAfterSigning": "Nach der Unterschrift wurden Angaben geändert, zuletzt am {date}.",
     "done": "Erledigt von {name} am {date}",
     "doneUnknown": "Erledigt am {date}",
     "skipped": "Nicht zutreffend, markiert von {name} am {date}",
     "skippedUnknown": "Nicht zutreffend, markiert am {date}",
+    "stepAssignee": "Zuständig: {name}",
+    "stepDueDate": "Fällig am {date}",
     "note": "Notiz: {note}",
     "hidden": "{count, plural, one {# Schritt entfiel} other {# Schritte entfielen}} aufgrund der Angaben oben.",
     "footer": "Erstellt mit tasca am {date} · Seite {page} von {pages}",
@@ -457,6 +564,7 @@
     "events": {
       "processCreated": "Prozess gestartet",
       "processCompleted": "Prozess abgeschlossen",
+      "processCancelled": "Prozess abgebrochen",
       "processReopened": "Prozess wieder geöffnet",
       "projectCreated": "Projekt angelegt",
       "projectCompleted": "Projekt abgeschlossen",
@@ -474,6 +582,7 @@
       "thisMonth": "Dieser Monat",
       "lastMonth": "Letzter Monat",
       "thisYear": "Dieses Jahr",
+      "lastYear": "Letztes Jahr",
       "custom": "Benutzerdefiniert"
     },
     "from": "Von",
@@ -510,6 +619,7 @@
     "overview": "Die Teamübersicht konnte nicht geladen werden",
     "processes": "Die Prozesse konnten nicht geladen werden",
     "moreProcesses": "Weitere Prozesse konnten nicht geladen werden",
+    "history": "Der Verlauf konnte nicht geladen werden",
     "projects": "Die Projekte konnten nicht geladen werden",
     "templates": "Die Vorlagen konnten nicht geladen werden",
     "schedules": "Die Wiederholungen konnten nicht geladen werden",
