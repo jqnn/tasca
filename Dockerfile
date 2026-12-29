@@ -90,7 +90,7 @@ RUN rm -rf node_modules/sharp node_modules/@img \
 # runner: plain Alpine + the Node binary and the app (no npm, npx, yarn,
 # corepack or bun). Keep the Alpine version in step with the node stage.
 # ---------------------------------------------------------------------------
-FROM alpine:3.23 AS runner
+FROM alpine:3.25 AS runner
 # The upgrade brings in security fixes that are newer than the base image.
 RUN apk upgrade --no-cache \
   && apk add --no-cache libstdc++ openssl \
