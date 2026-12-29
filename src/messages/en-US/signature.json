@@ -2,9 +2,20 @@
   "text": "Signature",
   "clear": "Clear",
   "updated": {
-    "title": "Updated",
-    "message": "The signature has been updated."
+    "title": "Saved",
+    "message": "The signature has been saved."
   },
   "save": "Save signature",
-  "signed": "Signature at the time of completion."
+  "name": "Who is signing?",
+  "ownName": "Myself",
+  "nameMissing": "Enter the name of the person who signs.",
+  "missing": "There is no signature in the box yet.",
+  "none": "Not signed.",
+  "of": "Signature of {name}",
+  "signedBy": "Signed by {name} on {date}.",
+  "signedAt": "Signed on {date}.",
+  "savedBy": "Saved with the account of {name}.",
+  "changedSince": "Details have changed since it was signed, most recently on {date}.",
+  "signAgainHint": "Have it signed again if necessary.",
+  "signAgain": "Sign again"
 }

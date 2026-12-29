@@ -36,7 +36,12 @@ model User {
   Template           Template[]
   TemplateInstance   InstanceTemplate[] @relation("ProcessCreatedBy")
   AssignedProcess    InstanceTemplate[] @relation("ProcessAssignee")
-  CompletedStep      InstanceTask[]
+  ClosedProcess      InstanceTemplate[] @relation("ProcessClosedBy")
+  CompletedStep      InstanceTask[]     @relation("StepCompletedBy")
+  AssignedStep       InstanceTask[]     @relation("StepAssignee")
+  TemplateStep       TemplateTask[]
+  Signature          Signature[]
+  ProcessEvent       ProcessEvent[]
   Team               Team[]
   TeamMember         TeamMember[]
   TeamInvites        TeamInvite[]
@@ -109,17 +114,22 @@ model Template {
 }
 
 model TemplateField {
-  id             Int             @id @default(autoincrement())
+  id             Int                    @id @default(autoincrement())
   label          String
   placeHolder    String?
-  fieldType      FieldType       @default(TEXT)
+  fieldType      FieldType              @default(TEXT)
   /// SELECT only: the choices, a JSON array of strings (see src/lib/process-fields.ts).
   options        Json?
+  /// Whether a process can only be completed once the field is filled.
+  required       Boolean                @default(true)
+  /// Value the field starts with in new processes.
+  defaultValue   String?                @db.Text
   order          Int
   templateId     Int
-  template       Template        @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  template       Template               @relation(fields: [templateId], references: [id], onDelete: Cascade)
   FieldInstance  InstanceField[]
   ConditionTasks TemplateTask[]
+  ScheduleValue  ProcessScheduleValue[]
 }
 
 model TemplateTask {
@@ -135,6 +145,11 @@ model TemplateTask {
   conditionFieldId Int?
   conditionField   TemplateField? @relation(fields: [conditionFieldId], references: [id], onDelete: SetNull)
   conditionValues  Json?
+  /// Assignee and due date (in days after the start) the step gets in new
+  /// processes.
+  assigneeId       Int?
+  assignee         User?          @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  dueAfterDays     Int?
   InstanceTask     InstanceTask[]
 
   @@index([conditionFieldId])
@@ -145,10 +160,15 @@ model InstanceTemplate {
   templateId      Int
   template        Template         @relation(fields: [templateId], references: [id], onDelete: Cascade)
   createdAt       DateTime         @default(now())
-  closedAt        DateTime?
   createdById     Int?
   createdBy       User?            @relation("ProcessCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  status          InstanceStatus   @default(OPEN)
+  status          ProcessStatus    @default(OPEN)
+  /// When and by whom the process was completed or cancelled.
+  closedAt        DateTime?
+  closedById      Int?
+  closedBy        User?            @relation("ProcessClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  /// CANCELLED only: why the process was cancelled.
+  cancelReason    String?          @db.Text
   teamId          Int
   team            Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
   /// `Template.version` the process' fields and steps were copied from.
@@ -161,6 +181,7 @@ model InstanceTemplate {
   InstanceField   InstanceField[]
   InstanceTask    InstanceTask[]
   Signature       Signature?
+  ProcessEvent    ProcessEvent[]
   /// Set when the process was started by a recurring schedule.
   scheduleId      Int?
   schedule        ProcessSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
@@ -180,12 +201,12 @@ model InstanceTemplate {
 /// `nextRunOn` is reached and then moves it to the next occurrence. Missed
 /// occurrences (server down) are caught up with a single process.
 model ProcessSchedule {
-  id               Int                @id @default(autoincrement())
+  id               Int                    @id @default(autoincrement())
   templateId       Int
-  template         Template           @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  template         Template               @relation(fields: [templateId], references: [id], onDelete: Cascade)
   frequency        ScheduleFrequency
   /// Every `interval` days, weeks, months or years.
-  interval         Int                @default(1)
+  interval         Int                    @default(1)
   /// WEEKLY only: ISO weekday, 1 (Monday) to 7 (Sunday).
   weekday          Int?
   /// MONTHLY and YEARLY only: 1 to 31; days past the month's end mean its last day.
@@ -193,24 +214,37 @@ model ProcessSchedule {
   /// YEARLY only: 1 (January) to 12.
   month            Int?
   /// First day the schedule may run; intervals count from here.
-  startDate        DateTime           @db.Date
+  startDate        DateTime               @db.Date
   /// Day of the next process.
-  nextRunOn        DateTime           @db.Date
+  nextRunOn        DateTime               @db.Date
   lastRunAt        DateTime?
-  active           Boolean            @default(true)
+  active           Boolean                @default(true)
   createdById      Int?
-  createdBy        User?              @relation("ScheduleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy        User?                  @relation("ScheduleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   /// Assignee of the processes the schedule starts.
   assigneeId       Int?
-  assignee         User?              @relation("ScheduleAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assignee         User?                  @relation("ScheduleAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   /// Due date of the processes the schedule starts, in days after the start.
   dueAfterDays     Int?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
   InstanceTemplate InstanceTemplate[]
+  FieldValue       ProcessScheduleValue[]
 
   @@index([active, nextRunOn])
   @@index([templateId])
+}
+
+/// Fixed value a schedule fills into a field of the processes it starts, e.g.
+/// the server name of a monthly check. Replaces the field's default value.
+model ProcessScheduleValue {
+  scheduleId Int
+  schedule   ProcessSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  fieldId    Int
+  field      TemplateField   @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  value      String          @db.Text
+
+  @@id([scheduleId, fieldId])
 }
 
 /// A field of a process. Label, type and choices are copied from the
@@ -228,6 +262,7 @@ model InstanceField {
   fieldType      FieldType        @default(TEXT)
   /// SELECT only: the choices, a JSON array of strings.
   options        Json?
+  required       Boolean          @default(true)
   order          Int
   instanceId     Int
   instance       InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
@@ -257,20 +292,57 @@ model InstanceTask {
   /// When and by whom the step was completed or marked as not applicable.
   completedAt      DateTime?
   completedById    Int?
-  completedBy      User?            @relation(fields: [completedById], references: [id], onDelete: SetNull)
+  completedBy      User?            @relation("StepCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  /// Team member who takes care of this step, and the day it is due.
+  assigneeId       Int?
+  assignee         User?            @relation("StepAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  dueDate          DateTime?        @db.Date
   instanceId       Int
   instance         InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@unique([instanceId, taskId])
   @@index([conditionFieldId])
   @@index([completedById])
+  @@index([assigneeId, status])
 }
 
+/// Signature of a process whose template requires one; the row exists from the
+/// start, the image is added when somebody signs.
 model Signature {
   id         Int              @id @default(autoincrement())
   signature  String?          @db.LongText
+  /// Name of the person who signed. Unknown (`null`) for signatures from
+  /// before it was recorded, like the time and the account below.
+  signerName String?
+  signedAt   DateTime?
+  /// Account the signature was given with; its user need not be the signer.
+  signedById Int?
+  signedBy   User?            @relation(fields: [signedById], references: [id], onDelete: SetNull)
   instanceId Int              @unique
   instance   InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+}
+
+/// History of a process: who changed what, and when (see
+/// src/server/process-history.ts).
+model ProcessEvent {
+  id         Int              @id @default(autoincrement())
+  createdAt  DateTime         @default(now())
+  instanceId Int
+  instance   InstanceTemplate @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  /// Who did it; `null` for processes started by a schedule.
+  userId     Int?
+  user       User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// One of PROCESS_EVENT_TYPES in src/lib/process-history.ts. Stored as a
+  /// string so new types need no migration.
+  type       String           @db.VarChar(32)
+  /// The process' field or step the entry is about, and its name at the time.
+  targetId   Int?
+  targetName String?
+  /// Value before and after the change: a text, a day (YYYY-MM-DD) or a name.
+  oldValue   String?          @db.Text
+  newValue   String?          @db.Text
+
+  @@index([instanceId, id])
 }
 
 model Team {
@@ -518,6 +590,13 @@ enum FieldType {
   SELECT
 }
 
+/// State of a process. A cancelled process is closed without being done.
+enum ProcessStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
 /// State of a process step. SKIPPED = marked as not applicable.
 enum StepStatus {
   OPEN
@@ -532,6 +611,7 @@ enum ScheduleFrequency {
   YEARLY
 }
 
+/// State of a project and of its tasks.
 enum InstanceStatus {
   OPEN
   COMPLETED

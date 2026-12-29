@@ -1,8 +1,10 @@
 import "server-only";
 
+import type { ProcessStatus } from "@prisma/client";
 import type { Translator } from "~/lib/i18n";
 import type { ProcessDetail } from "~/types/api";
-import { isStepVisible } from "~/lib/process-fields";
+import { isIsoDate, isStepVisible } from "~/lib/process-fields";
+import { plainStepText } from "~/lib/step-text";
 import { dateToIsoDate } from "~/lib/validators/project";
 import { blackenSignature } from "~/server/pdf/signature-ink";
 import type { ProcessReport } from "~/server/pdf/process-pdf";
@@ -45,9 +47,7 @@ export function buildProcessReport(
     {
       label: t("team.pdf.status"),
       value: t(
-        process.status === "COMPLETED"
-          ? "common.statuses.completed"
-          : "common.statuses.open",
+        `common.statuses.${process.status.toLowerCase() as Lowercase<ProcessStatus>}`,
       ),
     },
     {
@@ -60,9 +60,22 @@ export function buildProcessReport(
     meta.push({ label: t("team.pdf.origin"), value: t("team.pdf.recurring") });
   }
   if (process.closedAt) {
+    const date = dateTime(process.closedAt);
     meta.push({
-      label: t("team.pdf.completedAt"),
-      value: dateTime(process.closedAt),
+      label: t(
+        process.status === "CANCELLED"
+          ? "team.pdf.cancelledAt"
+          : "team.pdf.completedAt",
+      ),
+      value: process.closedBy
+        ? t("team.pdf.dateBy", { date, name: nameOf(process.closedBy) })
+        : date,
+    });
+  }
+  if (process.cancelReason) {
+    meta.push({
+      label: t("team.pdf.cancelReason"),
+      value: process.cancelReason,
     });
   }
   if (process.assignee) {
@@ -92,7 +105,7 @@ export function buildProcessReport(
     fields: fields.map((field) => ({
       label: field.label,
       value:
-        field.fieldType === "DATE" && /^\d{4}-\d{2}-\d{2}$/.test(field.value)
+        field.fieldType === "DATE" && isIsoDate(field.value)
           ? day(new Date(`${field.value}T00:00:00Z`))
           : field.value,
     })),
@@ -116,10 +129,20 @@ export function buildProcessReport(
             : name
               ? t("team.pdf.skipped", { name, date })
               : t("team.pdf.skippedUnknown", { date });
+      } else if (state === "open") {
+        stepMeta =
+          [
+            step.assignee &&
+              t("team.pdf.stepAssignee", { name: nameOf(step.assignee) }),
+            step.dueDate &&
+              t("team.pdf.stepDueDate", { date: day(step.dueDate) }),
+          ]
+            .filter(Boolean)
+            .join(" · ") || null;
       }
       return {
         title: step.title,
-        description: step.description,
+        description: plainStepText(step.description),
         state,
         meta: stepMeta,
         note: step.note,
@@ -133,7 +156,10 @@ export function buildProcessReport(
       ? {
           title: t("team.pdf.signature"),
           image: signatureImage(process.Signature.signature),
-          emptyText: t("team.pdf.notSigned"),
+          emptyText: t(
+            process.status === "OPEN" ? "team.pdf.notSigned" : "signature.none",
+          ),
+          notes: signatureNotes(process, process.Signature, t, dateTime),
         }
       : null,
     footer: (page, pages) =>
@@ -143,6 +169,34 @@ export function buildProcessReport(
         pages,
       }),
   };
+}
+
+/** Who signed and when, and whether anything changed since. */
+function signatureNotes(
+  process: Pick<ProcessDetail, "changedAfterSigning">,
+  signature: NonNullable<ProcessDetail["Signature"]>,
+  t: Translator,
+  dateTime: (date: Date) => string,
+) {
+  // signatures from before tasca stored it have no time
+  if (!signature.signature || !signature.signedAt) return [];
+  const date = dateTime(signature.signedAt);
+  const { signerName, signedBy } = signature;
+  const account = signedBy ? nameOf(signedBy) : null;
+  return [
+    signerName
+      ? t("team.pdf.signedBy", { name: signerName, date })
+      : t("team.pdf.signedAt", { date }),
+    // e.g. somebody signed on a colleague's device
+    account && account !== signerName
+      ? t("team.pdf.savedBy", { name: account })
+      : null,
+    process.changedAfterSigning
+      ? t("team.pdf.changedAfterSigning", {
+          date: dateTime(process.changedAfterSigning),
+        })
+      : null,
+  ].filter((note) => note !== null);
 }
 
 function signatureImage(dataUrl: string | null) {

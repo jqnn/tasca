@@ -177,6 +177,7 @@ export function processEventData(process: {
   template: { name: string };
   assigneeId?: number | null;
   dueDate?: Date | null;
+  cancelReason?: string | null;
 }) {
   return {
     process: {
@@ -187,6 +188,7 @@ export function processEventData(process: {
       dueDate: process.dueDate
         ? process.dueDate.toISOString().slice(0, 10)
         : null,
+      cancelReason: process.cancelReason ?? null,
       url: webhookLink(
         `/dashboard/teams/${process.teamId}/processes/${process.id}`,
       ),

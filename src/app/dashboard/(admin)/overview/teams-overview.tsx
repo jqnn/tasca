@@ -2,8 +2,14 @@
 
 import * as React from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { IconSearch, IconUsersGroup } from "@tabler/icons-react";
-import { api } from "~/trpc/react";
+import {
+  IconArrowsExchange,
+  IconSearch,
+  IconUsersGroup,
+} from "@tabler/icons-react";
+import { api, type RouterOutputs } from "~/trpc/react";
+import { TeamOwnerDialog } from "~/components/dialogs/team-owner-dialog";
+import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -19,9 +25,89 @@ import {
 import { QueryView } from "~/components/query-view";
 import { EmptyState, NoMatches } from "~/components/ui/empty-state";
 import { matchesQuery } from "~/components/list-toolbar";
+import { cn, pastOrNow } from "~/lib/utils";
 import { Section } from "~/app/dashboard/(admin)/overview/section";
 
 type Scope = "shared" | "all";
+type TeamRow = RouterOutputs["admin"]["teams"][number];
+
+/** Gives a team another owner, e.g. because its owner has left. */
+function SetTeamOwnerDialog({
+  team,
+  setOpen,
+}: {
+  team: TeamRow;
+  setOpen: (open: boolean) => void;
+}) {
+  const t = useTranslations();
+  const utils = api.useUtils();
+  const members = api.admin.teamMembers.useQuery({ id: team.id });
+  const mutation = api.admin.setTeamOwner.useMutation();
+
+  return (
+    <TeamOwnerDialog
+      title={t("admin.teams.setOwner.title")}
+      description={t("admin.teams.setOwner.description", { team: team.name })}
+      submitLabel={t("admin.teams.setOwner.action")}
+      team={team.name}
+      candidates={(members.data ?? []).filter(
+        (member) => member.role !== "OWNER" && member.active,
+      )}
+      query={members}
+      setOpen={setOpen}
+      onSubmit={async (userId) => {
+        await mutation.mutateAsync({ teamId: team.id, userId });
+        void utils.admin.invalidate();
+      }}
+    />
+  );
+}
+
+/** Who owns a team; marked when nobody can manage it that way. */
+function OwnerCell({
+  team,
+  onChange,
+}: {
+  team: TeamRow;
+  onChange: () => void;
+}) {
+  const t = useTranslations();
+  const label = t("admin.teams.setOwner.button", { team: team.name });
+  return (
+    <div className="flex items-center gap-2">
+      <CellText>
+        {team.owner
+          ? (team.owner.displayName ?? team.owner.userName)
+          : t("admin.teams.noOwner")}
+      </CellText>
+      {team.owner?.active === false && (
+        <span
+          className={cn(
+            "rounded px-1.5 py-0.5 text-[11px] font-medium",
+            team.personal
+              ? "bg-muted text-muted-foreground"
+              : "bg-signal-soft text-signal-foreground",
+          )}
+        >
+          {t("user.status.inactive")}
+        </span>
+      )}
+      {!team.personal && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          aria-label={label}
+          title={label}
+          onClick={onChange}
+        >
+          <IconArrowsExchange aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export function TeamsOverview() {
   const t = useTranslations();
@@ -29,6 +115,7 @@ export function TeamsOverview() {
   const now = useNow({ updateInterval: 60_000 });
   const [scope, setScope] = React.useState<Scope>("shared");
   const [search, setSearch] = React.useState("");
+  const [ownerTeam, setOwnerTeam] = React.useState<TeamRow | null>(null);
 
   const query = api.admin.teams.useQuery(
     { includePersonal: scope === "all" },
@@ -123,11 +210,10 @@ export function TeamsOverview() {
                         )}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        <CellText>
-                          {team.owner
-                            ? (team.owner.displayName ?? team.owner.userName)
-                            : t("common.unknown")}
-                        </CellText>
+                        <OwnerCell
+                          team={team}
+                          onChange={() => setOwnerTeam(team)}
+                        />
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {team.members}
@@ -149,8 +235,12 @@ export function TeamsOverview() {
                               dateStyle: "medium",
                               timeStyle: "short",
                             })}
+                            suppressHydrationWarning
                           >
-                            {format.relativeTime(team.lastActivity, now)}
+                            {format.relativeTime(
+                              pastOrNow(team.lastActivity, now),
+                              now,
+                            )}
                           </time>
                         ) : (
                           t("admin.teams.noActivity")
@@ -164,6 +254,15 @@ export function TeamsOverview() {
           );
         }}
       </QueryView>
+
+      {ownerTeam && (
+        <SetTeamOwnerDialog
+          team={ownerTeam}
+          setOpen={(open) => {
+            if (!open) setOwnerTeam(null);
+          }}
+        />
+      )}
     </Section>
   );
 }

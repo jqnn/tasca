@@ -4,6 +4,7 @@ import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 import {
   IconEdit,
+  IconLockPassword,
   IconUserCheck,
   IconUserOff,
   IconUsers,
@@ -14,6 +15,7 @@ import { Role } from "@prisma/client";
 import { DataTable } from "~/components/table/data-table";
 import CreateUserDialog from "~/app/dashboard/(admin)/users/(dialogs)/create-user";
 import EditUserEmailDialog from "~/app/dashboard/(admin)/users/(dialogs)/edit-user-email";
+import ResetUserPasswordDialog from "~/app/dashboard/(admin)/users/(dialogs)/reset-user-password";
 import { ConfirmDeleteDialog } from "~/components/dialogs/delete-dialog";
 import { textColumn, dataColumn } from "~/components/table/table";
 import { Button } from "~/components/ui/button";
@@ -33,14 +35,14 @@ type UserRow = RouterOutputs["user"]["findAll"][number];
 export default function UsersTable({
   currentUserId,
   protectedUserNames,
-  emailLockedUserNames,
+  lockedUserNames,
 }: {
   /** The signed-in admin, who cannot deactivate their own account. */
   currentUserId: number;
   /** Accounts whose role cannot be changed and that cannot be deactivated. */
   protectedUserNames: string[];
-  /** Accounts whose email address cannot be changed (the demo accounts). */
-  emailLockedUserNames: string[];
+  /** Accounts that keep their email address and password (the demo accounts). */
+  lockedUserNames: string[];
 }) {
   const t = useTranslations();
   const format = useFormatter();
@@ -48,6 +50,7 @@ export default function UsersTable({
   const [createOpen, setCreateOpen] = React.useState<boolean>(false);
   const [deactivateId, setDeactivateId] = React.useState<number | null>(null);
   const [editId, setEditId] = React.useState<number | null>(null);
+  const [passwordId, setPasswordId] = React.useState<number | null>(null);
 
   const users = api.user.findAll.useQuery();
 
@@ -184,25 +187,42 @@ export default function UsersTable({
           const user = row.original;
           const isProtected = protectedUserNames.includes(user.userName);
           const isSelf = user.id === currentUserId;
+          const isLocked = lockedUserNames.includes(user.userName);
           const editLabel = t("user.editEmail");
+          const passwordLabel = isSelf
+            ? t("user.resetPassword.self")
+            : t("user.resetPassword.title");
           const toggleLabel = user.active
             ? t("user.deactivate.action")
             : t("user.activate.action");
           return (
             <div className="flex flex-row justify-end gap-1">
-              {/* directory users get their address from LDAP/AD */}
+              {/* directory users have address and password in LDAP/AD */}
               {user.authMethod.type === "LOCAL" && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={editLabel}
-                  title={editLabel}
-                  disabled={emailLockedUserNames.includes(user.userName)}
-                  onClick={() => setEditId(user.id)}
-                >
-                  <IconEdit aria-hidden="true" />
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={editLabel}
+                    title={editLabel}
+                    disabled={isLocked}
+                    onClick={() => setEditId(user.id)}
+                  >
+                    <IconEdit aria-hidden="true" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={passwordLabel}
+                    title={passwordLabel}
+                    disabled={isLocked || isSelf}
+                    onClick={() => setPasswordId(user.id)}
+                  >
+                    <IconLockPassword aria-hidden="true" />
+                  </Button>
+                </>
               )}
               <Button
                 type="button"
@@ -237,11 +257,12 @@ export default function UsersTable({
       activate,
       currentUserId,
       protectedUserNames,
-      emailLockedUserNames,
+      lockedUserNames,
     ],
   );
 
   const editUser = users.data?.find((user) => user.id === editId);
+  const passwordUser = users.data?.find((user) => user.id === passwordId);
 
   return (
     <DataTable
@@ -281,6 +302,15 @@ export default function UsersTable({
                 user.id === editUser.id ? { ...user, email } : user,
               ),
             );
+          }}
+        />
+      )}
+
+      {passwordUser && (
+        <ResetUserPasswordDialog
+          user={passwordUser}
+          setOpen={(value) => {
+            if (!value) setPasswordId(null);
           }}
         />
       )}

@@ -13,6 +13,7 @@ import {
   IconListCheck,
   IconMailOpened,
   IconShieldCheck,
+  IconSquareCheck,
   IconTemplate,
   IconUser,
   IconUsersGroup,
@@ -28,7 +29,7 @@ import {
   processTitle,
 } from "~/components/cards/process-row";
 import { DueBadge } from "~/components/instance/process-people";
-import { processPath, projectTaskPath } from "~/lib/links";
+import { processPath, projectTaskPath, stepPath } from "~/lib/links";
 import type { RouterOutputs } from "~/trpc/react";
 import {
   CompactRowSkeleton,
@@ -191,10 +192,7 @@ export function HomeBoxes({
           ) : data.myWork.length > 0 ? (
             <ul className="divide-y overflow-hidden rounded-lg border">
               {data.myWork.map((item) => (
-                <MyWorkRow
-                  key={`${item.kind}-${item.kind === "process" ? item.process.id : item.task.id}`}
-                  item={item}
-                />
+                <MyWorkRow key={myWorkKey(item)} item={item} />
               ))}
             </ul>
           ) : (
@@ -305,35 +303,66 @@ export function HomeBoxes({
 
 type MyWorkItem = RouterOutputs["home"]["overview"]["myWork"][number];
 
-/** An assigned process or project task with its team and due date. */
+function myWorkKey(item: MyWorkItem) {
+  switch (item.kind) {
+    case "process":
+      return `process-${item.process.id}`;
+    case "step":
+      return `step-${item.step.id}`;
+    case "task":
+      return `task-${item.task.id}`;
+  }
+}
+
+/** An assigned process, step or project task with its team and due date. */
 function MyWorkRow({ item }: { item: MyWorkItem }) {
   const t = useTranslations();
   const teamName = (team: { name: string; personal: boolean }) =>
     team.personal ? t("team.list.personal") : team.name;
 
-  const row =
-    item.kind === "process"
-      ? {
-          href: processPath(item.process.teamId, item.process.id),
+  const describe = () => {
+    switch (item.kind) {
+      case "process": {
+        const { process } = item;
+        return {
+          href: processPath(process.teamId, process.id),
           icon: <IconChecklist />,
           kind: t("home.myWork.process"),
-          title:
-            processTitle(item.process)?.value ?? item.process.template.name,
-          context: `${item.process.template.name} · ${teamName(item.process.team)}`,
-          dueDate: item.process.dueDate,
-        }
-      : {
-          href: projectTaskPath(
-            item.task.project.teamId,
-            item.task.project.id,
-            item.task.id,
-          ),
+          title: processTitle(process)?.value ?? process.template.name,
+          context: [process.template.name, teamName(process.team)],
+          dueDate: process.dueDate,
+        };
+      }
+      case "step": {
+        const { step, more } = item;
+        const process = step.instance;
+        return {
+          href: stepPath(process.teamId, process.id, step.id),
+          icon: <IconSquareCheck />,
+          kind: t("home.myWork.step"),
+          title: step.title,
+          context: [
+            ...(more > 0 ? [t("home.myWork.moreSteps", { count: more })] : []),
+            processTitle(process)?.value ?? process.template.name,
+            teamName(process.team),
+          ],
+          dueDate: step.dueDate,
+        };
+      }
+      case "task": {
+        const { task } = item;
+        return {
+          href: projectTaskPath(task.project.teamId, task.project.id, task.id),
           icon: <IconListCheck />,
           kind: t("home.myWork.task"),
-          title: item.task.task,
-          context: `${item.task.project.name} · ${teamName(item.task.project.team)}`,
-          dueDate: item.task.dueDate,
+          title: task.task,
+          context: [task.project.name, teamName(task.project.team)],
+          dueDate: task.dueDate,
         };
+      }
+    }
+  };
+  const row = describe();
 
   return (
     <li>
@@ -356,7 +385,7 @@ function MyWorkRow({ item }: { item: MyWorkItem }) {
               {row.title}
             </span>
             <span className="text-muted-foreground block truncate text-xs">
-              {row.context}
+              {row.context.join(" · ")}
             </span>
           </span>
           <DueBadge dueDate={row.dueDate} open />
