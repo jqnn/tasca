@@ -18,16 +18,20 @@ import type { Session } from "./session";
 
 export type { Session, SessionUser } from "./session";
 
+const currentSession = cache(async () =>
+  betterAuthServer.api.getSession({
+    headers: await headers(),
+    query: { disableRefresh: true },
+  }),
+);
+
 /**
  * Session of the current request, or null when signed out. Cached per
  * request. Does not extend the session; the client does that (see
  * `SessionProvider`), because server components cannot set cookies.
  */
 export const auth = cache(async (): Promise<Session | null> => {
-  const result = await betterAuthServer.api.getSession({
-    headers: await headers(),
-    query: { disableRefresh: true },
-  });
+  const result = await currentSession();
   if (!result) return null;
 
   const { session, user } = result;
@@ -46,6 +50,14 @@ export const auth = cache(async (): Promise<Session | null> => {
     expires: session.expiresAt.toISOString(),
   };
 });
+
+/** Signs a user out everywhere except in the browser of this request. */
+export async function endOtherSessions(userId: number) {
+  const token = (await currentSession())?.session.token;
+  await db.session.deleteMany({
+    where: { userId, ...(token && { token: { not: token } }) },
+  });
+}
 
 /** Route handler for `/api/auth/*`. */
 export const handleAuthRequest = createAuthRouteHandler(

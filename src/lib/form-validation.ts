@@ -69,7 +69,7 @@ export function fieldwiseResolver<TInput extends FieldValues, TOutput>(
       const current = getError(name);
       if (current && !current.type) {
         errors[name] = current;
-      } else if (sameValue(get(values, name), get(defaults, name) as unknown)) {
+      } else if (sameValue(get(values, name), get<unknown>(defaults, name))) {
         delete errors[name];
       }
     }

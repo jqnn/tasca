@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { description, id, order, reorderItems, task } from "./common";
+import {
+  dueAfterDays,
+  id,
+  order,
+  reorderItems,
+  stepDescription,
+  task,
+} from "./common";
 import { fieldOption } from "./template-field";
 import { FIELD_OPTIONS_MAX } from "./limits";
 
@@ -17,18 +24,24 @@ export type StepCondition = z.infer<typeof stepCondition>;
 
 export const createTemplateTaskInput = z.object({
   task,
-  description,
+  description: stepDescription,
   order,
   templateId: id,
   condition: stepCondition.optional(),
+  /** Who takes care of the step in new processes: a member of the team. */
+  assigneeId: id.nullish(),
+  /** Due date of the step in new processes, in days after their start. */
+  dueAfterDays: dueAfterDays.nullish(),
 });
 export type CreateTemplateTaskInput = z.infer<typeof createTemplateTaskInput>;
 
 export const updateTemplateTaskInput = z.object({
   id,
   task,
-  description,
+  description: stepDescription,
   condition: stepCondition,
+  assigneeId: id.nullable(),
+  dueAfterDays: dueAfterDays.nullable(),
 });
 export type UpdateTemplateTaskInput = z.infer<typeof updateTemplateTaskInput>;
 

@@ -67,6 +67,14 @@ export function resetFailedLogins(key: string): void {
   entries.delete(key);
 }
 
+/** Forgets the failed logins of a user from every address. */
+export function resetAllFailedLogins(userName: string): void {
+  const prefix = loginRateLimitKey(userName, "");
+  for (const key of entries.keys()) {
+    if (key.startsWith(prefix)) entries.delete(key);
+  }
+}
+
 /** Test helper. */
 export function clearLoginRateLimits(): void {
   entries.clear();

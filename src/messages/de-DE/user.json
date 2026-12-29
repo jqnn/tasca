@@ -76,6 +76,30 @@
       "message": "Dein Profilbild wurde entfernt."
     }
   },
+  "password": {
+    "menu": "Passwort ändern",
+    "title": "Passwort ändern",
+    "description": "Auf anderen Geräten wirst du abgemeldet. Deine API-Schlüssel funktionieren weiter.",
+    "current": "Aktuelles Passwort",
+    "new": "Neues Passwort",
+    "submit": "Passwort ändern",
+    "wrong": "Das ist nicht dein aktuelles Passwort.",
+    "locked": "Das waren zu viele Fehlversuche. Warte ein paar Minuten und versuche es noch einmal.",
+    "saved": {
+      "title": "Gespeichert",
+      "message": "Dein Passwort wurde geändert."
+    }
+  },
+  "resetPassword": {
+    "title": "Passwort zurücksetzen",
+    "description": "Setzt ein neues Passwort für {user} und meldet das Konto überall ab. tasca verschickt es nicht: Gib es selbst weiter. Im Benutzermenü lässt es sich danach ändern.",
+    "submit": "Passwort setzen",
+    "self": "Dein eigenes Passwort änderst du im Benutzermenü",
+    "saved": {
+      "title": "Gespeichert",
+      "message": "{user} kann sich jetzt mit dem neuen Passwort anmelden."
+    }
+  },
   "status": {
     "label": "Status",
     "active": "Aktiv",
@@ -111,7 +135,7 @@
   "notifications": {
     "menu": "Benachrichtigungen",
     "title": "Benachrichtigungen",
-    "description": "tasca kann dir eine E-Mail schicken, wenn dir Arbeit zugewiesen wird und wenn sie fällig ist.",
+    "description": "tasca kann dir eine E-Mail schicken, wenn dir Arbeit zugewiesen wird und wenn sie fällig ist. In Teams, die du verwaltest, gehört dazu auch fällige Arbeit, für die niemand zuständig ist.",
     "email": "E-Mail-Benachrichtigungen",
     "emailHint": "E-Mails gehen an {email}.",
     "noEmail": "Dein Konto hat keine E-Mail-Adresse. Bitte einen Administrator, eine einzutragen.",

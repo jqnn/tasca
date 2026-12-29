@@ -9,6 +9,7 @@ import {
   LOGIN_RATE_LIMIT,
   loginRateLimitKey,
   recordFailedLogin,
+  resetAllFailedLogins,
   resetFailedLogins,
 } from "~/server/auth/rate-limit";
 
@@ -41,6 +42,19 @@ describe("login rate limit", () => {
       recordFailedLogin(key);
     resetFailedLogins(key);
     expect(isLoginRateLimited(key)).toBe(false);
+  });
+
+  it("unlocks a user on every address, and nobody else", () => {
+    const keys = ["10.0.0.1", null].map((ip) => loginRateLimitKey("Bob", ip));
+    const other = loginRateLimitKey("bobby", "10.0.0.1");
+    for (const key of [...keys, other]) {
+      for (let i = 0; i < LOGIN_RATE_LIMIT.maxFailures; i++) {
+        recordFailedLogin(key);
+      }
+    }
+    resetAllFailedLogins("BOB");
+    expect(keys.map((key) => isLoginRateLimited(key))).toEqual([false, false]);
+    expect(isLoginRateLimited(other)).toBe(true);
   });
 
   it("reads the client IP from proxy headers", () => {

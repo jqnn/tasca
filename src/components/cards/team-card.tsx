@@ -26,8 +26,8 @@ export function TeamCardSkeleton() {
 
 export function TeamCardComponent({ team }: { team: TeamListItem }) {
   const t = useTranslations();
-  const ownerName = team.createdBy
-    ? (team.createdBy.displayName ?? team.createdBy.userName)
+  const ownerName = team.owner
+    ? (team.owner.displayName ?? team.owner.userName)
     : null;
 
   const title = team.personal ? (ownerName ?? t("common.unknown")) : team.name;

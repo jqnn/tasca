@@ -19,6 +19,9 @@ import {
   type DemoValue,
 } from "./data";
 import { createDemoSignature } from "./signature";
+import type { ProcessEventType } from "~/lib/process-history";
+import { stringList } from "~/lib/process-fields";
+import { localToday, nextDay, nextOccurrence } from "~/lib/process-schedule";
 import { defaultProjectStatuses } from "~/lib/project-status";
 
 export type DemoResetOptions = {
@@ -34,7 +37,19 @@ export type DemoResetOptions = {
 type Tx = Prisma.TransactionClient;
 type UserIds = Record<DemoUserKey, number>;
 
-const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+
+/** An entry of a process' history. */
+type DemoEvent = {
+  type: ProcessEventType;
+  createdAt: Date;
+  userId: number | null;
+  targetId?: number;
+  targetName?: string;
+  oldValue?: string | null;
+  newValue?: string | null;
+};
 
 /**
  * Replaces ALL users, teams and auth methods with the demo data set, in one
@@ -91,6 +106,7 @@ export async function resetDemoDatabase(
   const createTemplates = async (
     tx: Tx,
     teamId: number,
+    userIds: UserIds,
     createdById: number,
     templates: readonly DemoTemplate[],
   ) => {
@@ -99,6 +115,7 @@ export async function resetDemoDatabase(
       needsSignature: true,
       TemplateField: { orderBy: { order: "asc" } },
       TemplateTask: { orderBy: { order: "asc" } },
+      ProcessSchedule: { select: { id: true }, orderBy: { id: "asc" } },
     } satisfies Prisma.TemplateSelect;
     const created = new Map<
       string,
@@ -119,6 +136,10 @@ export async function resetDemoDatabase(
               placeHolder: field.placeHolder ? text(field.placeHolder) : null,
               fieldType: field.type ?? "TEXT",
               options: field.options ? field.options.map(text) : Prisma.DbNull,
+              required: !field.optional,
+              defaultValue: field.defaultValue
+                ? text(field.defaultValue)
+                : null,
               order: order + 1,
             })),
           },
@@ -130,6 +151,35 @@ export async function resetDemoDatabase(
       });
       // steps second: their conditions need the ids of the fields
       const fieldIds = row.TemplateField.map((field) => field.id);
+      for (const schedule of template.schedules ?? []) {
+        const lastRunAt = ago(schedule.lastRunDaysAgo);
+        const lastRunOn = localToday(lastRunAt);
+        const rule = {
+          frequency: "MONTHLY" as const,
+          interval: 1,
+          dayOfMonth: lastRunOn.getUTCDate(),
+        };
+        await tx.processSchedule.create({
+          data: {
+            templateId: row.id,
+            ...rule,
+            startDate: lastRunOn,
+            lastRunAt,
+            nextRunOn: nextOccurrence(rule, lastRunOn, nextDay(lastRunOn)),
+            createdById: userIds[schedule.createdBy],
+            assigneeId: schedule.assignee ? userIds[schedule.assignee] : null,
+            dueAfterDays: schedule.dueAfterDays ?? null,
+            FieldValue: {
+              create: schedule.values.flatMap((input, index) => {
+                const fixed = value(input);
+                return fixed === ""
+                  ? []
+                  : [{ fieldId: fieldIds[index]!, value: fixed }];
+              }),
+            },
+          },
+        });
+      }
       const full = await tx.template.update({
         where: { id: row.id },
         data: {
@@ -144,6 +194,8 @@ export async function resetDemoDatabase(
               conditionValues: task.condition
                 ? task.condition.values.map(text)
                 : Prisma.DbNull,
+              assigneeId: task.assignee ? userIds[task.assignee] : null,
+              dueAfterDays: task.dueAfterDays ?? null,
             })),
           },
         },
@@ -161,36 +213,80 @@ export async function resetDemoDatabase(
     templates: Awaited<ReturnType<typeof createTemplates>>,
     processes: readonly DemoProcess[],
   ) => {
-    for (const [index, process] of processes.entries()) {
+    // the oldest first, as in real life: lists show the highest id at the top
+    const started = processes
+      .map((process, index) => ({
+        process,
+        startedAt: ago(process.startedDaysAgo, 1 + (index % 5)),
+      }))
+      .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+    for (const { process, startedAt } of started) {
       const template = templates.get(process.template);
       if (!template) {
         throw new Error(`Unknown demo template "${process.template}".`);
       }
-      const completed = process.closedDaysAgo !== undefined;
+      const { cancelled, closedDaysAgo, schedule } = process;
+      const completed = closedDaysAgo !== undefined;
 
       const createdBy = userIds[process.createdBy];
-      const startedAt = ago(process.startedDaysAgo, 1 + (index % 5));
+      const assigneeId = process.assignee ? userIds[process.assignee] : null;
+      const closedAt = cancelled
+        ? ago(cancelled.daysAgo)
+        : completed
+          ? ago(closedDaysAgo)
+          : null;
+      const closedById = cancelled
+        ? userIds[cancelled.by]
+        : completed
+          ? (assigneeId ?? createdBy)
+          : null;
+
+      // what happened in the process, one thing after the other
+      const events: DemoEvent[] = [];
+      const corrections = process.corrections ?? [];
+      const pace = Math.min(
+        25 * MINUTE,
+        ((closedAt?.getTime() ?? now) - startedAt.getTime()) /
+          (2 * process.done + corrections.length + 2),
+      );
+      const record = (
+        event: Omit<DemoEvent, "createdAt">,
+        createdAt = new Date(startedAt.getTime() + events.length * pace),
+      ) => {
+        events.push({ ...event, createdAt });
+        return createdAt;
+      };
+      record({
+        type: schedule === undefined ? "STARTED" : "SCHEDULED",
+        userId: schedule === undefined ? createdBy : null,
+      });
+
       const instance = await tx.instanceTemplate.create({
         data: {
           teamId,
           templateId: template.id,
           createdById: createdBy,
           createdAt: startedAt,
-          status: completed ? "COMPLETED" : "OPEN",
-          closedAt: completed ? ago(process.closedDaysAgo ?? 0) : null,
-          assigneeId: process.assignee ? userIds[process.assignee] : null,
+          scheduleId:
+            schedule === undefined
+              ? null
+              : template.ProcessSchedule[schedule]?.id,
+          status: cancelled ? "CANCELLED" : completed ? "COMPLETED" : "OPEN",
+          closedAt,
+          closedById,
+          cancelReason: cancelled ? text(cancelled.reason) : null,
+          assigneeId,
           dueDate:
             process.dueInDays === undefined ? null : dueDate(process.dueInDays),
-          ...(template.needsSignature && {
-            Signature: {
-              create: { signature: completed ? signature : null },
-            },
-          }),
         },
         select: { id: true },
       });
+
       // copies of the template's fields and steps, as `createProcessFromTemplate`
-      const fieldIds = new Map<number, number>();
+      const fields = new Map<
+        number,
+        { id: number; label: string; value: string }
+      >();
       for (const [order, field] of template.TemplateField.entries()) {
         const row = await tx.instanceField.create({
           data: {
@@ -200,36 +296,128 @@ export async function resetDemoDatabase(
             placeHolder: field.placeHolder,
             fieldType: field.fieldType,
             options: field.options ?? Prisma.DbNull,
+            required: field.required,
             order: field.order,
             value: value(process.values[order] ?? ""),
           },
-          select: { id: true },
+          select: { id: true, label: true, value: true },
         });
-        fieldIds.set(field.id, row.id);
+        fields.set(field.id, row);
       }
-      await tx.instanceTask.createMany({
-        data: template.TemplateTask.map((task, order) => {
-          const done = order < process.done;
-          const conditionFieldId =
-            task.conditionFieldId === null
-              ? null
-              : (fieldIds.get(task.conditionFieldId) ?? null);
-          return {
+      for (const correction of corrections) {
+        const userId = userIds[correction.by];
+        if ("field" in correction) {
+          const field = fields.get(
+            template.TemplateField[correction.field]?.id ?? 0,
+          );
+          record({
+            type: "FIELD_CHANGED",
+            userId,
+            targetId: field?.id,
+            targetName: field?.label,
+            oldValue: value(correction.from),
+            newValue: field?.value,
+          });
+        } else {
+          record({
+            type: "DUE_DATE_CHANGED",
+            userId,
+            oldValue: value({ inDays: correction.dueInDays }),
+            newValue:
+              process.dueInDays === undefined
+                ? null
+                : value({ inDays: process.dueInDays }),
+          });
+        }
+      }
+
+      const startedOn = localToday(startedAt).getTime();
+      for (const [order, task] of template.TemplateTask.entries()) {
+        const conditionField =
+          task.conditionFieldId === null
+            ? undefined
+            : fields.get(task.conditionFieldId);
+        const applies =
+          !conditionField ||
+          stringList(task.conditionValues).includes(conditionField.value);
+        const done = applies && order < process.done;
+        const doneById = task.assigneeId ?? assigneeId ?? createdBy;
+        const note = process.notes?.find((entry) => entry.step === order);
+        const step = await tx.instanceTask.create({
+          data: {
             instanceId: instance.id,
             taskId: task.id,
             title: task.task,
             description: task.description,
             order: task.order,
-            conditionFieldId,
-            conditionValues:
-              conditionFieldId === null
-                ? Prisma.DbNull
-                : (task.conditionValues ?? Prisma.DbNull),
-            status: done ? ("COMPLETED" as const) : ("OPEN" as const),
-            completedAt: done ? startedAt : null,
-            completedById: done ? createdBy : null,
-          };
-        }),
+            conditionFieldId: conditionField?.id ?? null,
+            conditionValues: conditionField
+              ? (task.conditionValues ?? Prisma.DbNull)
+              : Prisma.DbNull,
+            assigneeId: task.assigneeId,
+            dueDate:
+              task.dueAfterDays === null
+                ? null
+                : new Date(startedOn + task.dueAfterDays * DAY),
+            note: note ? text(note.note) : null,
+          },
+          select: { id: true },
+        });
+        const target = { targetId: step.id, targetName: task.task };
+        if (note) {
+          record({
+            type: "STEP_NOTE_CHANGED",
+            userId: doneById,
+            ...target,
+            newValue: text(note.note),
+          });
+        }
+        if (done) {
+          await tx.instanceTask.update({
+            where: { id: step.id },
+            data: {
+              status: "COMPLETED",
+              completedById: doneById,
+              completedAt: record({
+                type: "STEP_COMPLETED",
+                userId: doneById,
+                ...target,
+              }),
+            },
+          });
+        }
+      }
+
+      if (template.needsSignature) {
+        const signerName = process.signedBy ? text(process.signedBy) : null;
+        await tx.signature.create({
+          data: {
+            instanceId: instance.id,
+            ...(signerName !== null && {
+              signature,
+              signerName,
+              signedById: closedById,
+              signedAt: record({
+                type: "SIGNED",
+                userId: closedById,
+                newValue: signerName,
+              }),
+            }),
+          },
+        });
+      }
+      if (closedAt) {
+        record(
+          {
+            type: cancelled ? "CANCELLED" : "COMPLETED",
+            userId: closedById,
+            newValue: cancelled ? text(cancelled.reason) : null,
+          },
+          closedAt,
+        );
+      }
+      await tx.processEvent.createMany({
+        data: events.map((event) => ({ instanceId: instance.id, ...event })),
       });
     }
   };
@@ -348,6 +536,7 @@ export async function resetDemoDatabase(
           const templates = await createTemplates(
             tx,
             teamId,
+            userIds,
             createdById,
             DEMO_PERSONAL_TEMPLATES,
           );
@@ -393,6 +582,7 @@ export async function resetDemoDatabase(
         const templates = await createTemplates(
           tx,
           teamId,
+          userIds,
           ownerId,
           team.templates ?? [],
         );

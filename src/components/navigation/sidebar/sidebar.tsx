@@ -12,7 +12,10 @@ import {
 } from "@tabler/icons-react";
 
 import { SidebarItems } from "~/components/navigation/sidebar/sidebar-items";
-import { SidebarUser } from "~/components/navigation/sidebar/sidebar-user";
+import {
+  type OwnPassword,
+  SidebarUser,
+} from "~/components/navigation/sidebar/sidebar-user";
 import {
   Sidebar,
   SidebarContent,
@@ -78,10 +81,12 @@ const data = {
 
 export function SidebarComponent({
   role,
+  password,
   demo,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   role: Role;
+  password: OwnPassword;
   /** Set on demo instances. */
   demo?: { resetIntervalMinutes: number } | null;
 }) {
@@ -145,7 +150,7 @@ export function SidebarComponent({
         {demo && (
           <SidebarDemoNotice resetIntervalMinutes={demo.resetIntervalMinutes} />
         )}
-        <SidebarUser session={session} demo={!!demo} />
+        <SidebarUser session={session} demo={!!demo} password={password} />
       </SidebarFooter>
     </Sidebar>
   );

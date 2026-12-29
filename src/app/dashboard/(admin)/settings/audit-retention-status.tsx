@@ -7,8 +7,7 @@ import { api } from "~/trpc/react";
 import { QueryView } from "~/components/query-view";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { showErrorToast, showToast } from "~/lib/utils";
-import { pastOrNow } from "~/app/dashboard/(admin)/settings/directory-sync-status";
+import { pastOrNow, showErrorToast, showToast } from "~/lib/utils";
 
 /** Oldest audit entry, last cleanup and a "clean up now" action. */
 export function AuditRetentionStatus({

@@ -46,8 +46,8 @@ export default async function TeamLayout({
   const { team, role } = access;
 
   const title = team.personal
-    ? team.createdBy
-      ? (team.createdBy.displayName ?? team.createdBy.userName)
+    ? team.owner
+      ? (team.owner.displayName ?? team.owner.userName)
       : t("common.unknown")
     : team.name;
 

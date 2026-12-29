@@ -59,7 +59,7 @@
         "title": "Completed",
         "message": "The process has been marked as completed."
       },
-      "not-done": "Not all tasks and fields of this process have been completed."
+      "not-done": "Tasks, required fields or the signature are still missing."
     },
     "project": {
       "success": {
@@ -107,7 +107,36 @@
     "allDone": {
       "title": "All processes done",
       "description": "Nice work: nothing is open in this team right now."
-    }
+    },
+    "filters": {
+      "template": "Template",
+      "allTemplates": "All templates",
+      "inactive": "{name} (deactivated)",
+      "everyone": "Everyone",
+      "me": "{name} (me)",
+      "started": "Started",
+      "anytime": "Any time",
+      "custom": "Choose dates"
+    },
+    "exportHint": "Saves all processes that match the filters, with their details.",
+    "exportTruncated": "The file only contains the oldest {max, number} processes. Choose a shorter period to export all of them.",
+    "csv": {
+      "number": "Number",
+      "template": "Template",
+      "status": "Status",
+      "startedAt": "Started",
+      "startedBy": "Started by",
+      "assignee": "Assignee",
+      "dueDate": "Due date",
+      "closedAt": "Closed",
+      "closedBy": "Closed by",
+      "cancelReason": "Reason for cancelling",
+      "stepsDone": "Tasks done",
+      "steps": "Tasks in total",
+      "signer": "Signed by",
+      "signedAt": "Signed"
+    },
+    "started": "started {date}"
   },
   "projects": {
     "new": "New project",
@@ -130,10 +159,32 @@
     "doneAt": "done {date}",
     "startedBy": "Started by {name} on {date}.",
     "completedAt": "Completed on {date}.",
+    "completedBy": "Completed by {name} on {date}.",
+    "cancelledAt": "Cancelled on {date}.",
+    "cancelledBy": "Cancelled by {name} on {date}.",
     "remainingTasks": "{count, plural, one {# task open} other {# tasks open}}",
     "emptyFields": "{count, plural, one {# field empty} other {# fields empty}}",
+    "signatureMissing": "signature missing",
     "ready": "Everything is done. The process can be completed.",
     "complete": "Complete process",
+    "actions": "More actions",
+    "cancel": {
+      "menu": "Cancel process…",
+      "title": "Cancel this process?",
+      "description": "Nobody works on it any more, and it leaves the open processes. Everything entered so far is kept, and you can reopen it.",
+      "reason": "Reason",
+      "reasonHint": "Shown in the history and in the PDF. Everyone in the team can read it.",
+      "action": "Cancel process",
+      "done": "The process has been cancelled.",
+      "closed": "This process has been cancelled"
+    },
+    "reopen": {
+      "menu": "Reopen…",
+      "title": "Reopen this process?",
+      "description": "It returns to the open processes and can be edited again. The history keeps when it was closed, and by whom.",
+      "action": "Reopen",
+      "done": "The process is open again."
+    },
     "assignee": "Assignee",
     "unassigned": "Unassigned",
     "changeAssignee": "Change assignee",
@@ -162,9 +213,37 @@
       "note": "Note on “{step}”",
       "notePlaceholder": "What should others know about this step?",
       "saveNote": "Save note",
+      "editPeople": "Assignee and due date…",
+      "assignee": "Assignee of “{step}”",
       "by": "{name}, {date}",
       "hidden": "{count, plural, one {# step does not apply} other {# steps do not apply}} because of the details above.",
       "condition": "Only if {field} is {values}"
+    },
+    "history": {
+      "title": "History",
+      "more": "Show older entries",
+      "empty": "empty",
+      "changedTo": "changed to",
+      "events": {
+        "STARTED": "<b>{name}</b> started the process",
+        "SCHEDULED": "Started by a recurring schedule",
+        "FIELD_CHANGED": "<b>{name}</b> changed “{target}”",
+        "FIELD_REMOVED": "“{target}” was removed with the changed template",
+        "STEP_COMPLETED": "<b>{name}</b> completed “{target}”",
+        "STEP_SKIPPED": "<b>{name}</b> marked “{target}” as not applicable",
+        "STEP_REOPENED": "<b>{name}</b> reopened “{target}”",
+        "STEP_NOTE_CHANGED": "<b>{name}</b> changed the note on “{target}”",
+        "STEP_ASSIGNEE_CHANGED": "<b>{name}</b> changed the assignee of “{target}”",
+        "STEP_DUE_DATE_CHANGED": "<b>{name}</b> changed the due date of “{target}”",
+        "ASSIGNEE_CHANGED": "<b>{name}</b> changed the assignee of the process",
+        "DUE_DATE_CHANGED": "<b>{name}</b> changed the due date of the process",
+        "SIGNED": "<b>{name}</b> signed",
+        "SIGNED_FOR": "<b>{name}</b> saved the signature of <b>{signer}</b>",
+        "COMPLETED": "<b>{name}</b> completed the process",
+        "CANCELLED": "<b>{name}</b> cancelled the process",
+        "REOPENED": "<b>{name}</b> reopened the process",
+        "TEMPLATE_UPDATED": "<b>{name}</b> updated the process to the changed template"
+      }
     },
     "or": " or ",
     "noTasks": "This process has no tasks."
@@ -290,6 +369,10 @@
     "condition": "Condition",
     "always": "Always",
     "choices": "Choices",
+    "required": "Required",
+    "defaultValue": "Default value",
+    "people": "Assignee and due date",
+    "dueAfterDays": "{days, plural, =0 {due on the day it starts} one {due # day after the start} other {due # days after the start}}",
     "actions": "Actions for {name}",
     "copy": "Copy",
     "export": "Export",
@@ -332,6 +415,21 @@
   },
   "members": {
     "description": "Decide who is in the team and who may maintain templates."
+  },
+  "owner": {
+    "new": "New owner",
+    "candidatesHint": "All active members can be chosen. Anyone who is not in the team yet has to be invited first.",
+    "nobody": "The team has no other active member.",
+    "transfer": {
+      "menu": "Hand over team…",
+      "title": "Hand over team",
+      "description": "The new owner manages the members and can delete the team. You stay in the team as an administrator and can leave it afterwards.",
+      "action": "Hand over team"
+    },
+    "changed": {
+      "title": "Team handed over",
+      "message": "“{team}” now belongs to {name}."
+    }
   },
   "overview": {
     "description": "What matters in this team at a glance.",
@@ -405,6 +503,9 @@
     "startedBy": "Started by",
     "startedAt": "Started",
     "completedAt": "Completed",
+    "cancelledAt": "Cancelled",
+    "dateBy": "{date} by {name}",
+    "cancelReason": "Reason",
     "assignee": "Assignee",
     "dueDate": "Due date",
     "recurring": "Started by a recurring schedule",
@@ -413,10 +514,16 @@
     "steps": "Steps",
     "signature": "Signature",
     "notSigned": "Not signed yet.",
+    "signedBy": "Signed by {name} on {date}",
+    "signedAt": "Signed on {date}",
+    "savedBy": "Saved with the account of {name}",
+    "changedAfterSigning": "Details were changed after signing, most recently on {date}.",
     "done": "Done by {name} on {date}",
     "doneUnknown": "Done on {date}",
     "skipped": "Not applicable, marked by {name} on {date}",
     "skippedUnknown": "Not applicable, marked on {date}",
+    "stepAssignee": "Assignee: {name}",
+    "stepDueDate": "Due on {date}",
     "note": "Note: {note}",
     "hidden": "{count, plural, one {# step did not apply} other {# steps did not apply}} because of the details above.",
     "footer": "Created with tasca on {date} · Page {page} of {pages}",
@@ -457,6 +564,7 @@
     "events": {
       "processCreated": "Process started",
       "processCompleted": "Process completed",
+      "processCancelled": "Process cancelled",
       "processReopened": "Process reopened",
       "projectCreated": "Project created",
       "projectCompleted": "Project completed",
@@ -474,6 +582,7 @@
       "thisMonth": "This month",
       "lastMonth": "Last month",
       "thisYear": "This year",
+      "lastYear": "Last year",
       "custom": "Custom"
     },
     "from": "From",
@@ -510,6 +619,7 @@
     "overview": "The team overview could not be loaded",
     "processes": "The processes could not be loaded",
     "moreProcesses": "More processes could not be loaded",
+    "history": "The history could not be loaded",
     "projects": "The projects could not be loaded",
     "templates": "The templates could not be loaded",
     "schedules": "The schedules could not be loaded",
