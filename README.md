@@ -71,7 +71,7 @@ Typical use cases:
 |-------|------------|
 | Framework | [Next.js 16](https://nextjs.org) (App Router), [React 19](https://react.dev) |
 | API | [tRPC 11](https://trpc.io) (internal), REST + OpenAPI 3.1 (external) |
-| Data | [Prisma 6](https://www.prisma.io) with Prisma Migrate, MariaDB / MySQL |
+| Data | [Prisma 7](https://www.prisma.io) with Prisma Migrate, MariaDB / MySQL |
 | Auth | [Better Auth](https://www.better-auth.com), Argon2 password hashing, [ldapts](https://github.com/ldapts/ldapts) |
 | UI | [Tailwind CSS 4](https://tailwindcss.com), [Radix UI](https://www.radix-ui.com), [next-intl](https://next-intl.dev) |
 | Tooling | [Bun](https://bun.sh) (package manager), Node.js 26 (runtime), Vitest, ESLint, Prettier |

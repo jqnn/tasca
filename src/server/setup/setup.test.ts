@@ -7,6 +7,11 @@ import { db as mockedDb } from "~/server/db";
 import { type DatabaseInspection, migrationStatesOf } from "./database";
 import { createInitialAdmin, SetupClosedError, setupStepOf } from "./index";
 
+vi.mock(import("~/server/database-adapter"), async (original) => ({
+  ...(await original()),
+  checkDatabaseConnection: vi.fn(async () => undefined),
+}));
+
 const db = mockedDb as unknown as DeepMockProxy<PrismaClient>;
 
 const managed = (

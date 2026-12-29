@@ -39,7 +39,18 @@ function uniqueViolation(target?: string) {
   return new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
     code: "P2002",
     clientVersion: "test",
-    meta: target ? { target } : undefined,
+    // as reported by the MariaDB driver adapter
+    meta: target
+      ? {
+          driverAdapterError: {
+            name: "DriverAdapterError",
+            cause: {
+              kind: "UniqueConstraintViolation",
+              constraint: { index: target },
+            },
+          },
+        }
+      : undefined,
   });
 }
 
