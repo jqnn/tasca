@@ -12,7 +12,7 @@ export interface TextFieldProps<
   TName extends FieldPath<TInput>,
 > extends BaseFieldProps<TInput, TOutput, TName> {
   placeholder?: string;
-  type?: "text" | "email" | "password" | "url" | "search" | "tel";
+  type?: "text" | "email" | "password" | "url" | "search" | "tel" | "number";
   autoComplete?: React.HTMLInputAutoCompleteAttribute;
   maxLength?: number;
 }

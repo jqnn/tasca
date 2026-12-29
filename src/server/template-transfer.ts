@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@prisma/client";
-import { stringList } from "~/lib/process-fields";
+import { initialFieldValue, stringList } from "~/lib/process-fields";
 import {
   TEMPLATE_EXPORT_FORMAT,
   TEMPLATE_EXPORT_VERSION,
@@ -25,6 +25,7 @@ type TemplateWithContent = Prisma.TemplateGetPayload<{
  * The content of a template without database ids: conditions refer to their
  * field by its position. Conditions on fields that are no SELECT field (any
  * more), and condition values that are no choice (any more), are dropped.
+ * The assignees of steps are left out: they belong to the template's team.
  */
 export function templateDefinitionOf(
   template: TemplateWithContent,
@@ -34,6 +35,9 @@ export function templateDefinitionOf(
     placeHolder: field.placeHolder,
     type: field.fieldType,
     options: field.fieldType === "SELECT" ? stringList(field.options) : null,
+    required: field.required,
+    // left out if the field does not accept it (any more)
+    defaultValue: initialFieldValue(field, field.defaultValue) || null,
   }));
   const fieldIndex = new Map(
     template.TemplateField.map((field, index) => [field.id, index]),
@@ -62,6 +66,7 @@ export function templateDefinitionOf(
           index !== undefined && values.length > 0
             ? { field: index, values }
             : null,
+        dueAfterDays: task.dueAfterDays,
       };
     }),
   };
@@ -114,6 +119,8 @@ export async function createTemplateFromDefinition(
           field.type === "SELECT" && field.options?.length
             ? field.options
             : Prisma.DbNull,
+        required: field.required,
+        defaultValue: field.defaultValue,
         order: index + 1,
       },
       select: { id: true },
@@ -137,6 +144,7 @@ export async function createTemplateFromDefinition(
             conditionFieldId !== null && step.condition
               ? step.condition.values
               : Prisma.DbNull,
+          dueAfterDays: step.dueAfterDays,
         };
       }),
     });

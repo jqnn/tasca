@@ -1,6 +1,12 @@
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import {
+  decodePDFRawStream,
+  PDFArray,
+  PDFDocument,
+  PDFRawStream,
+  StandardFonts,
+} from "pdf-lib";
 import {
   renderProcessPdf,
   toWinAnsi,
@@ -19,6 +25,27 @@ function pixelsOf(png: Buffer) {
   const idatLength = png.readUInt32BE(33);
   const raw = inflateSync(png.subarray(41, 41 + idatLength));
   return { width, raw };
+}
+
+/** The lines of text on each page, in the order they were drawn. */
+async function textOfPages(pdf: Uint8Array) {
+  const doc = await PDFDocument.load(pdf);
+  return doc.getPages().map((page) => {
+    const contents = page.node.Contents();
+    const streams =
+      contents instanceof PDFArray
+        ? contents.asArray().map((ref) => doc.context.lookup(ref))
+        : [contents];
+    return streams.flatMap((stream) => {
+      if (!(stream instanceof PDFRawStream)) return [];
+      const operators = Buffer.from(decodePDFRawStream(stream).decode());
+      return [
+        ...operators.toString("latin1").matchAll(/<([0-9A-F]*)> Tj/g),
+      ].map(([, hex]) =>
+        new TextDecoder("windows-1252").decode(Buffer.from(hex!, "hex")),
+      );
+    });
+  });
 }
 
 describe("toWinAnsi", () => {
@@ -99,6 +126,7 @@ describe("renderProcessPdf", () => {
       title: "Unterschrift",
       image: blackenSignature(demoPng()),
       emptyText: "Noch nicht unterschrieben.",
+      notes: ["Unterschrieben von Lena Krause am 12.12.2026, 10:15"],
     },
     footer: (page, pages) => `Seite ${page} von ${pages}`,
   };
@@ -109,6 +137,28 @@ describe("renderProcessPdf", () => {
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBeGreaterThan(1);
     expect(doc.getTitle()).toBe("PC-0142");
+  });
+
+  it("never leaves a heading alone at the end of a page", async () => {
+    const field = report.fields[0]!;
+    // more and more content moves the headings across the end of the page
+    for (let count = 1; count <= 40; count++) {
+      const pages = await textOfPages(
+        await renderProcessPdf({
+          ...report,
+          fields: Array.from({ length: count }, () => field),
+          steps: report.steps.slice(0, 1),
+        }),
+      );
+      const pageWith = (text: string) =>
+        pages.find((texts) => texts.includes(text));
+      expect(pageWith("Schritte"), `${count} fields`).toContain(
+        "Schritt 1 – prüfen ?",
+      );
+      expect(pageWith("Unterschrift"), `${count} fields`).toContain(
+        report.signature!.notes[0],
+      );
+    }
   });
 
   it("renders processes without fields, steps or signature", async () => {

@@ -4,6 +4,7 @@ import {
   DESCRIPTION_MAX,
   EMAIL_MAX,
   DISPLAY_NAME_MAX,
+  DUE_AFTER_DAYS_MAX,
   FIELD_VALUE_MAX,
   INT_MAX,
   LABEL_MAX,
@@ -14,6 +15,7 @@ import {
   PLACEHOLDER_MAX,
   REORDER_MAX,
   SIGNATURE_MAX,
+  STEP_DESCRIPTION_MAX,
   TASK_MAX,
   USERNAME_MAX,
   USERNAME_MIN,
@@ -67,6 +69,12 @@ export const label = z.string().trim().min(1).max(LABEL_MAX);
 export const placeHolder = z.string().trim().max(PLACEHOLDER_MAX);
 
 export const task = z.string().trim().min(1).max(TASK_MAX);
+
+/** Instructions of a template step; may have links and commands. */
+export const stepDescription = z.string().trim().max(STEP_DESCRIPTION_MAX);
+
+/** Due date of a scheduled process or a step, in days after the start. */
+export const dueAfterDays = z.number().int().min(0).max(DUE_AFTER_DAYS_MAX);
 
 export const order = z.number().int().min(0).max(ORDER_MAX);
 

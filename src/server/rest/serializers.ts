@@ -6,6 +6,7 @@
 import type {
   FieldType,
   InstanceStatus,
+  ProcessStatus,
   Role,
   StepStatus,
   TeamRole,
@@ -18,6 +19,12 @@ import {
 } from "~/lib/process-fields";
 
 type UserRow = { id: number; userName: string; displayName: string | null };
+
+/** Sorts fields and tasks the way the web interface shows them. */
+const inOrder = (
+  a: { order: number; id: number },
+  b: { order: number; id: number },
+) => a.order - b.order || a.id - b.id;
 
 export function serializeUser(user: UserRow | null | undefined) {
   if (!user) return null;
@@ -212,6 +219,60 @@ export function serializeTemplate(template: {
   };
 }
 
+export function serializeTemplateDetail(
+  template: Parameters<typeof serializeTemplate>[0] & {
+    TemplateField: {
+      id: number;
+      label: string;
+      placeHolder: string | null;
+      fieldType: FieldType;
+      options: unknown;
+      required: boolean;
+      defaultValue: string | null;
+      order: number;
+    }[];
+    TemplateTask: {
+      id: number;
+      task: string;
+      description: string;
+      order: number;
+      conditionFieldId: number | null;
+      conditionValues: unknown;
+      assignee: UserRow | null;
+      dueAfterDays: number | null;
+    }[];
+  },
+) {
+  return {
+    ...serializeTemplate(template),
+    tasks: [...template.TemplateTask].sort(inOrder).map((task) => ({
+      id: task.id,
+      title: task.task,
+      description: task.description,
+      order: task.order,
+      condition:
+        task.conditionFieldId !== null
+          ? {
+              fieldId: task.conditionFieldId,
+              values: stringList(task.conditionValues),
+            }
+          : null,
+      assignee: serializeUser(task.assignee),
+      dueAfterDays: task.dueAfterDays,
+    })),
+    fields: [...template.TemplateField].sort(inOrder).map((field) => ({
+      id: field.id,
+      label: field.label,
+      placeholder: field.placeHolder,
+      type: field.fieldType,
+      options: field.fieldType === "SELECT" ? stringList(field.options) : null,
+      required: field.required,
+      defaultValue: field.defaultValue,
+      order: field.order,
+    })),
+  };
+}
+
 export function serializeSchedule(schedule: {
   id: number;
   templateId: number;
@@ -229,7 +290,8 @@ export function serializeSchedule(schedule: {
   createdBy: UserRow | null;
   assignee: UserRow | null;
   dueAfterDays: number | null;
-  InstanceTemplate: { id: number; status: InstanceStatus; createdAt: Date }[];
+  FieldValue: { fieldId: number; value: string; field: { label: string } }[];
+  InstanceTemplate: { id: number; status: ProcessStatus; createdAt: Date }[];
 }) {
   const last = schedule.InstanceTemplate[0];
   return {
@@ -253,6 +315,11 @@ export function serializeSchedule(schedule: {
       : null,
     assignee: serializeUser(schedule.assignee),
     dueAfterDays: schedule.dueAfterDays,
+    values: schedule.FieldValue.map(({ fieldId, field, value }) => ({
+      fieldId,
+      label: field.label,
+      value,
+    })),
     createdBy: serializeUser(schedule.createdBy),
     createdAt: schedule.createdAt.toISOString(),
     updatedAt: schedule.updatedAt.toISOString(),
@@ -268,9 +335,10 @@ type StepRow = {
 type ProcessRow = {
   id: number;
   teamId: number;
-  status: InstanceStatus;
+  status: ProcessStatus;
   createdAt: Date;
   closedAt: Date | null;
+  cancelReason: string | null;
   template: { id: number; name: string };
   createdBy: UserRow | null;
   assignee: UserRow | null;
@@ -289,6 +357,7 @@ export function serializeProcess(process: ProcessRow) {
     status: process.status,
     createdAt: process.createdAt.toISOString(),
     closedAt: process.closedAt?.toISOString() ?? null,
+    cancelReason: process.cancelReason,
     createdBy: serializeUser(process.createdBy),
     assignee: serializeUser(process.assignee),
     dueDate: process.dueDate ? dateToIsoDate(process.dueDate) : null,
@@ -306,6 +375,7 @@ export function serializeProcessDetail(
       version: number;
     };
     templateVersion: number;
+    closedBy: UserRow | null;
     InstanceTask: (StepRow & {
       id: number;
       updatedAt: Date;
@@ -313,6 +383,8 @@ export function serializeProcessDetail(
       description: string;
       order: number;
       note: string | null;
+      assignee: UserRow | null;
+      dueDate: Date | null;
       completedAt: Date | null;
       completedBy: UserRow | null;
     })[];
@@ -324,52 +396,86 @@ export function serializeProcessDetail(
       placeHolder: string | null;
       fieldType: FieldType;
       options: unknown;
+      required: boolean;
       order: number;
     }[];
-    Signature: { signature: string | null } | null;
+    Signature: {
+      signature: string | null;
+      signerName: string | null;
+      signedAt: Date | null;
+      signedBy: UserRow | null;
+    } | null;
+    changedAfterSigning: Date | null;
   },
 ) {
   const values = new Map(
     process.InstanceField.map((field) => [field.id, field.value]),
   );
+  const signature = process.Signature;
   return {
     ...serializeProcess(process),
+    closedBy: serializeUser(process.closedBy),
     template: {
       id: process.template.id,
       name: process.template.name,
       description: process.template.description,
     },
     templateChanged: process.templateVersion < process.template.version,
-    tasks: [...process.InstanceTask]
-      .sort((a, b) => a.order - b.order || a.id - b.id)
-      .map((task) => ({
-        id: task.id,
-        title: task.title,
-        description: task.description,
-        order: task.order,
-        completed: task.status === "COMPLETED",
-        status: task.status,
-        applicable: isStepVisible(task, values),
-        note: task.note,
-        completedAt: task.completedAt?.toISOString() ?? null,
-        completedBy: serializeUser(task.completedBy),
-        updatedAt: task.updatedAt.toISOString(),
-      })),
-    fields: [...process.InstanceField]
-      .sort((a, b) => a.order - b.order || a.id - b.id)
-      .map((field) => ({
-        id: field.id,
-        label: field.label,
-        placeholder: field.placeHolder,
-        type: field.fieldType,
-        options:
-          field.fieldType === "SELECT" ? stringList(field.options) : null,
-        order: field.order,
-        value: field.value,
-        updatedAt: field.updatedAt.toISOString(),
-      })),
-    signature: process.Signature
-      ? { required: true, signed: !!process.Signature.signature }
-      : { required: false, signed: false },
+    tasks: [...process.InstanceTask].sort(inOrder).map((task) => ({
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      order: task.order,
+      completed: task.status === "COMPLETED",
+      status: task.status,
+      applicable: isStepVisible(task, values),
+      assignee: serializeUser(task.assignee),
+      dueDate: task.dueDate ? dateToIsoDate(task.dueDate) : null,
+      note: task.note,
+      completedAt: task.completedAt?.toISOString() ?? null,
+      completedBy: serializeUser(task.completedBy),
+      updatedAt: task.updatedAt.toISOString(),
+    })),
+    fields: [...process.InstanceField].sort(inOrder).map((field) => ({
+      id: field.id,
+      label: field.label,
+      placeholder: field.placeHolder,
+      type: field.fieldType,
+      options: field.fieldType === "SELECT" ? stringList(field.options) : null,
+      required: field.required,
+      order: field.order,
+      value: field.value,
+      updatedAt: field.updatedAt.toISOString(),
+    })),
+    signature: {
+      required: signature !== null,
+      signed: !!signature?.signature,
+      signerName: signature?.signerName ?? null,
+      signedAt: signature?.signedAt?.toISOString() ?? null,
+      signedBy: serializeUser(signature?.signedBy),
+      changedAfterSigning: process.changedAfterSigning?.toISOString() ?? null,
+    },
+  };
+}
+
+export function serializeProcessEvent(event: {
+  id: number;
+  type: string;
+  createdAt: Date;
+  user: UserRow | null;
+  targetId: number | null;
+  targetName: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+}) {
+  return {
+    id: event.id,
+    type: event.type,
+    createdAt: event.createdAt.toISOString(),
+    user: serializeUser(event.user),
+    targetId: event.targetId,
+    targetName: event.targetName,
+    oldValue: event.oldValue,
+    newValue: event.newValue,
   };
 }

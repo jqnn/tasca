@@ -59,6 +59,10 @@ describe("periodRange", () => {
       from: "2026-01-01",
       to: "2026-12-31",
     });
+    expect(periodRange("lastYear", today)).toEqual({
+      from: "2025-01-01",
+      to: "2025-12-31",
+    });
   });
 
   it("handles a Sunday", () => {

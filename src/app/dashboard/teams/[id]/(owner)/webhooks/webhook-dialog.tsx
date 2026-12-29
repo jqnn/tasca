@@ -128,6 +128,7 @@ export function eventKey(event: (typeof WEBHOOK_EVENTS)[number]) {
   return `${scope}${action[0]!.toUpperCase()}${action.slice(1)}` as
     | "processCreated"
     | "processCompleted"
+    | "processCancelled"
     | "processReopened"
     | "projectCreated"
     | "projectCompleted"

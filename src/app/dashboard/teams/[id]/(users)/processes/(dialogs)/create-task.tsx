@@ -6,8 +6,8 @@ import { api } from "~/trpc/react";
 import { useTeam } from "~/context/TeamProvider";
 import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
 import { SelectField } from "~/components/forms/select-field";
+import { MemberSelectField } from "~/components/forms/member-select-field";
 import { DateField } from "~/components/forms/date-field";
-import { personName } from "~/components/instance/process-people";
 import { createProcessFormSchema } from "~/components/forms/schemas";
 
 export default function CreateTaskByTemplateDialog({
@@ -24,10 +24,6 @@ export default function CreateTaskByTemplateDialog({
   const createMutation = api.instance.create.useMutation();
   const templates = api.template.findAll.useQuery(
     { teamId: team?.team.id ?? 0 },
-    { enabled: !!team },
-  );
-  const members = api.teamMember.findAll.useQuery(
-    { id: team?.team.id ?? 0 },
     { enabled: !!team },
   );
 
@@ -71,18 +67,11 @@ export default function CreateTaskByTemplateDialog({
             }))}
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <SelectField
+            <MemberSelectField
               control={control}
               name="assigneeId"
               label={t("forms.process.assignee")}
-              query={members}
-              options={[
-                { value: "none", label: t("team.process.unassigned") },
-                ...(members.data ?? []).map((member) => ({
-                  value: String(member.userId),
-                  label: personName(member.user),
-                })),
-              ]}
+              teamId={team.team.id}
             />
             <DateField
               control={control}

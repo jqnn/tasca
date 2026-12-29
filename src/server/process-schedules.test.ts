@@ -68,6 +68,8 @@ function createDb(
             placeHolder: "GB",
             fieldType: "NUMBER",
             options: null,
+            required: true,
+            defaultValue: null,
             order: 0,
           },
         ],
@@ -79,6 +81,8 @@ function createDb(
             order: 0,
             conditionFieldId: null,
             conditionValues: null,
+            assigneeId: null,
+            dueAfterDays: null,
           },
           {
             id: 3,
@@ -87,6 +91,8 @@ function createDb(
             order: 1,
             conditionFieldId: null,
             conditionValues: null,
+            assigneeId: null,
+            dueAfterDays: 2,
           },
         ],
       })),
@@ -97,6 +103,10 @@ function createDb(
     instanceField: { create: vi.fn(async () => ({ id: nextFieldId++ })) },
     instanceTask: { createMany: vi.fn(async () => ({ count: 2 })) },
     signature: { create: vi.fn() },
+    processScheduleValue: {
+      findMany: vi.fn(async () => [{ fieldId: 1, value: "512" }]),
+    },
+    processEvent: { create: vi.fn(async () => ({})) },
   };
   const db = {
     processSchedule: { findMany: vi.fn(async () => due) },
@@ -153,7 +163,8 @@ describe("runProcessSchedules", () => {
       data: expect.objectContaining({
         instanceId: 99,
         fieldId: 1,
-        value: "",
+        // the schedule's fixed value
+        value: "512",
         label: "Size",
         fieldType: "NUMBER",
       }) as unknown,
@@ -173,8 +184,16 @@ describe("runProcessSchedules", () => {
           instanceId: 99,
           title: "Report",
           description: "Mail it",
+          dueDate: day("2027-02-03"),
         }),
       ],
+    });
+    expect(tx.processEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "SCHEDULED",
+        userId: null,
+        createdAt: NOW,
+      }) as unknown,
     });
     expect(db.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({

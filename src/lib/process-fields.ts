@@ -71,18 +71,42 @@ export function processProgress<
   };
 }
 
+/** What still keeps a process from being completed. */
+export type CompletionGaps = {
+  /** Steps that apply and are neither completed nor not applicable. */
+  steps: number;
+  /** Empty required fields. */
+  fields: number;
+  signature: boolean;
+};
+
 /**
- * A process may be completed once every step that applies is completed or
- * not applicable, and every field is filled.
+ * What is missing before a process may be completed: every step that applies
+ * has to be settled, every required field filled and, if the process needs a
+ * signature, the signature given.
  */
-export function isProcessComplete<
+export function completionGaps<
   S extends ConditionalStep & { status: StepStatusName },
->(process: ProcessParts<S>) {
+>(
+  process: {
+    InstanceTask: readonly S[];
+    InstanceField: readonly (FieldValue & { required: boolean })[];
+  },
+  signatureMissing: boolean,
+): CompletionGaps {
   const { done, total } = processProgress(process);
-  return (
-    done === total &&
-    process.InstanceField.every((field) => field.value.trim() !== "")
-  );
+  return {
+    steps: total - done,
+    fields: process.InstanceField.filter(
+      (field) => field.required && field.value.trim() === "",
+    ).length,
+    signature: signatureMissing,
+  };
+}
+
+/** Whether nothing keeps a process from being completed any more. */
+export function isProcessComplete(gaps: CompletionGaps) {
+  return gaps.steps === 0 && gaps.fields === 0 && !gaps.signature;
 }
 
 /** Calendar day `YYYY-MM-DD` with a real date. */
@@ -117,4 +141,22 @@ export function checkFieldValue(
     default:
       return null;
   }
+}
+
+/**
+ * The value a field of a new process starts with: the first of `candidates`
+ * that is filled and (still) valid for the field, else empty.
+ */
+export function initialFieldValue(
+  field: { fieldType: FieldTypeName; options: unknown },
+  ...candidates: (string | null | undefined)[]
+) {
+  return (
+    candidates.find(
+      (value) =>
+        value != null &&
+        value.trim() !== "" &&
+        checkFieldValue(field, value) === null,
+    ) ?? ""
+  );
 }

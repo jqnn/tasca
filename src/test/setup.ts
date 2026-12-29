@@ -19,6 +19,7 @@ process.env.SKIP_ENV_VALIDATION ??= "1";
 vi.mock("~/server/auth", () => ({
   auth: vi.fn(async () => null),
   handleAuthRequest: vi.fn(),
+  endOtherSessions: vi.fn(),
 }));
 
 vi.mock("~/server/db", () => ({

@@ -21,6 +21,14 @@ function optionsData(input: { fieldType: string; options?: string[] | null }) {
     : Prisma.DbNull;
 }
 
+/** The columns that hold what new processes do with the field. */
+function startData(input: { required: boolean; defaultValue: string | null }) {
+  return {
+    required: input.required,
+    defaultValue: input.defaultValue?.trim() ? input.defaultValue : null,
+  };
+}
+
 export const templateFieldRouter = createTRPCRouter({
   updateOrder: protectedProcedure
     .input(updateTemplateFieldOrderInput)
@@ -73,6 +81,7 @@ export const templateFieldRouter = createTRPCRouter({
             placeHolder: input.placeHolder,
             fieldType: input.fieldType,
             options: optionsData(input),
+            ...startData(input),
             order: input.order,
             templateId: input.templateId,
           },
@@ -99,6 +108,7 @@ export const templateFieldRouter = createTRPCRouter({
             placeHolder: input.placeHolder,
             fieldType: input.fieldType,
             options: optionsData(input),
+            ...startData(input),
           },
         });
 

@@ -1,9 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@prisma/client";
 import { createMockDb, createTestCaller } from "~/test/router-helpers";
-import { EMAIL_TAKEN_MESSAGE } from "~/lib/user-errors";
+import {
+  EMAIL_TAKEN_MESSAGE,
+  PASSWORD_LOCKED_MESSAGE,
+  WRONG_PASSWORD_MESSAGE,
+} from "~/lib/user-errors";
+import { hashPassword, verifyPassword } from "~/server/auth/password";
+import {
+  clearLoginRateLimits,
+  isLoginRateLimited,
+  LOGIN_RATE_LIMIT,
+  loginRateLimitKey,
+  recordFailedLogin,
+} from "~/server/auth/rate-limit";
 
-vi.mock("~/server/auth", () => ({ auth: vi.fn() }));
+const { endOtherSessions } = vi.hoisted(() => ({ endOtherSessions: vi.fn() }));
+vi.mock("~/server/auth", () => ({ auth: vi.fn(), endOtherSessions }));
 vi.mock("~/server/db", () => ({ db: {} }));
 
 let mock: ReturnType<typeof createMockDb>;
@@ -178,6 +191,125 @@ describe("user.updateEmail", () => {
     await expect(
       createTestCaller(mock).user.updateEmail({ id: 4, email: "not-an-email" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("passwords", () => {
+  const current = "correct horse";
+  const next = "battery staple";
+  let hash: string;
+
+  /** Answers the lookup of the user whose password changes. */
+  function mockAccount(authMethod: string, password: string | null) {
+    mock.db.user!.findUnique!.mockImplementation(
+      (args: { select?: Record<string, unknown> }) =>
+        args.select && "authMethod" in args.select
+          ? { userName: "jdoe", password, authMethod: { type: authMethod } }
+          : { id: 1, role: "ADMINISTRATOR" },
+    );
+  }
+
+  /** The password hash written by `update`. */
+  const storedHash = (update: ReturnType<typeof vi.fn>) =>
+    (update.mock.calls[0]?.[0] as { data: { password: string } }).data.password;
+
+  beforeAll(async () => {
+    hash = await hashPassword(current);
+  });
+
+  beforeEach(() => {
+    clearLoginRateLimits();
+    endOtherSessions.mockClear();
+    mockAccount("LOCAL", hash);
+  });
+
+  describe("user.changePassword", () => {
+    const input = { currentPassword: current, newPassword: next };
+
+    it("stores the new password and ends the other sessions", async () => {
+      await createTestCaller(mock).user.changePassword(input);
+
+      expect(mock.db.user!.update).toHaveBeenCalledTimes(1);
+      expect(mock.db.user!.update!.mock.calls[0]?.[0]).toMatchObject({
+        where: { id: 1 },
+      });
+      const stored = storedHash(mock.db.user!.update!);
+      expect((await verifyPassword(stored, next)).valid).toBe(true);
+      expect(endOtherSessions).toHaveBeenCalledWith(1);
+    });
+
+    it("needs the current password and stops guessing", async () => {
+      const { user } = createTestCaller(mock);
+      const wrong = { ...input, currentPassword: "wrong" };
+      await expect(user.changePassword(wrong)).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: WRONG_PASSWORD_MESSAGE,
+      });
+
+      const key = loginRateLimitKey("jdoe", null);
+      for (let i = 1; i < LOGIN_RATE_LIMIT.maxFailures; i++) {
+        recordFailedLogin(key);
+      }
+      // now even the right one is refused
+      await expect(user.changePassword(input)).rejects.toMatchObject({
+        message: PASSWORD_LOCKED_MESSAGE,
+      });
+      expect(mock.db.user!.update).not.toHaveBeenCalled();
+      expect(endOtherSessions).not.toHaveBeenCalled();
+    });
+
+    it("leaves directory users to LDAP/AD", async () => {
+      mockAccount("LDAP", null);
+      await expect(
+        createTestCaller(mock).user.changePassword(input),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(mock.db.user!.update).not.toHaveBeenCalled();
+    });
+
+    it("applies the rules for new passwords", async () => {
+      await expect(
+        createTestCaller(mock).user.changePassword({
+          ...input,
+          newPassword: "short",
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("user.resetPassword", () => {
+    it("stores the new password, ends all sessions and unlocks the login", async () => {
+      const key = loginRateLimitKey("jdoe", "203.0.113.7");
+      for (let i = 0; i < LOGIN_RATE_LIMIT.maxFailures; i++) {
+        recordFailedLogin(key);
+      }
+
+      await createTestCaller(mock).user.resetPassword({
+        id: 4,
+        password: next,
+      });
+
+      const stored = storedHash(mock.tx.user!.update!);
+      expect((await verifyPassword(stored, next)).valid).toBe(true);
+      expect(mock.tx.session!.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 4 },
+      });
+      expect(isLoginRateLimited(key)).toBe(false);
+    });
+
+    it("is not for the administrator's own account", async () => {
+      await expect(
+        createTestCaller(mock).user.resetPassword({ id: 1, password: next }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(mock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("leaves directory users to LDAP/AD", async () => {
+      mockAccount("AD", null);
+      await expect(
+        createTestCaller(mock).user.resetPassword({ id: 4, password: next }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(mock.$transaction).not.toHaveBeenCalled();
+    });
   });
 });
 

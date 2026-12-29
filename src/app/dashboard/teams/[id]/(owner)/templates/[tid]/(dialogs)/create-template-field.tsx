@@ -7,8 +7,11 @@ import { completeCreate, FormDialog } from "~/components/forms/form-dialog";
 import { TextField } from "~/components/forms/text-field";
 import { SelectField } from "~/components/forms/select-field";
 import { TextareaField } from "~/components/forms/textarea-field";
+import { CheckboxField } from "~/components/forms/checkbox-field";
+import { ValueField } from "~/components/forms/value-field";
 import {
   createTemplateFieldFormSchema,
+  splitOptions,
   type TemplateFieldFormInput,
 } from "~/components/forms/schemas";
 import { stringList } from "~/lib/process-fields";
@@ -44,8 +47,17 @@ export default function CreateTemplateFieldDialog({
         placeHolder: field.placeHolder ?? "",
         fieldType: field.fieldType,
         options: stringList(field.options).join("\n"),
+        required: field.required,
+        defaultValue: field.defaultValue ?? "",
       }
-    : { label: "", placeHolder: "", fieldType: FieldType.TEXT, options: "" };
+    : {
+        label: "",
+        placeHolder: "",
+        fieldType: FieldType.TEXT,
+        options: "",
+        required: true,
+        defaultValue: "",
+      };
 
   return (
     <FormDialog
@@ -75,7 +87,7 @@ export default function CreateTemplateFieldDialog({
         completeCreate(saved, setOpen, onCreate);
       }}
     >
-      {({ control, watch }) => (
+      {({ control, watch, setValue }) => (
         <>
           <TextField
             control={control}
@@ -94,6 +106,8 @@ export default function CreateTemplateFieldDialog({
               value: type,
               label: beautifyFieldType(t, type),
             }))}
+            // a text is no date, and a date no choice
+            onValueChange={() => setValue("defaultValue", "")}
           />
           {watch("fieldType") === FieldType.SELECT && (
             <TextareaField
@@ -114,6 +128,21 @@ export default function CreateTemplateFieldDialog({
               maxLength={PLACEHOLDER_MAX}
             />
           )}
+          <ValueField
+            control={control}
+            name="defaultValue"
+            label={t("forms.templateField.defaultValue")}
+            description={t("forms.templateField.defaultValueHint")}
+            fieldType={watch("fieldType")}
+            options={[...new Set(splitOptions(watch("options")))]}
+            noneLabel={t("forms.templateField.noDefaultValue")}
+          />
+          <CheckboxField
+            control={control}
+            name="required"
+            label={t("forms.templateField.required")}
+            description={t("forms.templateField.requiredHint")}
+          />
         </>
       )}
     </FormDialog>

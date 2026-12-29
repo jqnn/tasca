@@ -8,6 +8,12 @@
     "text": "{actor} hat dir den Prozess „{process}“ im Team {team} zugewiesen.",
     "textScheduled": "Der wiederkehrende Prozess „{process}“ im Team {team} wurde gestartet und dir zugewiesen."
   },
+  "stepsAssigned": {
+    "subject": "{count, plural, one {Schritt an dich zugewiesen: {step}} other {# Schritte an dich zugewiesen: {process}}}",
+    "text": "Im Prozess „{process}“ im Team {team} bist du für {count, plural, one {diesen Schritt} other {diese Schritte}} zuständig:",
+    "textBy": "{actor} hat dir im Prozess „{process}“ im Team {team} {count, plural, one {diesen Schritt} other {diese Schritte}} zugewiesen:",
+    "stepDue": "{step}, fällig am {date}"
+  },
   "taskAssigned": {
     "subject": "Aufgabe an dich zugewiesen: {task}",
     "text": "{actor} hat dir die Aufgabe „{task}“ im Projekt „{project}“ (Team {team}) zugewiesen."
@@ -17,7 +23,11 @@
     "intro": "Diese dir zugewiesene Arbeit ist fällig:",
     "overdue": "Überfällig",
     "today": "Heute fällig",
+    "unassigned": "Ohne zuständige Person",
+    "unassignedIntro": "Für diese fällige Arbeit ist niemand zuständig. Du bekommst den Hinweis, weil du das Team verwaltest:",
+    "more": "… und {count, plural, one {# weiterer Eintrag} other {# weitere Einträge}}",
     "process": "Prozess „{process}“ ({team}), fällig am {date}",
+    "step": "Schritt „{step}“ im Prozess „{process}“ ({team}), fällig am {date}",
     "task": "Aufgabe „{task}“ im Projekt „{project}“ ({team}), fällig am {date}"
   },
   "test": {

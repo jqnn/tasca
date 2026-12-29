@@ -58,9 +58,13 @@
     "saved": "Saved",
     "error": "Not saved",
     "required": "Still empty",
+    "optional": "(optional)",
     "choose": "Choose…",
     "clear": "Clear {label}",
     "retry": "Try again"
+  },
+  "stepText": {
+    "copy": "Copy command"
   },
   "globalSearch": {
     "open": "Search",

@@ -59,7 +59,7 @@
     "team": {
       "member": "Startet und bearbeitet Prozesse und Projekte.",
       "administrator": "Pflegt zusätzlich die Vorlagen des Teams.",
-      "owner": "Verwaltet zusätzlich Mitglieder und Einladungen und kann das Team löschen."
+      "owner": "Verwaltet zusätzlich Mitglieder und Einladungen und kann das Team übergeben oder löschen."
     }
   },
   "tips": {
@@ -70,9 +70,11 @@
   },
   "myWork": {
     "title": "Meine Arbeit",
-    "description": "Dir zugewiesene Prozesse und Projektaufgaben aus allen Teams, das Dringendste zuerst",
+    "description": "Dir zugewiesene Prozesse und Aufgaben aus allen Teams, das Dringendste zuerst",
     "empty": "Dir ist gerade nichts zugewiesen.",
     "process": "Prozess",
+    "step": "Aufgabe in einem Prozess",
+    "moreSteps": "{count, plural, one {und # weitere} other {und # weitere}}",
     "task": "Projektaufgabe"
   },
   "loadError": "Deine Übersicht konnte nicht geladen werden"
