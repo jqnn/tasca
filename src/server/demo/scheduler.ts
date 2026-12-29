@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { getDemoConfig, nextDemoResetAt } from "./config";
 import { resetDemoDatabase } from "./reset";
+import { createDatabaseAdapter } from "~/server/database-adapter";
 import { inspectDatabase, isSchemaCurrent } from "~/server/setup/database";
 
 const globalForDemo = globalThis as unknown as {
@@ -22,7 +23,9 @@ export async function resetDemoData() {
   if (!config.enabled) return;
 
   // a client without the app's `omit` config, as `resetDemoDatabase` expects
-  globalForDemo.tascaDemoPrisma ??= new PrismaClient();
+  globalForDemo.tascaDemoPrisma ??= new PrismaClient({
+    adapter: createDatabaseAdapter(process.env.DATABASE_URL),
+  });
   await resetDemoDatabase(globalForDemo.tascaDemoPrisma, {
     locale: config.locale,
     adminPassword: process.env.ADMIN_PASSWORD,

@@ -4,6 +4,11 @@
  * CLI involved).
  */
 import { Prisma } from "@prisma/client";
+import { env } from "~/env";
+import {
+  checkDatabaseConnection,
+  connectionErrorCode,
+} from "~/server/database-adapter";
 import { db } from "~/server/db";
 import {
   BASELINE_MIGRATION,
@@ -80,6 +85,14 @@ export async function inspectDatabase(
   } = {},
 ): Promise<DatabaseInspection> {
   let columns: { t: string; c: string }[];
+  try {
+    await checkDatabaseConnection(env.DATABASE_URL);
+  } catch (error) {
+    if (!options.quiet) {
+      console.error("[database] The database cannot be reached:", error);
+    }
+    return { state: "unreachable", code: connectionErrorCode(error) };
+  }
   try {
     columns = await db.$queryRaw<{ t: string; c: string }[]>`
       SELECT TABLE_NAME AS t, COLUMN_NAME AS c

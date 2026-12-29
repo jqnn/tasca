@@ -47,11 +47,12 @@ import { z } from "zod";
 
 /** Whether a unique violation concerns the email address. */
 function isEmailViolation(error: Prisma.PrismaClientKnownRequestError) {
-  // MySQL reports the index name, other databases the columns
-  const target = error.meta?.target;
-  const names: unknown[] = Array.isArray(target) ? target : [target];
-  return names.some(
-    (name) => typeof name === "string" && name.includes("email"),
+  // the driver reports the name of the index
+  const { driverAdapterError } = (error.meta ?? {}) as {
+    driverAdapterError?: { cause?: { constraint?: { index?: string } } };
+  };
+  return (
+    driverAdapterError?.cause?.constraint?.index?.includes("email") ?? false
   );
 }
 

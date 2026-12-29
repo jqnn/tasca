@@ -16,6 +16,7 @@ import { PrismaClient } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { createDatabaseAdapter } from "~/server/database-adapter";
 import {
   classifyDatabase,
   parseBaselineTables,
@@ -46,9 +47,9 @@ export function defaultMigrationsDir() {
  */
 export function createMigrationClient(databaseUrl = process.env.DATABASE_URL) {
   if (!databaseUrl) throw new MigrationError("DATABASE_URL is not set.");
-  const url = new URL(databaseUrl);
-  url.searchParams.set("connection_limit", "1");
-  return new PrismaClient({ datasourceUrl: url.toString() });
+  return new PrismaClient({
+    adapter: createDatabaseAdapter(databaseUrl, { connectionLimit: 1 }),
+  });
 }
 
 export async function loadMigrations(dir: string): Promise<Migration[]> {

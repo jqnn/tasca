@@ -19,7 +19,7 @@ FROM oven/bun:1.5.0-alpine AS bun
 FROM node:22-alpine3.23 AS node
 
 # ---------------------------------------------------------------------------
-# base: build base (OpenSSL is required to detect/load the Prisma engines)
+# base: build base (OpenSSL is required by the Prisma CLI)
 # ---------------------------------------------------------------------------
 FROM node AS base
 RUN apk add --no-cache openssl
@@ -65,9 +65,6 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 
-# Prisma client + query engine (also used to apply the migrations at start)
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=builder /app/node_modules/@node-rs ./node_modules/@node-rs
 
 # Applied by the server itself at start (src/server/setup/migrate.ts); the
@@ -77,13 +74,9 @@ COPY --from=builder /app/prisma/migrations ./prisma/migrations
 # Prune what is never loaded at runtime:
 # - sharp/libvips: only used by the Next.js image optimizer, which is
 #   disabled (`images.unoptimized` in next.config.js)
-# - Prisma runtimes for edge/wasm/react-native and their WASM engines (the
-#   Node library engine in node_modules/.prisma/client is used instead)
-# - source maps and type declarations
+# - source maps, type declarations and WASM files (Prisma loads its query
+#   compiler from a .js file)
 RUN rm -rf node_modules/sharp node_modules/@img \
-  && cd node_modules/@prisma/client/runtime \
-  && rm -f edge*.js wasm*.js react-native.js query_engine_bg.* query_compiler_bg.* \
-  && cd /out \
   && find . \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.wasm' \) -type f -delete
 
 # ---------------------------------------------------------------------------
@@ -93,7 +86,7 @@ RUN rm -rf node_modules/sharp node_modules/@img \
 FROM alpine:3.23 AS runner
 # The upgrade brings in security fixes that are newer than the base image.
 RUN apk upgrade --no-cache \
-  && apk add --no-cache libstdc++ openssl \
+  && apk add --no-cache libstdc++ \
   && addgroup -g 1000 node \
   && adduser -u 1000 -G node -s /bin/sh -D node
 
