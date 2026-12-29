@@ -8,7 +8,7 @@
 # package manager at build time (keep the version in step with `packageManager`
 # in package.json); Node.js runs the app.
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.3.10-alpine AS bun
+FROM oven/bun:1.5.0-alpine AS bun
 
 # ---------------------------------------------------------------------------
 # node: official Node image, used for building and as source of the binary.
