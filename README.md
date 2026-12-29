@@ -69,7 +69,7 @@ Typical use cases:
 
 | Layer | Technology |
 |-------|------------|
-| Framework | [Next.js 15](https://nextjs.org) (App Router), [React 19](https://react.dev) |
+| Framework | [Next.js 16](https://nextjs.org) (App Router), [React 19](https://react.dev) |
 | API | [tRPC 11](https://trpc.io) (internal), REST + OpenAPI 3.1 (external) |
 | Data | [Prisma 6](https://www.prisma.io) with Prisma Migrate, MariaDB / MySQL |
 | Auth | [Better Auth](https://www.better-auth.com), Argon2 password hashing, [ldapts](https://github.com/ldapts/ldapts) |

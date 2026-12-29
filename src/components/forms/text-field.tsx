@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import type * as React from "react";
 import type { FieldPath, FieldValues } from "react-hook-form";
 import { Input } from "~/components/ui/input";
 import { FormControl, FormField } from "~/components/ui/form";

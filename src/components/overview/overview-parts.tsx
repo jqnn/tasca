@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import type * as React from "react";
 import Link from "next/link";
 import { useFormatter } from "next-intl";
 import { IconAlertTriangle, IconArrowRight } from "@tabler/icons-react";
