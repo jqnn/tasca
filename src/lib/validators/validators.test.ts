@@ -4,10 +4,11 @@ import {
   createAuthMethodInput,
   createTemplateInput,
   createUserInput,
+  createTemplateFieldInput,
   description,
   fieldValue,
+  fieldValues,
   id,
-  isInstanceComplete,
   isProjectComplete,
   name,
   parseRouteId,
@@ -16,7 +17,10 @@ import {
   reorderItems,
   signatureDataUrl,
   uidAttribute,
+  updateInstanceInput,
+  updateInstanceStateInput,
   userName,
+  CANCEL_REASON_MAX,
   DESCRIPTION_MAX,
   FIELD_VALUE_MAX,
   SIGNATURE_MAX,
@@ -232,33 +236,72 @@ describe("reorderItems", () => {
   });
 });
 
-const step = (status: "OPEN" | "COMPLETED" | "SKIPPED") => ({
-  status,
-  conditionFieldId: null,
-  conditionValues: null,
+describe("fields of a template", () => {
+  const input = {
+    templateId: 1,
+    label: "Server",
+    placeHolder: null,
+    order: 0,
+    fieldType: "SELECT" as const,
+    options: ["srv-01", "srv-02"],
+  };
+
+  it("are required and start empty unless said otherwise", () => {
+    expect(createTemplateFieldInput.parse(input)).toMatchObject({
+      required: true,
+      defaultValue: null,
+    });
+  });
+
+  it("only accept a default value that suits the field", () => {
+    const withDefault = (defaultValue: string, overrides: object = {}) =>
+      createTemplateFieldInput.safeParse({
+        ...input,
+        ...overrides,
+        defaultValue,
+      });
+    expect(withDefault("srv-02").success).toBe(true);
+    expect(withDefault("srv-03").error?.issues[0]?.path).toEqual([
+      "defaultValue",
+    ]);
+    const date = { fieldType: "DATE", options: null };
+    expect(withDefault("2027-01-31", date).success).toBe(true);
+    expect(withDefault("31.01.2027", date).success).toBe(false);
+  });
+});
+
+describe("starting and closing a process", () => {
+  it("takes one value per field", () => {
+    const value = { fieldId: 1, value: "srv-01" };
+    expect(ok(fieldValues, [value, { ...value, fieldId: 2 }])).toBe(true);
+    expect(ok(fieldValues, [value, value])).toBe(false);
+  });
+
+  it("needs a reason to cancel, but not to complete or reopen", () => {
+    for (const value of ["OPEN", "COMPLETED"]) {
+      expect(ok(updateInstanceStateInput, { id: 1, value })).toBe(true);
+    }
+    const cancel = (reason?: string) =>
+      ok(updateInstanceStateInput, { id: 1, value: "CANCELLED", reason });
+    expect(cancel("Started twice")).toBe(true);
+    expect(cancel()).toBe(false);
+    expect(cancel("   ")).toBe(false);
+    expect(cancel("x".repeat(CANCEL_REASON_MAX + 1))).toBe(false);
+  });
+
+  it("changes status and assignee together, with a reason to cancel", () => {
+    const change = (input: object) =>
+      ok(updateInstanceInput, { id: 1, ...input });
+    expect(change({ status: "COMPLETED", assigneeId: 5 })).toBe(true);
+    expect(change({ status: "OPEN", dueDate: null })).toBe(true);
+    expect(change({ assigneeId: null })).toBe(true);
+    expect(change({ status: "CANCELLED", reason: "Started twice" })).toBe(true);
+    expect(change({ status: "CANCELLED", assigneeId: 5 })).toBe(false);
+    expect(change({})).toBe(false);
+  });
 });
 
 describe("completion rules", () => {
-  it("requires all tasks completed and all fields filled", () => {
-    expect(
-      isInstanceComplete({
-        InstanceTask: [step("COMPLETED")],
-        InstanceField: [{ id: 1, value: "x" }],
-      }),
-    ).toBe(true);
-    expect(
-      isInstanceComplete({
-        InstanceTask: [step("OPEN")],
-        InstanceField: [{ id: 1, value: "x" }],
-      }),
-    ).toBe(false);
-    expect(
-      isInstanceComplete({
-        InstanceTask: [step("COMPLETED")],
-        InstanceField: [{ id: 1, value: "  " }],
-      }),
-    ).toBe(false);
-  });
   it("requires all project tasks completed", () => {
     expect(isProjectComplete({ ProjectTask: [] })).toBe(true);
     expect(isProjectComplete({ ProjectTask: [{ status: "OPEN" }] })).toBe(

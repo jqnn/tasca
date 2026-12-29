@@ -52,6 +52,8 @@ export interface FormDialogProps<TInput extends FieldValues, TOutput> {
   schema: z.ZodType<TOutput, TInput>;
   defaultValues: DefaultValues<TInput>;
   submitLabel: string;
+  /** `destructive` for what is not simply undone. */
+  submitVariant?: "default" | "destructive";
   /**
    * Called with the parsed values. Await the mutation here: the submit button
    * shows a pending state until the promise settles. Throwing shows
@@ -81,6 +83,7 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
   schema,
   defaultValues,
   submitLabel,
+  submitVariant = "default",
   onSubmit,
   submitDisabled = false,
   contentClassName,
@@ -119,7 +122,12 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className={cn("sm:max-w-[425px]", contentClassName)}>
+      <DialogContent
+        className={cn(
+          "max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[425px]",
+          contentClassName,
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
@@ -138,6 +146,7 @@ export function FormDialog<TInput extends FieldValues, TOutput>({
             <DialogFooter>
               <Button
                 type="submit"
+                variant={submitVariant}
                 loading={isSubmitting}
                 disabled={submitDisabled}
               >

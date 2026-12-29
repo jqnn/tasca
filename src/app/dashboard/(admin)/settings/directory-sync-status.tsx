@@ -13,20 +13,12 @@ import { QueryView } from "~/components/query-view";
 import { Button } from "~/components/ui/button";
 import { Progress } from "~/components/ui/progress";
 import { Skeleton } from "~/components/ui/skeleton";
-import { cn, showErrorToast, showToast } from "~/lib/utils";
+import { cn, pastOrNow, showErrorToast, showToast } from "~/lib/utils";
 import type { DirectorySyncMethodResult } from "~/lib/settings";
 import { Panel, PanelTitle } from "~/app/dashboard/(admin)/overview/section";
 
 /** How often a running sync is asked for its progress. */
 const PROGRESS_INTERVAL_MS = 2000;
-
-/**
- * `useNow` only ticks every minute, so a timestamp written just now can be
- * slightly ahead of it; clamp it so it never reads "in 17 seconds".
- */
-export function pastOrNow(iso: string, now: Date) {
-  return new Date(Math.min(Date.parse(iso), now.getTime()));
-}
 
 /** Last sync result per directory plus the "sync now" action. */
 export function DirectorySyncStatus({ dirty }: { dirty: boolean }) {

@@ -106,12 +106,24 @@
     "options": "Choices",
     "optionsHint": "One choice per line.",
     "optionsPlaceholder": "Desktop\nLaptop",
-    "duplicateOptions": "Every choice may appear only once."
+    "duplicateOptions": "Every choice may appear only once.",
+    "required": "Required",
+    "requiredHint": "A process can only be completed once the field is filled in.",
+    "defaultValue": "Default value",
+    "defaultValueHint": "Filled in when a process starts, and can be changed there.",
+    "noDefaultValue": "No default value"
   },
   "templateTask": {
     "title": "Add task",
     "description": "Add a new task.",
     "task": "Task",
+    "instructions": "Instructions",
+    "instructionsHint": "Addresses become links, with your own text like this: [Manual](https://…). A command between `…` on a line of its own gets a copy button.",
+    "preview": "Preview",
+    "assignee": "Assignee",
+    "assigneeHint": "Without one, whoever is responsible for the process takes care of it.",
+    "dueAfterDays": "Due after (days)",
+    "dueAfterDaysHint": "Optional, counted from the start of the process.",
     "editTitle": "Edit step",
     "editDescription": "Running processes keep the old step until they are updated to the current template.",
     "condition": "Applies",
@@ -149,7 +161,11 @@
     "preview": "Next processes",
     "assignee": "Assignee",
     "dueAfterDays": "Due after (days)",
-    "dueAfterDaysHint": "Optional. 0 = due on the day it starts."
+    "dueAfterDaysHint": "Optional. 0 = due on the day it starts.",
+    "values": "Fixed details",
+    "valuesHint": "Filled in for every process of this schedule, e.g. always the same server.",
+    "valueDefault": "If empty, the default “{value}” is used.",
+    "noValue": "No fixed value"
   },
   "invite": {
     "title": "Invitation",

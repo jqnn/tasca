@@ -5,6 +5,7 @@ import { api } from "~/trpc/react";
 import { showErrorToast } from "~/lib/utils";
 import type { InstanceStatus, StepStatus } from "@prisma/client";
 import { useTranslations } from "next-intl";
+import { useRefreshProcess } from "~/components/instance/use-refresh-process";
 
 /**
  * Local copy of a status prop that is reset whenever the prop itself changes
@@ -30,7 +31,7 @@ export function useInstanceStepStatus(task: {
   status: StepStatus;
 }) {
   const t = useTranslations();
-  const utils = api.useUtils();
+  const refresh = useRefreshProcess();
   const [status, setStatus] = useSyncedStatus<StepStatus>(task.status);
 
   const { mutate } = api.instance.updateStepStatus.useMutation({
@@ -42,7 +43,7 @@ export function useInstanceStepStatus(task: {
       setStatus(data.status);
     },
     onSettled: () => {
-      void utils.instance.find.invalidate({ id: task.instanceId });
+      void refresh(task.instanceId);
     },
   });
 

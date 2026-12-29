@@ -399,7 +399,7 @@ function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
                           {item.context}
                         </span>
                       </span>
-                      {item.status === "COMPLETED" ? (
+                      {item.status && item.status !== "OPEN" ? (
                         <StatusBadge status={item.status} />
                       ) : (
                         <DueBadge dueDate={item.dueDate ?? null} open />

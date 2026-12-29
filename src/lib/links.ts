@@ -4,6 +4,16 @@ export function processPath(teamId: number, processId: number) {
   return `/dashboard/teams/${teamId}/processes/${processId}`;
 }
 
+/** Id of a step's row on the process page. */
+export function stepAnchor(stepId: number) {
+  return `step-${stepId}`;
+}
+
+/** The process page, scrolled to one of its steps. */
+export function stepPath(teamId: number, processId: number, stepId: number) {
+  return `${processPath(teamId, processId)}#${stepAnchor(stepId)}`;
+}
+
 export function projectPath(teamId: number, projectId: number) {
   return `/dashboard/teams/${teamId}/projects/${projectId}`;
 }

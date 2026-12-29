@@ -76,6 +76,30 @@
       "message": "Your profile picture has been removed."
     }
   },
+  "password": {
+    "menu": "Change password",
+    "title": "Change password",
+    "description": "You are signed out on your other devices. Your API keys keep working.",
+    "current": "Current password",
+    "new": "New password",
+    "submit": "Change password",
+    "wrong": "This is not your current password.",
+    "locked": "Too many failed attempts. Wait a few minutes and try again.",
+    "saved": {
+      "title": "Saved",
+      "message": "Your password has been changed."
+    }
+  },
+  "resetPassword": {
+    "title": "Reset password",
+    "description": "Sets a new password for {user} and signs the account out everywhere. tasca does not send it: pass it on yourself. It can be changed in the user menu afterwards.",
+    "submit": "Set password",
+    "self": "Change your own password in the user menu",
+    "saved": {
+      "title": "Saved",
+      "message": "{user} can now sign in with the new password."
+    }
+  },
   "status": {
     "label": "Status",
     "active": "Active",
@@ -111,7 +135,7 @@
   "notifications": {
     "menu": "Notifications",
     "title": "Notifications",
-    "description": "tasca can e-mail you when work is assigned to you and when it is due.",
+    "description": "tasca can e-mail you when work is assigned to you and when it is due. In teams you manage, this includes due work nobody is responsible for.",
     "email": "E-mail notifications",
     "emailHint": "E-mails go to {email}.",
     "noEmail": "Your account has no e-mail address. Ask an administrator to add one.",

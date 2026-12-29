@@ -2,7 +2,6 @@ import {
   assertTeamRole,
   createTRPCRouter,
   protectedProcedure,
-  publicUserSelect,
 } from "~/server/api/trpc";
 import { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
@@ -10,6 +9,7 @@ import { createTeamInput, idInput } from "~/lib/validators";
 import { actorOf, audit } from "~/server/audit";
 import type { db as Db } from "~/server/db";
 import { getSettings } from "~/server/settings";
+import { teamOwnerInclude, withOwner } from "~/server/team-ownership";
 import { hasGlobalRole } from "~/lib/settings";
 import { processListInclude } from "~/server/api/routers/instances";
 import {
@@ -68,9 +68,7 @@ export const teamRouter = createTRPCRouter({
   findAll: protectedProcedure.query(async ({ ctx }) => {
     const memberships = await ctx.db.teamMember.findMany({
       where: { userId: ctx.user.id },
-      include: {
-        team: { include: { createdBy: { select: publicUserSelect } } },
-      },
+      include: { team: { include: teamOwnerInclude } },
     });
     // not `_count`: Prisma would count the members of every team there is
     const sizes = await ctx.db.teamMember.groupBy({
@@ -84,7 +82,7 @@ export const teamRouter = createTRPCRouter({
     return memberships.map((membership) => ({
       ...membership,
       team: {
-        ...membership.team,
+        ...withOwner(membership.team),
         memberCount: memberCounts.get(membership.teamId) ?? 0,
       },
     }));
@@ -95,11 +93,11 @@ export const teamRouter = createTRPCRouter({
     const [team, memberCount] = await Promise.all([
       ctx.db.team.findUnique({
         where: { id: input.id },
-        include: { createdBy: { select: publicUserSelect } },
+        include: teamOwnerInclude,
       }),
       ctx.db.teamMember.count({ where: { teamId: input.id } }),
     ]);
-    return team && { ...team, memberCount };
+    return team && { ...withOwner(team), memberCount };
   }),
 
   /** Figures and short lists for the team's overview dashboard. */

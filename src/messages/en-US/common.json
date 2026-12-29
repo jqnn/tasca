@@ -25,7 +25,8 @@
   },
   "statuses": {
     "completed": "Completed",
-    "open": "Open"
+    "open": "Open",
+    "cancelled": "Cancelled"
   },
   "table": {
     "actions": "Actions",
