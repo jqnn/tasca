@@ -1,6 +1,6 @@
-import { type Metadata } from "next";
+import type { Metadata } from "next";
 import { SessionProvider } from "~/context/SessionProvider";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { auth } from "~/server/auth";
 import { redirect } from "next/navigation";
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";

@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { getLocale, getTranslations } from "next-intl/server";
-import { type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { createCaller } from "~/server/api/root";
 import { createTRPCContext } from "~/server/api/trpc";
 import {

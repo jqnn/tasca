@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { type ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useFormatter, useTranslations } from "next-intl";
 import type { TemplateField } from "@prisma/client";
 import { IconRepeat } from "@tabler/icons-react";
