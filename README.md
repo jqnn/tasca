@@ -74,7 +74,7 @@ Typical use cases:
 | Data | [Prisma 7](https://www.prisma.io) with Prisma Migrate, MariaDB / MySQL |
 | Auth | [Better Auth](https://www.better-auth.com), Argon2 password hashing, [ldapts](https://github.com/ldapts/ldapts) |
 | UI | [Tailwind CSS 4](https://tailwindcss.com), [Radix UI](https://www.radix-ui.com), [next-intl](https://next-intl.dev) |
-| Tooling | [Bun](https://bun.sh) (package manager), Node.js 22 (runtime), Vitest, ESLint, Prettier |
+| Tooling | [Bun](https://bun.sh) (package manager), Node.js 26 (runtime), Vitest, ESLint, Prettier |
 | Delivery | Multi-arch Docker image (`linux/amd64`, `linux/arm64`) on GitHub Container Registry |
 
 ## Quick start (Docker)

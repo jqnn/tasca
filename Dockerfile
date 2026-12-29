@@ -16,7 +16,7 @@ FROM oven/bun:1.5.0-alpine AS bun
 # into a plain Alpine image. Dependabot only raises the one there, so change
 # this one in the same pull request.
 # ---------------------------------------------------------------------------
-FROM node:22-alpine3.23 AS node
+FROM node:26-alpine3.25 AS node
 
 # ---------------------------------------------------------------------------
 # base: build base (OpenSSL is required by the Prisma CLI)
@@ -83,14 +83,16 @@ RUN rm -rf node_modules/sharp node_modules/@img \
 # runner: plain Alpine + the Node binary and the app (no npm, npx, yarn,
 # corepack or bun). Keep the Alpine version in step with the node stage.
 # ---------------------------------------------------------------------------
-FROM alpine:3.23 AS runner
+FROM alpine:3.25 AS runner
 # The upgrade brings in security fixes that are newer than the base image.
 RUN apk upgrade --no-cache \
-  && apk add --no-cache libstdc++ \
+  && apk add --no-cache libatomic libstdc++ \
   && addgroup -g 1000 node \
   && adduser -u 1000 -G node -s /bin/sh -D node
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
+# Fails the build if a library that Node.js needs is missing here.
+RUN node --version
 
 WORKDIR /app
 ENV NODE_ENV=production \
